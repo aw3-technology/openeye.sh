@@ -6,9 +6,14 @@
  *   GET  /v1          public index of these endpoints
  *   GET  /v1/models   public model catalog
  *   GET  /v1/usage?days=30
- *   POST /v1/detect     multipart: file, confidence (form or query)
- *   POST /v1/describe   multipart: file, prompt
+ *   POST /v1/detect     image + confidence (form, JSON or query)
+ *   POST /v1/describe   image + prompt
  *   POST /v1/depth      not available on the hosted API yet
+ *
+ * The image comes as multipart field `file`, as a JSON body with `image_url`
+ * or `image_base64` (the remote MCP server's arguments), or as a raw
+ * image/jpeg or image/png body. The self-hosted control plane and the CLI
+ * use multipart only, which every surface accepts.
  *
  * Auth: `Authorization: Bearer oe_...` (keys from the dashboard) on everything
  * except the index and /models. Routing runs first, so unknown paths get 404
@@ -18,21 +23,57 @@
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { requireApiKey, type ApiKeyContext } from "./_lib/api-key-auth.js";
 import { readMultipart } from "./_lib/multipart.js";
+import { loadImage, MAX_IMAGE_BYTES } from "./_lib/image-input.js";
 import { enforceRateLimit, logUsage, models, runDescribe, runDetect, usage, VLM_MODEL, vlmConfigured } from "./_lib/inference.js";
-import { HttpError, handleError, pathSegments, restoreRewrittenUrl, sendJson } from "./_lib/http.js";
+import { HttpError, handleError, pathSegments, readRawBody, restoreRewrittenUrl, sendJson } from "./_lib/http.js";
 
-async function handleDetect(req: IncomingMessage, ctx: ApiKeyContext, query: URLSearchParams) {
-  const form = await readMultipart(req);
-  if (!form.file) throw new HttpError(400, "Missing image: send it in a multipart field named file");
-  return runDetect(ctx, form.file.data, Number(form.fields.confidence ?? query.get("confidence") ?? 0.25));
+/** Vercel caps request bodies at 4.5 MB; base64 inflates an image by a third. */
+const MAX_JSON_BYTES = 4.5 * 1024 * 1024;
+const UNSUPPORTED_BODY =
+  "Send the image as multipart/form-data (field file), as JSON with image_url or image_base64, or as a raw image/jpeg or image/png body";
+
+/** The image and string options of an inference request, whatever its body format. */
+async function readImageRequest(req: IncomingMessage): Promise<{ image: Buffer; fields: Record<string, unknown> }> {
+  const type = (req.headers["content-type"] ?? "").split(";")[0].trim().toLowerCase();
+  if (type === "multipart/form-data") {
+    const form = await readMultipart(req);
+    if (!form.file) throw new HttpError(400, "Missing image: send it in a multipart field named file");
+    return { image: form.file.data, fields: form.fields };
+  }
+  if (type === "application/json") {
+    let body: unknown;
+    try {
+      body = JSON.parse((await readRawBody(req, MAX_JSON_BYTES)).toString("utf8"));
+    } catch (err) {
+      if (err instanceof HttpError) throw err;
+      throw new HttpError(400, "Invalid JSON body");
+    }
+    if (!body || typeof body !== "object" || Array.isArray(body)) throw new HttpError(400, "JSON body must be an object");
+    const fields = body as Record<string, unknown>;
+    return { image: await loadImage(fields), fields };
+  }
+  if (type === "image/jpeg" || type === "image/png" || type === "application/octet-stream") {
+    const image = await readRawBody(req, MAX_IMAGE_BYTES).catch((err) => {
+      throw err instanceof HttpError && err.status === 413 ? new HttpError(413, "Image must be under 4 MB") : err;
+    });
+    if (image.length === 0) throw new HttpError(400, "Empty request body");
+    return { image, fields: {} };
+  }
+  throw new HttpError(415, UNSUPPORTED_BODY);
 }
 
-async function handleDescribe(req: IncomingMessage, ctx: ApiKeyContext) {
+async function handleDetect(req: IncomingMessage, ctx: ApiKeyContext, query: URLSearchParams) {
+  const { image, fields } = await readImageRequest(req);
+  return runDetect(ctx, image, Number(fields.confidence ?? query.get("confidence") ?? 0.25));
+}
+
+async function handleDescribe(req: IncomingMessage, ctx: ApiKeyContext, query: URLSearchParams) {
   // Answer 503 before reading the upload, as runDescribe would after.
   if (!vlmConfigured()) throw new HttpError(503, "Scene description isn't enabled on the hosted API yet");
-  const form = await readMultipart(req);
-  if (!form.file) throw new HttpError(400, "Missing image: send it in a multipart field named file");
-  return runDescribe(ctx, form.file.data, form.fields.prompt);
+  const { image, fields } = await readImageRequest(req);
+  const prompt: unknown = fields.prompt ?? query.get("prompt") ?? undefined;
+  if (prompt !== undefined && typeof prompt !== "string") throw new HttpError(400, "prompt must be a string");
+  return runDescribe(ctx, image, prompt as string | undefined);
 }
 
 const DOCS_URL = "https://openeye.sh/docs/cli-api";
@@ -66,14 +107,14 @@ const ROUTES: Record<string, Route> = {
   "/models": { description: "Model catalog", public: true, methods: { GET: async () => models() } },
   "/usage": { description: "Your usage and credit balance (?days=30)", methods: { GET: (_req, ctx, q) => usage(ctx, Number(q.get("days"))) } },
   "/detect": {
-    description: "Object detection, multipart field file (+ confidence)",
+    description: "Object detection: multipart field file, JSON image_url/image_base64, or a raw JPEG/PNG body (+ confidence)",
     metered: { model: "yolov8" },
     methods: { POST: (req, ctx, q) => handleDetect(req, ctx, q) },
   },
   "/describe": {
-    description: "Scene description, multipart field file (+ prompt)",
+    description: "Scene description, same image input as /detect (+ prompt)",
     metered: { model: VLM_MODEL },
-    methods: { POST: (req, ctx) => handleDescribe(req, ctx) },
+    methods: { POST: (req, ctx, q) => handleDescribe(req, ctx, q) },
   },
   "/depth": {
     description: "Depth estimation (self-hosted only for now)",

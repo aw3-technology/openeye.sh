@@ -8,7 +8,7 @@ Describe an image, or ask a question about it, with the Qwen2.5-VL vision-langua
 
 ### Request
 
-`multipart/form-data` with the image in `file` (JPEG or PNG, under 4 MB) and an optional `prompt` form field (up to 2,000 characters; default "Describe what you see in this image."). Answers are capped at 512 tokens.
+The image (JPEG or PNG, under 4 MB) comes the same ways as for [/v1/detect](/docs/hosted-detect): multipart field `file`, JSON `image_url` or `image_base64`, or a raw image body. The optional `prompt` is a form field, JSON field or query parameter (up to 2,000 characters; default "Describe what you see in this image."). Answers are capped at 512 tokens.
 
 ```bash
 curl -X POST https://openeye.sh/v1/describe \
@@ -45,7 +45,7 @@ openeye api describe scene.jpg --prompt "Is anyone standing near the robot arm?"
 | 401 | Missing or invalid API key |
 | 402 | Not enough credits |
 | 413 | Image over 4 MB, or a PNG over 25 megapixels (a JPEG over 25 megapixels gets 400) |
-| 415 | Not JPEG or PNG, or the request is not multipart/form-data |
+| 415 | Not JPEG or PNG, or the body is not multipart/form-data, JSON, or a raw image/jpeg or image/png body |
 | 429 | Rate limit exceeded |
 | 502 | The vision model request failed (credits are refunded) |
 | 503 | Scene description isn't enabled on the hosted API yet |

@@ -14,9 +14,9 @@
  * of a key and acts as the OpenEye user it belongs to; an invalid one is a 401.
  */
 import type { IncomingMessage, ServerResponse } from "node:http";
-import { isIP } from "node:net";
 import { requireApiKey, type ApiKeyContext } from "./_lib/api-key-auth.js";
-import { enforceRateLimit, logUsage, models, runDescribe, runDetect, usage, VLM_MODEL } from "./_lib/inference.js";
+import { enforceRateLimit, logUsage, models, runDescribe, runDetect, usage, VLM_MODEL, vlmConfigured } from "./_lib/inference.js";
+import { loadImage } from "./_lib/image-input.js";
 import { HttpError, readRawBody, sendJson } from "./_lib/http.js";
 import { isOneProfileToken, oneProfileContext } from "./_lib/oneprofile.js";
 
@@ -31,8 +31,6 @@ const INSTRUCTIONS =
 
 /** Vercel caps request bodies at 4.5 MB; base64 inflates an image by a third. */
 const MAX_BODY_BYTES = 4.5 * 1024 * 1024;
-const MAX_IMAGE_BYTES = 4 * 1024 * 1024;
-const IMAGE_FETCH_TIMEOUT_MS = 10_000;
 
 const imageProps = {
   image_url: { type: "string", description: "Public http(s) URL of a JPEG or PNG image." },
@@ -58,7 +56,7 @@ const TOOLS = [
     name: "openeye_api_describe",
     title: "Describe a scene",
     description:
-      "Describe an image or answer a question about it with a vision-language model on the hosted API. Costs 3 credits. Check openeye_api_models first: it fails while the model shows available: false.",
+      "Describe an image or answer a question about it with a vision-language model on the hosted API. Costs 3 credits.",
     inputSchema: {
       type: "object",
       properties: {
@@ -100,48 +98,6 @@ class RpcError extends Error {
   constructor(public code: number, message: string) {
     super(message);
   }
-}
-
-/** Loopback, private, link-local and unique-local literals; hostnames that resolve there are not checked. */
-function isPrivateHost(host: string) {
-  const h = host.replace(/^\[|\]$/g, "").toLowerCase();
-  if (h === "localhost" || h.endsWith(".localhost") || h.endsWith(".internal")) return true;
-  if (isIP(h) === 4) return /^(0|10|127|169\.254|192\.168|172\.(1[6-9]|2\d|3[01]))\./.test(h);
-  if (isIP(h) === 6) return h === "::1" || h === "::" || /^(fc|fd|fe80)/.test(h) || h.startsWith("::ffff:");
-  return false;
-}
-
-async function loadImage(args: ToolArgs): Promise<Buffer> {
-  const { image_url, image_base64 } = args;
-  if (typeof image_base64 === "string" && image_base64) {
-    const bytes = Buffer.from(image_base64.replace(/^data:[^,]*,/, ""), "base64");
-    if (bytes.length === 0) throw new HttpError(400, "image_base64 is empty or not base64");
-    if (bytes.length > MAX_IMAGE_BYTES) throw new HttpError(413, "Image must be under 4 MB");
-    return bytes;
-  }
-  if (typeof image_url !== "string" || !image_url) {
-    throw new HttpError(400, "Pass image_url (public http(s) URL) or image_base64. This remote server can't read local files.");
-  }
-  let url: URL;
-  try {
-    url = new URL(image_url);
-  } catch {
-    throw new HttpError(400, "image_url is not a valid URL");
-  }
-  if (!/^https?:$/.test(url.protocol) || isPrivateHost(url.hostname)) {
-    throw new HttpError(400, "image_url must be a public http(s) URL");
-  }
-  let res: Response;
-  try {
-    res = await fetch(url, { signal: AbortSignal.timeout(IMAGE_FETCH_TIMEOUT_MS), redirect: "follow" });
-  } catch {
-    throw new HttpError(400, `Couldn't fetch image_url (${url.host})`);
-  }
-  if (!res.ok) throw new HttpError(400, `Fetching image_url returned HTTP ${res.status}`);
-  if (Number(res.headers.get("content-length")) > MAX_IMAGE_BYTES) throw new HttpError(413, "Image must be under 4 MB");
-  const bytes = Buffer.from(await res.arrayBuffer());
-  if (bytes.length > MAX_IMAGE_BYTES) throw new HttpError(413, "Image must be under 4 MB");
-  return bytes;
 }
 
 /** The bearer value of `Authorization`, if any. */
@@ -188,7 +144,10 @@ async function dispatch(req: IncomingMessage, msg: JsonRpcMessage, auth: ApiKeyC
     case "ping":
       return {};
     case "tools/list":
-      return { tools: TOOLS };
+      // Describe is listed only while a vision-language model is configured, so
+      // agents aren't offered a tool that can only answer 503. When it's switched
+      // on, add it back to the remote entry in public/.well-known/mcp.json and llms.txt (scripts/prerender.mjs).
+      return { tools: vlmConfigured() ? TOOLS : TOOLS.filter((t) => t.name !== "openeye_api_describe") };
     case "tools/call": {
       const name = typeof params.name === "string" ? params.name : "";
       const args = (params.arguments ?? {}) as ToolArgs;

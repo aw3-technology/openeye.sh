@@ -105,7 +105,7 @@ Use the hosted OpenEye API to detect objects in desk.jpg, then show my remaining
 
 ## Setup — Remote MCP Server (no install)
 
-If you only need the hosted tools, connect to `https://openeye.sh/mcp` instead of installing anything. It speaks Streamable HTTP and exposes `openeye_api_detect`, `openeye_api_describe`, `openeye_api_models` and `openeye_api_usage`, the same tools and billing as the hosted API. Because it can't read files on your machine, the image tools take `image_url` (a public http(s) URL) or `image_base64` (JPEG or PNG under 4 MB) instead of a path.
+If you only need the hosted tools, connect to `https://openeye.sh/mcp` instead of installing anything. It speaks Streamable HTTP and exposes `openeye_api_detect`, `openeye_api_models` and `openeye_api_usage` (plus `openeye_api_describe` once scene description is switched on for the hosted API), the same tools and billing as the hosted API. Because it can't read files on your machine, the image tools take `image_url` (a public http(s) URL) or `image_base64` (JPEG or PNG under 4 MB) instead of a path.
 
 Send your API key as a header. `openeye_api_models` works without one.
 

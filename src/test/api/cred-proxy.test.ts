@@ -117,4 +117,40 @@ describe("cred proxy", () => {
       expect(fetchMock.mock.calls.some(([u]) => String(u).includes("/issue"))).toBe(false);
     });
   });
+
+  describe("POST bodies", () => {
+    it("forwards only the tier and same-origin return URLs to checkout", async () => {
+      await call("POST", "/api/cred/checkout", {
+        pricing_tier_id: "tier-1",
+        success_url: "https://openeye.sh/dashboard/credits?purchase=success",
+        cancel_url: "https://evil.example/phish",
+        amount: 1_000_000,
+        credits: 1_000_000,
+        shared: true,
+      });
+      const [, init] = fetchMock.mock.calls.find(([u]) => String(u).includes("hosted-checkout")) as [string, RequestInit];
+      const body = JSON.parse(String(init.body));
+      expect(body.pricing_tier_id).toBe("tier-1");
+      expect(body.success_url).toBe("https://openeye.sh/dashboard/credits?purchase=success");
+      expect(body.cancel_url).toBe("https://openeye.sh/dashboard/credits");
+      expect(body.amount).toBeUndefined();
+      expect(body.credits).toBeUndefined();
+      expect(body.shared).toBeUndefined();
+      expect(body.user_id).toBe("user-1");
+    });
+
+    it("forwards only a name on user sync, with identity from the session", async () => {
+      await call("POST", "/api/cred/users", { name: "Me", external_id: "someone-else", balance: 999 });
+      const [, init] = fetchMock.mock.calls.find(([u]) => String(u).includes("/users")) as [string, RequestInit];
+      const body = JSON.parse(String(init.body));
+      expect(body.external_id).toBe("user-1");
+      expect(body.balance).toBeUndefined();
+      expect(body.name).toBe("Me");
+    });
+
+    it("rejects a non-object JSON body", async () => {
+      const res = await call("POST", "/api/cred/checkout", [1, 2]);
+      expect(res.statusCode).toBe(400);
+    });
+  });
 });

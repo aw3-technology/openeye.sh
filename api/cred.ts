@@ -32,6 +32,39 @@ const ROUTES: Record<string, "GET" | "POST"> = {
   "presale-checkout": "POST",
 };
 
+/**
+ * A checkout return URL is kept only on this app's own origin (or the host the
+ * request came in on, for previews); anything else falls back to the dashboard,
+ * so a crafted checkout can't send a paying user to another site.
+ */
+function sameOriginUrl(value: unknown, allowedOrigins: string[], fallback: string) {
+  if (typeof value !== "string") return fallback;
+  try {
+    const url = new URL(value);
+    return allowedOrigins.includes(url.origin) ? url.toString() : fallback;
+  } catch {
+    return fallback;
+  }
+}
+
+/**
+ * The fields the dashboard sends (src/lib/cred-api.ts), and only those: price,
+ * credit amount and similar fields come from the pricing tier on Cred's side,
+ * never from the browser.
+ */
+function clientFields(path: string, parsed: Record<string, unknown>, req: IncomingMessage) {
+  if (path === "users") return typeof parsed.name === "string" ? { name: parsed.name.slice(0, 200) } : {};
+  const host = (req.headers["x-forwarded-host"] ?? req.headers.host) as string | undefined;
+  const origins = [new URL(APP_ORIGIN).origin, ...(host ? [`https://${host.split(",")[0].trim()}`] : [])];
+  // The return URLs src/pages/dashboard/Credits.tsx sends.
+  const fallback = `${new URL(APP_ORIGIN).origin}/dashboard/credits`;
+  return {
+    pricing_tier_id: typeof parsed.pricing_tier_id === "string" ? parsed.pricing_tier_id : undefined,
+    success_url: sameOriginUrl(parsed.success_url, origins, `${fallback}?purchase=success`),
+    cancel_url: sameOriginUrl(parsed.cancel_url, origins, fallback),
+  };
+}
+
 function targetUrl(path: string, search: URLSearchParams) {
   const qs = search.toString();
   const suffix = qs ? `?${qs}` : "";
@@ -83,7 +116,9 @@ export default async function handler(req: IncomingMessage, res: ServerResponse)
       const rawBody = (await readRawBody(req, 100_000)).toString("utf8");
       const signupUrl = (req.headers["x-signup-url"] as string | undefined) || APP_ORIGIN;
       try {
-        const parsed = rawBody ? JSON.parse(rawBody) : {};
+        const raw = rawBody ? JSON.parse(rawBody) : {};
+        if (!raw || typeof raw !== "object" || Array.isArray(raw)) throw new Error("not an object");
+        const parsed: Record<string, unknown> = clientFields(path, raw, req);
         // Identity always comes from the session, never from the client.
         if (path === "users") parsed.external_id = user.id;
         parsed.user_id = user.id;

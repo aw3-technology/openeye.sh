@@ -31,6 +31,14 @@ export const COMMAND_TYPES = [
   "restart", "update_config", "deploy_model", "rollback_model", "ota_update", "decommission", "collect_logs",
 ] as const;
 
+// Mirrors backend/src/fleet/models/enums.py and src/types/fleet.ts.
+export const DEVICE_STATUSES = ["pending", "online", "offline", "maintenance", "error", "decommissioned"] as const;
+export const DEVICE_TYPES = ["camera", "robot", "edge_node", "gateway", "drone"] as const;
+export const DEPLOYMENT_STATUSES = [
+  "pending", "in_progress", "paused", "completed", "rolling_back", "rolled_back", "failed",
+] as const;
+export const DEPLOYMENT_STRATEGIES = ["canary", "rolling", "blue_green", "all_at_once"] as const;
+
 export const resources: Record<string, Resource> = {
   devices: {
     table: "devices",
@@ -42,6 +50,7 @@ export const resources: Record<string, Resource> = {
     filters: ["status", "device_type"],
     order: "created_at desc",
     hidden: ["api_key_hash"],
+    enums: { status: DEVICE_STATUSES, device_type: DEVICE_TYPES },
   },
   device_resource_history: {
     table: "device_resource_history",
@@ -71,6 +80,7 @@ export const resources: Record<string, Resource> = {
     filters: ["status"],
     order: "created_at desc",
     refs: { target_group_id: "device_groups" },
+    enums: { status: DEPLOYMENT_STATUSES, strategy: DEPLOYMENT_STRATEGIES },
   },
   deployment_device_status: {
     table: "deployment_device_status",

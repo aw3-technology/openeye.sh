@@ -6,13 +6,26 @@ Object detection with YOLOv8 Nano (80 COCO classes), run on CPU with ONNX Runtim
 
 ### Request
 
-`multipart/form-data` with the image in a field named `file` (JPEG or PNG, under 4 MB). `confidence` (0–1, default `0.25`) can be a form field or a query parameter.
+The image (JPEG or PNG, under 4 MB) can come in any of three ways:
+
+- `multipart/form-data` with the image in a field named `file`
+- a JSON body (`Content-Type: application/json`) with `image_url` (a public http(s) URL) or `image_base64` (a data: URL also works), the same arguments as the remote MCP server
+- the raw bytes as the body, with `Content-Type: image/jpeg` or `image/png`
+
+`confidence` (0–1, default `0.25`) can be a form field, a JSON field or a query parameter.
 
 ```bash
 curl -X POST https://openeye.sh/v1/detect \
   -H "Authorization: Bearer oe_your_key_here" \
   -F "file=@photo.jpg" \
   -F "confidence=0.3"
+```
+
+```bash
+curl -X POST https://openeye.sh/v1/detect \
+  -H "Authorization: Bearer oe_your_key_here" \
+  -H "Content-Type: application/json" \
+  -d '{"image_url": "https://example.com/street.jpg", "confidence": 0.3}'
 ```
 
 ```python
@@ -56,7 +69,7 @@ for obj in resp.json()["objects"]:
 | 401 | Missing or invalid API key |
 | 402 | Not enough credits |
 | 413 | Image over 4 MB, or a PNG over 25 megapixels (a JPEG over 25 megapixels gets 400) |
-| 415 | Not JPEG or PNG, or the request is not multipart/form-data |
+| 415 | Not JPEG or PNG, or the body is not multipart/form-data, JSON, or a raw image/jpeg or image/png body |
 | 429 | Rate limit exceeded (see Rate Limits) |
 
 Error bodies are JSON with an `error` message, e.g. `{"error": "Image must be under 4 MB"}`. Credits are taken only after the image is decoded, and refunded if inference fails. Failed calls are not charged and don't appear in /v1/usage totals, but they do count toward your per-key rate limit.

@@ -70,13 +70,22 @@ describe("remote MCP server", () => {
   });
 
   it("lists the hosted tools under the local server's names", async () => {
+    vi.stubEnv("OPENROUTER_API_KEY", "sk-test");
     const res = await call(rpc(2, "tools/list"));
+    vi.unstubAllEnvs();
     expect(res.json.result.tools.map((t: { name: string }) => t.name)).toEqual([
       "openeye_api_detect",
       "openeye_api_describe",
       "openeye_api_models",
       "openeye_api_usage",
     ]);
+  });
+
+  it("leaves describe out of tools/list while no vision-language model is configured", async () => {
+    vi.stubEnv("OPENROUTER_API_KEY", "");
+    const res = await call(rpc(2, "tools/list"));
+    vi.unstubAllEnvs();
+    expect(res.json.result.tools.map((t: { name: string }) => t.name)).not.toContain("openeye_api_describe");
   });
 
   it("serves the model catalog without a key", async () => {
