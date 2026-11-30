@@ -21,15 +21,16 @@ Auth: `Authorization: Bearer oe_...` (preferred); `X-API-Key: oe_...` is accepte
 | Method | Path | Credits | Behavior |
 |---|---|---|---|
 | `GET` | `/v1` | 0 | Public (no key): JSON index of the endpoints below with `methods` and whether each needs `auth` |
+| `GET` | `/v1/openapi.json` | 0 | Public OpenAPI 3.1 document built from the route table (`api/_lib/openapi.ts`); also served at `https://openeye.sh/openapi.json`, with `Access-Control-Allow-Origin: *`. Omits `/v1/describe` while it is disabled |
 | `GET` | `/v1/models` | 0 | Public (no key). Array: `yolov8` (available), `qwen2.5-vl` (available iff `OPENROUTER_API_KEY`), `depth-anything-v2` (available: false) |
-| `POST` | `/v1/detect` | 1 | multipart `file`; `confidence` form field or query (0-1, default 0.25). YOLOv8n ONNX (COCO-80) on CPU via onnxruntime-web (`api/_lib/yolo.ts`) |
-| `POST` | `/v1/describe` | 3 | multipart `file` + `prompt` (default "Describe what you see in this image.", max 2000 chars). OpenRouter, model `OPENROUTER_VLM_MODEL` (default `qwen/qwen2.5-vl-72b-instruct`), max_tokens 512. 503 when `OPENROUTER_API_KEY` is unset (current production state) |
+| `POST` | `/v1/detect` | 1 | image as multipart `file`, JSON `image_url`/`image_base64`, or a raw `image/jpeg`/`image/png` body; `confidence` form/JSON field or query (0-1, default 0.25). YOLOv8n ONNX (COCO-80) on CPU via onnxruntime-web (`api/_lib/yolo.ts`) |
+| `POST` | `/v1/describe` | 3 | same image input as `/v1/detect` + `prompt` (default "Describe what you see in this image.", max 2000 chars). OpenRouter, model `OPENROUTER_VLM_MODEL` (default `qwen/qwen2.5-vl-72b-instruct`), max_tokens 512. 503 when `OPENROUTER_API_KEY` is unset (current production state) |
 | `POST` | `/v1/depth` | — | Always 501 on hosted ("Run it with `openeye serve depth-anything`") |
 | `GET` | `/v1/usage?days=30` | 0 | `days` clamped to 1-365. Totals count successful (200) calls only |
 
 Routing runs before auth: an unknown path returns 404 and a wrong method returns 405 with an `Allow` header, neither needing a key. `/usage`, `/detect`, `/describe` and `/depth` need a key (401 without one).
 
-Limits: multipart only (else 415); one file, < 4 MB (413, Vercel's body cap is 4.5 MB); JPEG or PNG only (415); max 25 megapixels (413 for PNG; an oversized JPEG fails to decode and returns 400). No WebSocket streaming on hosted. No CORS headers are sent, so call `/v1` from a server, script or CLI, not from browser JavaScript.
+Limits: other content types get 415; one image, < 4 MB; `image_url` must be public http(s) (DNS and every redirect hop checked, private addresses refused) (413, Vercel's body cap is 4.5 MB); JPEG or PNG only (415); max 25 megapixels (413 for PNG; an oversized JPEG fails to decode and returns 400). No WebSocket streaming on hosted. No CORS headers are sent (except on `/v1/openapi.json`), so call `/v1` from a server, script or CLI, not from browser JavaScript.
 
 Metering (`metered()` in `api/v1.ts`): rate-limit check → Cred deduct (402 if refused; new accounts start with no credits) → run → on failure refund (`refund()` in `api/_lib/credits.ts`) → log to `api_usage_log`. Failed inference calls (4xx/5xx after auth) are logged with `credits_used = 0` and their status code: they count toward the rate limit but are not charged and are excluded from `/v1/usage` totals. Rate limit: `api_keys.rate_limit` (default 60) calls per 60 s, counted from `api_usage_log`; sets `X-RateLimit-Limit`, `X-RateLimit-Remaining`, and `Retry-After` on 429. Credit costs: `CREDIT_COSTS = { detect: 1, depth: 2, describe: 3 }` (`api/_lib/credits.ts`). If `CRED_API_KEY` is unset or `OPENEYE_CREDITS_DISABLED=true`, billing is off (balance reads 0, every call allowed).
 

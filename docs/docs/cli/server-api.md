@@ -122,9 +122,9 @@ The server also mounts the same routes as the hosted API at `https://openeye.sh/
 
 | Method | Endpoint | Notes |
 |--------|----------|-------|
-| POST | /v1/detect | multipart `file`; `confidence` form field, or query parameter as a fallback (default `0.25`) |
-| POST | /v1/depth | multipart `file`; use with `openeye serve depth-anything` |
-| POST | /v1/describe | multipart `file`; `prompt` form field, or query parameter as a fallback |
+| POST | /v1/detect | Image as multipart `file`, JSON `image_url`/`image_base64`, or a raw `image/jpeg`/`image/png` body; `confidence` form/JSON field, or query parameter as a fallback (default `0.25`) |
+| POST | /v1/depth | Same image input; use with `openeye serve depth-anything` |
+| POST | /v1/describe | Same image input; `prompt` form/JSON field, or query parameter as a fallback |
 | GET | /v1/models | Model list with credit costs |
 | GET | /v1/usage | Usage recorded by this server process |
 

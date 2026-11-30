@@ -20,6 +20,15 @@ There are two ways to use OpenEye:
       -F "confidence=0.3"
     ```
 
+    The image can also come as JSON (`image_url` for a public http(s) URL, or `image_base64`) or as a raw `image/jpeg` / `image/png` body:
+
+    ```bash
+    curl -X POST https://openeye.sh/v1/detect \
+      -H "Authorization: Bearer oe_your_key_here" \
+      -H "Content-Type: application/json" \
+      -d '{"image_url": "https://example.com/street.jpg", "confidence": 0.3}'
+    ```
+
     With Python:
 
     ```python
@@ -51,7 +60,7 @@ What's live on the hosted API:
 | Endpoint | Status | Credits |
 |----------|--------|---------|
 | `POST /v1/detect` | Live: YOLOv8 Nano (80 COCO classes), JPEG/PNG under 4 MB | 1 |
-| `GET /v1`, `GET /v1/models` | Live, public (no key): endpoint index and model catalog | — |
+| `GET /v1`, `GET /v1/models`, `GET /openapi.json` | Live, public (no key): endpoint index, model catalog, OpenAPI 3.1 spec | — |
 | `GET /v1/usage` | Live | — |
 | `POST /v1/describe` | Returns `503` until scene description is enabled | 3 |
 | `POST /v1/depth` | Returns `501`; run it self-hosted with `openeye serve depth-anything` | 2 (self-hosted tally) |

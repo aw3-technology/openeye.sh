@@ -3,11 +3,12 @@ from __future__ import annotations
 import io
 import logging
 
-from fastapi import Depends, Form, Query, Request, UploadFile
+from fastapi import Depends, HTTPException, Request
 from fastapi.responses import JSONResponse
 from PIL import Image, UnidentifiedImageError
 
 from openeye_ai.schema import ImageInfo, PredictionResult
+from openeye_ai.server.image_input import read_image_request, request_body_schema
 from openeye_ai.server.queue import QueueFullError
 from openeye_ai.server.state import get_state
 
@@ -16,40 +17,59 @@ from .v1_usage import _CREDITS, _get_ledger
 
 logger = logging.getLogger(__name__)
 
-_MAX_UPLOAD_BYTES = 20 * 1024 * 1024  # 20 MB
-
-
-async def _read_image(file: UploadFile) -> Image.Image:
-    contents = await file.read()
-    if len(contents) > _MAX_UPLOAD_BYTES:
-        raise _upload_error(
-            f"File too large ({len(contents)} bytes). Max: {_MAX_UPLOAD_BYTES}."
-        )
-    if not contents:
-        raise _upload_error("Empty file.")
-    try:
-        return Image.open(io.BytesIO(contents)).convert("RGB")
-    except (UnidentifiedImageError, Exception):
-        raise _upload_error("Cannot decode image.")
-
-
-def _upload_error(detail: str):
-    from fastapi import HTTPException
-
-    return HTTPException(status_code=400, detail=detail)
-
-
 _DEFAULT_CONFIDENCE = 0.25
 _DEFAULT_PROMPT = "Describe what you see in this image."
 _MAX_PROMPT_LENGTH = 2000
 
+# OpenAPI request bodies (the handlers read the body themselves, see image_input).
+DETECT_BODY = request_body_schema(
+    {
+        "confidence": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1,
+            "default": _DEFAULT_CONFIDENCE,
+        }
+    }
+)
+DEPTH_BODY = request_body_schema({})
+DESCRIBE_BODY = request_body_schema(
+    {
+        "prompt": {
+            "type": "string",
+            "maxLength": _MAX_PROMPT_LENGTH,
+            "default": _DEFAULT_PROMPT,
+        }
+    }
+)
 
-def _resolve_confidence(form_value: str | None, query_value: str | None) -> float:
-    """Pick ``confidence`` from the multipart form, then the query string.
 
-    Matches the hosted API (``form.fields.confidence ?? query.confidence``).
+def _upload_error(detail: str) -> HTTPException:
+    return HTTPException(status_code=400, detail=detail)
+
+
+async def _read_image(request: Request) -> tuple[Image.Image, dict, str]:
+    """Decode the request's image (multipart file, JSON image_url/image_base64,
+    or raw body) and return it with the other fields and its source."""
+    contents, fields, source = await read_image_request(request)
+    if not contents:
+        raise _upload_error("Empty file.")
+    try:
+        return Image.open(io.BytesIO(contents)).convert("RGB"), fields, source
+    except (UnidentifiedImageError, Exception):
+        raise _upload_error("Cannot decode image.")
+
+
+def _option(fields: dict, request: Request, name: str):
+    """A request option from the form/JSON body, falling back to the query string.
+
+    Matches the hosted API (``fields.confidence ?? query.confidence``).
     """
-    raw = form_value if form_value not in (None, "") else query_value
+    value = fields.get(name)
+    return value if value not in (None, "") else request.query_params.get(name)
+
+
+def _resolve_confidence(raw) -> float:
     if raw in (None, ""):
         return _DEFAULT_CONFIDENCE
     try:
@@ -61,21 +81,16 @@ def _resolve_confidence(form_value: str | None, query_value: str | None) -> floa
     return value
 
 
-async def detect(
-    request: Request,
-    file: UploadFile,
-    confidence_form: str | None = Form(None, alias="confidence"),
-    confidence_query: str | None = Query(None, alias="confidence"),
-    api_key: str = Depends(_valid_api_key),
-):
-    """Object detection via hosted API.
+async def detect(request: Request, api_key: str = Depends(_valid_api_key)):
+    """Object detection, same contract as the hosted API.
 
-    ``confidence`` may be sent as a multipart form field (preferred, as the
-    ``openeye api`` CLI does) or as a query parameter.
+    The image comes as multipart field ``file``, JSON ``image_url`` /
+    ``image_base64``, or a raw image body. ``confidence`` may be a form or JSON
+    field (as the ``openeye api`` CLI sends it) or a query parameter.
     """
-    confidence = _resolve_confidence(confidence_form, confidence_query)
     state = get_state(request)
-    img = await _read_image(file)
+    img, fields, source = await _read_image(request)
+    confidence = _resolve_confidence(_option(fields, request, "confidence"))
     w, h = img.size
 
     def _infer():
@@ -104,7 +119,7 @@ async def detect(
     result = PredictionResult(
         model=state.model_name,
         task=state.model_info["task"],
-        image=ImageInfo(width=w, height=h, source=file.filename or "upload"),
+        image=ImageInfo(width=w, height=h, source=source),
         **result_data,
     )
     resp = result.model_dump()
@@ -112,14 +127,10 @@ async def detect(
     return JSONResponse(resp)
 
 
-async def depth(
-    request: Request,
-    file: UploadFile,
-    api_key: str = Depends(_valid_api_key),
-):
-    """Depth estimation via hosted API."""
+async def depth(request: Request, api_key: str = Depends(_valid_api_key)):
+    """Depth estimation, same image input as /v1/detect."""
     state = get_state(request)
-    img = await _read_image(file)
+    img, _fields, _source = await _read_image(request)
     w, h = img.size
 
     def _infer():
@@ -151,23 +162,19 @@ async def depth(
     )
 
 
-async def describe(
-    request: Request,
-    file: UploadFile,
-    prompt_form: str | None = Form(None, alias="prompt"),
-    prompt_query: str | None = Query(None, alias="prompt"),
-    api_key: str = Depends(_valid_api_key),
-):
-    """VLM scene description via hosted API.
+async def describe(request: Request, api_key: str = Depends(_valid_api_key)):
+    """VLM scene description, same image input as /v1/detect.
 
-    ``prompt`` may be sent as a multipart form field (as the hosted API and
-    the ``openeye api`` CLI do) or as a query parameter.
+    ``prompt`` may be a form or JSON field (as the hosted API and the
+    ``openeye api`` CLI send it) or a query parameter.
     """
-    prompt = prompt_form or prompt_query or _DEFAULT_PROMPT
+    state = get_state(request)
+    img, fields, _source = await _read_image(request)
+    prompt = _option(fields, request, "prompt") or _DEFAULT_PROMPT
+    if not isinstance(prompt, str):
+        raise _upload_error("prompt must be a string")
     if len(prompt) > _MAX_PROMPT_LENGTH:
         raise _upload_error(f"Prompt too long (max {_MAX_PROMPT_LENGTH} characters)")
-    state = get_state(request)
-    img = await _read_image(file)
     w, h = img.size
 
     def _infer():

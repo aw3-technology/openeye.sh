@@ -46,7 +46,7 @@ All app tables carry `user_id` referencing `"user"(id)`. Credits are not stored 
 ### Hosted request flow (`POST /v1/detect`)
 
 1. `requireApiKey`: `Bearer oe_...`/`X-API-Key` → sha256 → `api_keys` join `"user"` (updates `last_used_at`).
-2. `readMultipart` (≤ 4 MB) → `decodeImage` (JPEG/PNG, ≤ 25 MP) — bad input fails before charging.
+2. `readImageRequest` (multipart / JSON `image_url`·`image_base64` via `api/_lib/image-input.ts` / raw body, ≤ 4 MB) → `decodeImage` (JPEG/PNG, ≤ 25 MP) — bad input fails before charging.
 3. `enforceRateLimit`: count `api_usage_log` rows for the key in the last 60 s.
 4. `deduct` from Cred (402 if refused) → run YOLOv8n → on error `refund` → `logUsage`.
 

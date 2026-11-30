@@ -44,6 +44,10 @@
       "destination": "/api/v1?__path=:path*"
     },
     {
+      "source": "/openapi.json",
+      "destination": "/api/v1?__path=openapi.json"
+    },
+    {
       "source": "/mcp",
       "destination": "/api/mcp"
     },

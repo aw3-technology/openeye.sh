@@ -4,7 +4,7 @@ import logging
 from io import BytesIO
 from typing import Optional
 
-from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, UploadFile
+from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from fastapi.responses import JSONResponse
 from PIL import Image
 
@@ -15,6 +15,7 @@ from ..deps import (
     get_db,
     get_inference_service,
 )
+from ..image_input import read_image_request, request_body_schema
 from ..models import (
     DepthResponse,
     DescribeResponse,
@@ -67,25 +68,12 @@ def _rate_limit_headers(remaining: int, limit: int, reset: int) -> dict[str, str
     }
 
 
-_MAX_IMAGE_BYTES = 20 * 1024 * 1024  # 20MB
 _MAX_PROMPT_LENGTH = 2000  # characters
+_DEFAULT_PROMPT = "Describe what you see in this image."
 
 
-async def _read_image(file: UploadFile) -> Image.Image:
-    """Read and validate an uploaded image file, streaming to enforce size limit."""
-    chunks: list[bytes] = []
-    total = 0
-    while True:
-        chunk = await file.read(64 * 1024)  # 64KB chunks
-        if not chunk:
-            break
-        total += len(chunk)
-        if total > _MAX_IMAGE_BYTES:
-            raise HTTPException(
-                status_code=413, detail="File too large. Maximum size is 20MB."
-            )
-        chunks.append(chunk)
-    contents = b"".join(chunks)
+def _decode_image(contents: bytes) -> Image.Image:
+    """Decode image bytes, answering 400 for anything PIL can't read."""
     try:
         return Image.open(BytesIO(contents)).convert("RGB")
     except Exception:
@@ -93,6 +81,41 @@ async def _read_image(file: UploadFile) -> Image.Image:
             status_code=400,
             detail="Cannot decode image. Supported formats: JPEG, PNG, WebP.",
         )
+
+
+def _field(fields: dict, request: Request, name: str):
+    """A request option from the form/JSON body, falling back to the query string."""
+    value = fields.get(name)
+    return value if value is not None else request.query_params.get(name)
+
+
+def _confidence(fields: dict, request: Request) -> float:
+    raw = _field(fields, request, "confidence")
+    if raw is None or raw == "":
+        return 0.25
+    try:
+        value = float(raw)
+    except (TypeError, ValueError):
+        raise HTTPException(status_code=400, detail="confidence must be a number")
+    if not 0.0 <= value <= 1.0:
+        raise HTTPException(
+            status_code=400, detail="confidence must be between 0 and 1"
+        )
+    return value
+
+
+def _prompt(fields: dict, request: Request) -> str:
+    raw = _field(fields, request, "prompt")
+    if raw is None or raw == "":
+        return _DEFAULT_PROMPT
+    if not isinstance(raw, str):
+        raise HTTPException(status_code=400, detail="prompt must be a string")
+    if len(raw) > _MAX_PROMPT_LENGTH:
+        raise HTTPException(
+            status_code=400,
+            detail=f"Prompt too long. Maximum length is {_MAX_PROMPT_LENGTH} characters.",
+        )
+    return raw
 
 
 async def _enforce_rate_limit(
@@ -134,11 +157,15 @@ async def _metered(
     endpoint: str,
     model: str,
     cost: int,
-    file: UploadFile,
+    request: Request,
     run,
+    parse=lambda fields: {},
 ) -> JSONResponse:
-    """Rate limit, validate the image, charge, run, and log the call.
+    """Rate limit, read and validate the request, charge, run, and log the call.
 
+    ``parse(fields)`` validates the request's other fields (multipart form,
+    JSON body, or {} for a raw image body; the query string is the fallback)
+    into keyword options for ``run(image, **options)``.
     The image is decoded before charging so a bad upload costs nothing, and
     failed calls are logged (uncharged) so they count toward the rate limit,
     matching the hosted API in api/v1.ts.
@@ -146,10 +173,12 @@ async def _metered(
     rate_svc = RateLimitService(db)
     try:
         remaining, reset = await _enforce_rate_limit(rate_svc, ctx)
-        image = await _read_image(file)
+        contents, fields, _source = await read_image_request(request)
+        options = parse(fields)
+        image = _decode_image(contents)
         charge = await _enforce_credits(credits_svc, ctx.user_id, cost)
         try:
-            result = await run(image)
+            result = await run(image, **options)
         except Exception:
             await credits_svc.refund(ctx.user_id, cost, charge=charge)
             raise
@@ -184,24 +213,40 @@ async def _metered(
 # ── Endpoints ─────────────────────────────────────────────────
 
 
+_ERRORS = {
+    400: {"model": ErrorResponse},
+    401: {"model": ErrorResponse},
+    402: {"model": ErrorResponse},
+    413: {"model": ErrorResponse},
+    415: {"model": ErrorResponse},
+    429: {"model": ErrorResponse},
+}
+_CONFIDENCE = {
+    "confidence": {"type": "number", "minimum": 0, "maximum": 1, "default": 0.25}
+}
+_PROMPT = {
+    "prompt": {
+        "type": "string",
+        "maxLength": _MAX_PROMPT_LENGTH,
+        "default": _DEFAULT_PROMPT,
+    }
+}
+
+
 @router.post(
     "/detect",
     response_model=DetectResponse,
-    responses={
-        401: {"model": ErrorResponse},
-        402: {"model": ErrorResponse},
-        429: {"model": ErrorResponse},
-    },
+    responses=_ERRORS,
+    openapi_extra=request_body_schema(_CONFIDENCE),
 )
 async def detect(
-    file: UploadFile = File(...),
-    confidence: float = Form(default=0.25, ge=0.0, le=1.0),
+    request: Request,
     ctx: ApiKeyContext = Depends(get_api_key_auth),
     db=Depends(get_db),
     credits_svc: CreditsService = Depends(get_credits_service),
     inference_svc: InferenceService = Depends(get_inference_service),
 ):
-    """Run YOLOv8 object detection on an uploaded image."""
+    """Run YOLOv8 object detection (multipart file, JSON image_url/image_base64, or raw image)."""
     return await _metered(
         db,
         credits_svc,
@@ -209,28 +254,26 @@ async def detect(
         endpoint="/v1/detect",
         model="yolov8",
         cost=CREDIT_COSTS["detect"],
-        file=file,
-        run=lambda image: inference_svc.detect(image, confidence=confidence),
+        request=request,
+        parse=lambda fields: {"confidence": _confidence(fields, request)},
+        run=inference_svc.detect,
     )
 
 
 @router.post(
     "/depth",
     response_model=DepthResponse,
-    responses={
-        401: {"model": ErrorResponse},
-        402: {"model": ErrorResponse},
-        429: {"model": ErrorResponse},
-    },
+    responses=_ERRORS,
+    openapi_extra=request_body_schema({}),
 )
 async def depth(
-    file: UploadFile = File(...),
+    request: Request,
     ctx: ApiKeyContext = Depends(get_api_key_auth),
     db=Depends(get_db),
     credits_svc: CreditsService = Depends(get_credits_service),
     inference_svc: InferenceService = Depends(get_inference_service),
 ):
-    """Run depth estimation on an uploaded image."""
+    """Run depth estimation, same image input as /detect."""
     return await _metered(
         db,
         credits_svc,
@@ -238,35 +281,25 @@ async def depth(
         endpoint="/v1/depth",
         model="depth-anything-v2",
         cost=CREDIT_COSTS["depth"],
-        file=file,
-        run=lambda image: inference_svc.depth(image),
+        request=request,
+        run=inference_svc.depth,
     )
 
 
 @router.post(
     "/describe",
     response_model=DescribeResponse,
-    responses={
-        401: {"model": ErrorResponse},
-        402: {"model": ErrorResponse},
-        429: {"model": ErrorResponse},
-    },
+    responses=_ERRORS,
+    openapi_extra=request_body_schema(_PROMPT),
 )
 async def describe(
-    file: UploadFile = File(...),
-    prompt: str = Form(default="Describe what you see in this image."),
+    request: Request,
     ctx: ApiKeyContext = Depends(get_api_key_auth),
     db=Depends(get_db),
     credits_svc: CreditsService = Depends(get_credits_service),
     inference_svc: InferenceService = Depends(get_inference_service),
 ):
-    """Run scene description on an uploaded image."""
-    if len(prompt) > _MAX_PROMPT_LENGTH:
-        raise HTTPException(
-            status_code=400,
-            detail=f"Prompt too long. Maximum length is {_MAX_PROMPT_LENGTH} characters.",
-        )
-
+    """Run scene description, same image input as /detect (+ prompt)."""
     return await _metered(
         db,
         credits_svc,
@@ -274,8 +307,9 @@ async def describe(
         endpoint="/v1/describe",
         model="gpt-4o",
         cost=CREDIT_COSTS["describe"],
-        file=file,
-        run=lambda image: inference_svc.describe(image, prompt=prompt),
+        request=request,
+        parse=lambda fields: {"prompt": _prompt(fields, request)},
+        run=inference_svc.describe,
     )
 
 

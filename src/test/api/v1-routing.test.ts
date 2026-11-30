@@ -62,6 +62,23 @@ describe("hosted /v1 routing", () => {
     expect(JSON.parse(res.body).map((m: { id: string }) => m.id)).toContain("yolov8");
   });
 
+  it("serves an OpenAPI document covering every route, without a key", async () => {
+    const res = await call("GET", "/api/v1?__path=openapi.json");
+    expect(res.statusCode).toBe(200);
+    expect(res.headers["Access-Control-Allow-Origin"]).toBe("*");
+    const spec = JSON.parse(res.body);
+    expect(spec.openapi).toBe("3.1.0");
+    const index = JSON.parse((await call("GET", "/api/v1?__path=")).body);
+    const routes = index.endpoints.map((e: { path: string }) => e.path);
+    // describe is hidden while OPENROUTER_API_KEY is unset, like the MCP tools/list.
+    const expected = routes.filter((p: string) => process.env.OPENROUTER_API_KEY || p !== "/v1/describe");
+    expect(Object.keys(spec.paths).sort()).toEqual(expected.sort());
+    expect(Object.keys(spec.paths["/v1/detect"].post.requestBody.content)).toEqual(
+      expect.arrayContaining(["multipart/form-data", "application/json", "image/png"]),
+    );
+    expect(query).not.toHaveBeenCalled();
+  });
+
   it("returns 404 / 405 before asking for a key", async () => {
     expect((await call("GET", "/api/v1?__path=nope")).statusCode).toBe(404);
     const wrong = await call("GET", "/api/v1?__path=detect");

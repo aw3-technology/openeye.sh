@@ -4,6 +4,7 @@
  * (backend/src/fleet/routers/v1_api.py) and the `openeye api` CLI:
  *
  *   GET  /v1          public index of these endpoints
+ *   GET  /v1/openapi.json  public OpenAPI 3.1 document (also /openapi.json)
  *   GET  /v1/models   public model catalog
  *   GET  /v1/usage?days=30
  *   POST /v1/detect     image + confidence (form, JSON or query)
@@ -12,8 +13,9 @@
  *
  * The image comes as multipart field `file`, as a JSON body with `image_url`
  * or `image_base64` (the remote MCP server's arguments), or as a raw
- * image/jpeg or image/png body. The self-hosted control plane and the CLI
- * use multipart only, which every surface accepts.
+ * image/jpeg or image/png body. The self-hosted control plane
+ * (backend/src/fleet/image_input.py) and `openeye serve`
+ * (cli/openeye_ai/server/image_input.py) accept the same three forms.
  *
  * Auth: `Authorization: Bearer oe_...` (keys from the dashboard) on everything
  * except the index and /models. Routing runs first, so unknown paths get 404
@@ -25,6 +27,7 @@ import { requireApiKey, type ApiKeyContext } from "./_lib/api-key-auth.js";
 import { readMultipart } from "./_lib/multipart.js";
 import { loadImage, MAX_IMAGE_BYTES } from "./_lib/image-input.js";
 import { enforceRateLimit, logUsage, models, runDescribe, runDetect, usage, VLM_MODEL, vlmConfigured } from "./_lib/inference.js";
+import { buildOpenApi } from "./_lib/openapi.js";
 import { HttpError, handleError, pathSegments, readRawBody, restoreRewrittenUrl, sendJson } from "./_lib/http.js";
 
 /** Vercel caps request bodies at 4.5 MB; base64 inflates an image by a third. */
@@ -82,6 +85,7 @@ function index() {
   return {
     name: "OpenEye hosted inference API",
     docs: DOCS_URL,
+    openapi: "https://openeye.sh/openapi.json",
     auth: "Authorization: Bearer oe_... (create a key at https://openeye.sh/dashboard/settings/api-keys)",
     endpoints: Object.entries(ROUTES).map(([path, r]) => ({
       path: `/v1${path}`,
@@ -90,6 +94,10 @@ function index() {
       description: r.description,
     })),
   };
+}
+
+export function openapi() {
+  return buildOpenApi(Object.keys(ROUTES), { describeEnabled: vlmConfigured() });
 }
 
 type Handler = (req: IncomingMessage, ctx: ApiKeyContext, query: URLSearchParams) => Promise<unknown>;
@@ -104,6 +112,11 @@ interface Route {
 
 const ROUTES: Record<string, Route> = {
   "": { description: "This index", public: true, methods: { GET: async () => index() } },
+  "/openapi.json": {
+    description: "OpenAPI 3.1 document for this API",
+    public: true,
+    methods: { GET: async () => openapi() },
+  },
   "/models": { description: "Model catalog", public: true, methods: { GET: async () => models() } },
   "/usage": { description: "Your usage and credit balance (?days=30)", methods: { GET: (_req, ctx, q) => usage(ctx, Number(q.get("days"))) } },
   "/detect": {
@@ -141,6 +154,8 @@ export default async function handler(req: IncomingMessage, res: ServerResponse)
       res.setHeader("Allow", Object.keys(route.methods).join(", "));
       throw new HttpError(405, `${req.method} isn't supported on /v1${path}. Use ${Object.keys(route.methods).join(" or ")}.`);
     }
+    // The spec is public and static, so browser tools (Swagger UI etc.) may read it cross-origin.
+    if (path === "/openapi.json") res.setHeader("Access-Control-Allow-Origin", "*");
     if (route.public) return sendJson(res, 200, await run(req, null as unknown as ApiKeyContext, query));
 
     ctx = await requireApiKey(req);

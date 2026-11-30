@@ -337,3 +337,68 @@ def test_v1_usage_hosted_keys(v1_client, jpeg_bytes):
     assert data["balance"] == 996
     assert sum(data["daily_credits"].values()) == 4
     assert data["truncated"] is False
+
+
+# ── Image input parity with the hosted API ──────────────────────────
+
+
+def test_v1_detect_json_base64(v1_client, jpeg_bytes):
+    import base64
+
+    resp = v1_client.post(
+        "/v1/detect",
+        json={"image_base64": base64.b64encode(jpeg_bytes).decode(), "confidence": 0.5},
+        headers=_AUTH,
+    )
+    assert resp.status_code == 200, resp.text
+    body = resp.json()
+    assert [o["label"] for o in body["objects"]] == ["person"]
+    assert body["image"]["source"] == "base64"
+
+
+def test_v1_detect_raw_body(v1_client, jpeg_bytes):
+    resp = v1_client.post(
+        "/v1/detect",
+        content=jpeg_bytes,
+        params={"confidence": 0.5},
+        headers={**_AUTH, "content-type": "image/jpeg"},
+    )
+    assert resp.status_code == 200, resp.text
+    assert len(resp.json()["objects"]) == 1
+
+
+def test_v1_detect_unsupported_body(v1_client):
+    resp = v1_client.post(
+        "/v1/detect", content=b"hi", headers={**_AUTH, "content-type": "text/plain"}
+    )
+    assert resp.status_code == 415
+
+
+def test_v1_detect_private_image_url_refused(v1_client):
+    resp = v1_client.post(
+        "/v1/detect", json={"image_url": "http://169.254.169.254/latest"}, headers=_AUTH
+    )
+    assert resp.status_code == 400
+    assert "public" in resp.json()["detail"]
+
+
+def test_v1_describe_json_prompt(v1_client, jpeg_bytes):
+    import base64
+
+    seen = []
+
+    def _predict_with_prompt(img, prompt):
+        seen.append(prompt)
+        return {"description": "ok", "inference_ms": 1}
+
+    v1_client.app.state.server.adapter.predict_with_prompt = _predict_with_prompt
+    resp = v1_client.post(
+        "/v1/describe",
+        json={
+            "image_base64": base64.b64encode(jpeg_bytes).decode(),
+            "prompt": "count cats",
+        },
+        headers=_AUTH,
+    )
+    assert resp.status_code == 200, resp.text
+    assert seen == ["count cats"]
