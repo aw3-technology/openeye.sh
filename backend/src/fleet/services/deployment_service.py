@@ -86,7 +86,10 @@ class DeploymentService:
         dep = self._get_deployment(user_id, deployment_id)
         stages = dep.get("rollout_stages", [])
         current = dep.get("current_stage", 0)
-        next_stage = current + 1
+        # A pending deployment hasn't rolled out anything yet: its first advance
+        # starts stage 0 (the canary) instead of skipping straight to stage 1.
+        starting = dep["status"] == DeploymentStatus.PENDING.value
+        next_stage = current if starting else current + 1
 
         if dep["status"] not in (
             DeploymentStatus.PENDING.value,
@@ -98,7 +101,7 @@ class DeploymentService:
 
         # Enforce min_wait_seconds between stage transitions
         current_stage_def = stages[current] if current < len(stages) else {}
-        min_wait = current_stage_def.get("min_wait_seconds", 0)
+        min_wait = 0 if starting else current_stage_def.get("min_wait_seconds", 0)
         # Check elapsed time since the current stage started (via per-device status timestamps)
         if min_wait:
             stage_started = dep.get("started_at")
@@ -131,7 +134,14 @@ class DeploymentService:
             user_id, dep.get("target_device_ids", []), dep.get("target_group_id")
         )
         count = max(1, math.ceil(len(device_ids) * stage_def["percentage"] / 100))
-        batch = device_ids[:count]
+        # Stage percentages are cumulative: only queue devices earlier stages
+        # haven't already started.
+        already = {
+            ds.get("device_id")
+            for ds in self.get_device_statuses(user_id, deployment_id)
+            if ds.get("status") not in (None, "pending")
+        }
+        batch = [did for did in device_ids[:count] if did not in already]
 
         # Queue deploy commands for this stage's devices
         for did in batch:
@@ -149,7 +159,7 @@ class DeploymentService:
             "current_stage": next_stage,
             "status": DeploymentStatus.IN_PROGRESS.value,
         }
-        if current == 0:
+        if starting:
             updates["started_at"] = now
         result = (
             self.db.table("deployments")

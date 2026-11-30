@@ -189,9 +189,10 @@ def test_fleet_flow_against_postgres(live):
     )
     assert resp.status_code == 201, resp.text
     dep = resp.json()
+    # The first advance starts the canary (stage 0).
     resp = client.post(f"/deployments/{dep['id']}/advance")
     assert resp.status_code == 200, resp.text
-    assert resp.json()["current_stage"] == 1
+    assert resp.json()["current_stage"] == 0
     statuses = client.get(f"/deployments/{dep['id']}/devices").json()
     assert (
         statuses[0]["device_id"] == device_id and statuses[0]["status"] == "in_progress"

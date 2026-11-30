@@ -13,7 +13,7 @@ export OPENEYE_API_KEY=oe_your_key_here
 | Command | Description | Hosted status |
 |---------|-------------|---------------|
 | api detect IMAGE | Object detection (1 credit) | Live |
-| api describe IMAGE | VLM scene description (3 credits) | 503 until enabled |
+| api describe IMAGE | VLM scene description (3 credits) | Live |
 | api depth IMAGE | Depth estimation (2 credits) | 501, self-hosted only |
 | api models | List hosted models and credit costs | Live |
 | api usage | Show credit balance and usage stats | Live |

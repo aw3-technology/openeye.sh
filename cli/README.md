@@ -55,7 +55,7 @@ openeye api models
 openeye api usage --days 7
 ```
 
-`openeye api describe` returns 503 until scene description is enabled on the hosted API, and `openeye api depth` returns 501 (depth is self-hosted only via `openeye serve depth-anything`).
+`openeye api describe` is live on the hosted API (3 credits). `openeye api depth` returns 501 (depth is self-hosted only via `openeye serve depth-anything`).
 
 ## Environment Variables
 

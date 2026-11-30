@@ -29,7 +29,6 @@ const ROUTES: Record<string, "GET" | "POST"> = {
   "pricing-tiers": "GET",
   users: "POST",
   checkout: "POST",
-  "presale-checkout": "POST",
 };
 
 /**
@@ -71,10 +70,6 @@ function targetUrl(path: string, search: URLSearchParams) {
   if (path === "checkout" || path.startsWith("checkout/")) {
     const rest = path.replace(/^checkout\/?/, "");
     return `${CRED_API_BASE}/hosted-checkout${rest ? `/${rest}` : ""}${suffix}`;
-  }
-  if (path === "presale-checkout" || path.startsWith("presale-checkout/")) {
-    const rest = path.replace(/^presale-checkout\/?/, "");
-    return `${CRED_API_BASE}/presale-checkout${rest ? `/${rest}` : ""}${suffix}`;
   }
   return `${CRED_API_BASE}/credits-api/${path}${suffix}`;
 }

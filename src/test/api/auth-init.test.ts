@@ -42,4 +42,15 @@ describe("getAuth", () => {
     const [options] = betterAuth.mock.calls[0] as [{ advanced: { database: { validateSchema: boolean } } }];
     expect(options.advanced.database.validateSchema).toBe(expected);
   });
+
+  it("rate limits email sign-up per IP in the database in production", async () => {
+    vi.stubEnv("VERCEL_ENV", "production");
+    await (await import("../../../api/_lib/auth.ts")).getAuth();
+    vi.unstubAllEnvs();
+    type RateLimit = { enabled: boolean; storage: string; customRules: Record<string, { window: number; max: number }> };
+    const [options] = betterAuth.mock.calls[0] as [{ rateLimit: RateLimit }];
+    // Memory storage would be per instance, which serverless makes meaningless.
+    expect(options.rateLimit).toMatchObject({ enabled: true, storage: "database" });
+    expect(options.rateLimit.customRules["/sign-up/email"]).toEqual({ window: 3600, max: 3 });
+  });
 });

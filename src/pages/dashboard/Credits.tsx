@@ -79,7 +79,7 @@ export default function Credits() {
   const creditCosts = [
     { endpoint: "POST /v1/detect", model: "YOLOv8", credits: 1, icon: Eye, status: "Live" },
     { endpoint: "POST /v1/depth", model: "Depth Anything V2", credits: 2, icon: Box, status: "Self-hosted only (501 on openeye.sh)" },
-    { endpoint: "POST /v1/describe", model: "VLM (Qwen2.5-VL)", credits: 3, icon: ScanSearch, status: "Coming soon (503 until enabled)" },
+    { endpoint: "POST /v1/describe", model: "VLM (Qwen2.5-VL)", credits: 3, icon: ScanSearch, status: "Live" },
   ];
 
   return (

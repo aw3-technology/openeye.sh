@@ -49,13 +49,13 @@ python3 scripts/detect.py <image> [--confidence 0.3]
 
 YOLOv8 (80 COCO classes). Returns JSON with `objects` (each has `label`, `confidence`, normalized `bbox {x,y,w,h}`), `image` dimensions, `inference_ms`, `credits_used`.
 
-### Describe Scene (3 credits — not enabled on hosted yet)
+### Describe Scene (3 credits)
 
 ```bash
 python3 scripts/describe.py <image> [--prompt "How many people are visible?"]
 ```
 
-Vision-language model (Qwen2.5-VL). The hosted API currently answers **503** ("isn't enabled yet"); check `usage.py models` — the `qwen2.5-vl` entry has `available: true` once it is. Works against a local `openeye serve` (set `OPENEYE_API_URL=http://localhost:8000`) when that server has a VLM key configured.
+Vision-language model (Qwen2.5-VL via OpenRouter). Returns JSON with `model`, `description`, `image` dimensions, `inference_ms`, `credits_used`. Also works against a local `openeye serve` (set `OPENEYE_API_URL=http://localhost:8000`) when that server has a VLM key configured.
 
 ### Estimate Depth (self-hosted only)
 
@@ -87,7 +87,7 @@ python3 scripts/fleet_query.py alerts [--severity critical] [--unresolved]
 | Endpoint | Credits | Hosted status |
 |---|---|---|
 | `POST /v1/detect` | 1 | live |
-| `POST /v1/describe` | 3 | 503 until enabled |
+| `POST /v1/describe` | 3 | live |
 | `POST /v1/depth` | 2 | 501 (self-hosted only) |
 | `GET /v1/models`, `GET /v1/usage` | 0 | live |
 
@@ -106,7 +106,7 @@ Scripts print JSON to stdout on success and `{"error": "..."}` to stderr on fail
 | 2 | Auth error (401 — invalid API key) |
 | 3 | Payment error (402 — not enough credits) |
 | 4 | Rate limit (429 — wait and retry) |
-| 5 | Server error (5xx, including 501 depth and 503 describe on hosted) |
+| 5 | Server error (5xx, including 501 depth on hosted and 502 if the describe model call fails) |
 
 ## Guardrails
 

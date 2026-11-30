@@ -47,7 +47,7 @@ curl -s "https://openeye.sh/v1/usage?days=30" -H "Authorization: Bearer $OPENEYE
 Facts to rely on:
 
 - Images: JPEG or PNG, under 4 MB.
-- `POST /v1/detect` costs 1 credit. `POST /v1/describe` (3 credits) currently returns 503: not enabled yet. `POST /v1/depth` returns 501 on hosted: use `openeye serve depth-anything` locally instead.
+- `POST /v1/detect` costs 1 credit. `POST /v1/describe` (3 credits) is live: Qwen2.5-VL scene description, optional `prompt`. `POST /v1/depth` returns 501 on hosted: use `openeye serve depth-anything` locally instead.
 - Errors are JSON `{"error": "..."}`: 401 bad key, 402 out of credits (tell the user to buy credits), 413 image too large, 415 not JPEG/PNG, 429 rate limited (60/min per key by default; wait `Retry-After` seconds).
 - `OPENEYE_API_URL` overrides the base URL (default `https://openeye.sh`); `openeye api ... --server http://localhost:8000` sends the same calls to a local `openeye serve`.
 

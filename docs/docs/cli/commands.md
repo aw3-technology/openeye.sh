@@ -419,7 +419,7 @@ openeye api usage --days 7
 Every subcommand takes `--server, -s <url>` (default `$OPENEYE_API_URL`, or `https://openeye.sh`). The key is read from `OPENEYE_API_KEY` and sent as `Authorization: Bearer`; `models` works without one.
 
 !!! note "Hosted availability"
-    `detect`, `models`, and `usage` are live. `describe` returns `503` until scene description is enabled on the hosted API, and `depth` returns `501` on the hosted API; point `--server` at a local `openeye serve depth-anything` to use it.
+    `detect`, `describe`, `models`, and `usage` are live. `depth` returns `501` on the hosted API; point `--server` at a local `openeye serve depth-anything` to use it.
 
 ## Server Utilities
 

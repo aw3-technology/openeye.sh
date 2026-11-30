@@ -29,8 +29,6 @@ Bounding boxes are normalized (0–1): `x`,`y` is the top-left corner, `w`,`h` t
 
 ## POST /v1/describe
 
-Hosted: returns 503 until enabled. When enabled:
-
 ```json
 {
   "model": "qwen/qwen2.5-vl-72b-instruct",

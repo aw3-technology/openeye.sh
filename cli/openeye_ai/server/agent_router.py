@@ -4,6 +4,8 @@ from __future__ import annotations
 
 import asyncio
 import json
+import logging
+import threading
 from typing import Any
 
 from fastapi import APIRouter, Request
@@ -25,32 +27,144 @@ _agent_state: dict[str, Any] = {
     "tick_count": 0,
     "current_plan": [],
     "goal": "",
-    "events": [],  # recent events buffer
-    "task": None,
+    "events": [],  # recent "act" events, oldest first
+    "event_base": 0,  # how many older events were dropped from the buffer
+    "task": None,  # the running AgentLoop
+    "error": None,
 }
 
 _memory_store = ObservationMemoryStore()
+logger = logging.getLogger(__name__)
+
+_MAX_EVENTS = 500
+_PREDICT_TIMEOUT_S = 30
+
+
+def _open_camera(index: int) -> Any:
+    """Open a local camera (replaced in tests)."""
+    from openeye_ai.utils.camera import Camera
+
+    return Camera(index)
+
+
+class _QueuedAdapter:
+    """Runs the server adapter through its inference queue, so the agent loop's
+    frames take turns with /predict and /v1 requests instead of racing them."""
+
+    def __init__(self, state: Any, loop: asyncio.AbstractEventLoop) -> None:
+        self._state = state
+        self._loop = loop
+
+    def predict(self, frame: Any) -> dict:
+        if self._loop.is_closed():  # server shutting down
+            return self._state.adapter.predict(frame)
+        future = asyncio.run_coroutine_threadsafe(
+            self._state.inference_queue.submit(self._state.adapter.predict, frame),
+            self._loop,
+        )
+        return future.result(timeout=_PREDICT_TIMEOUT_S)
+
+
+def _record(event: Any) -> None:
+    if event.phase != "act":
+        return
+    events = _agent_state["events"]
+    events.append(event.model_dump(mode="json"))
+    if len(events) > _MAX_EVENTS:
+        drop = len(events) - _MAX_EVENTS
+        del events[:drop]
+        _agent_state["event_base"] += drop
+    _agent_state["tick_count"] = event.tick
+    _agent_state["current_plan"] = list(event.current_plan)
+
+
+def _run_loop(agent: Any, camera: Any) -> None:
+    try:
+        agent.run()
+    except Exception as exc:  # the loop thread must never die silently
+        logger.exception("Agent loop crashed")
+        _agent_state["error"] = str(exc)
+    finally:
+        try:
+            camera.release()
+        except Exception:
+            pass
+        _agent_state["running"] = False
 
 
 @router.post("/start")
 async def start_agent(request: Request) -> JSONResponse:
-    """Start the agentic loop as a background task."""
+    """Start the agentic loop on the served model and a local camera.
+
+    Body (all optional): {"goal": str, "camera": int (default 0), "hz": float
+    (0.1-5, default 1)}. Each tick's "act" event is streamed on /agent/stream,
+    and significant observations go to /agent/memory.
+    """
     if _agent_state["running"]:
         return JSONResponse({"error": "Agent already running"}, status_code=409)
 
-    body = await request.json()
-    _agent_state["goal"] = body.get("goal", "monitor the scene")
-    _agent_state["running"] = True
-    _agent_state["tick_count"] = 0
-    _agent_state["current_plan"] = []
-    _agent_state["events"] = []
+    try:
+        body = await request.json()
+    except Exception:
+        body = {}
+    if not isinstance(body, dict):
+        body = {}
+    goal = str(body.get("goal") or "monitor the scene")[:500]
+    try:
+        index = int(body.get("camera", 0))
+        hz = min(max(float(body.get("hz", 1.0)), 0.1), 5.0)
+    except (TypeError, ValueError):
+        return JSONResponse(
+            {"error": "camera must be an integer and hz a number"}, status_code=400
+        )
 
-    return JSONResponse({"status": "started", "goal": _agent_state["goal"]})
+    from openeye_ai.agent.loop import AgentLoop
+    from openeye_ai.server.state import get_state
+
+    state = get_state(request)
+    try:
+        camera = await asyncio.to_thread(_open_camera, index)
+    except Exception as exc:
+        return JSONResponse(
+            {
+                "error": f"No camera available on the server ({exc}). "
+                "Run `openeye agent run --video <file>` to use a video instead."
+            },
+            status_code=503,
+        )
+
+    agent = AgentLoop(
+        adapters={state.model_name: _QueuedAdapter(state, asyncio.get_running_loop())},
+        camera=camera,
+        hz=hz,
+        goal=goal,
+        memory_store=_memory_store,
+    )
+    agent.on_tick(_record)
+    _agent_state.update(
+        {
+            "goal": goal,
+            "running": True,
+            "tick_count": 0,
+            "current_plan": [],
+            "events": [],
+            "event_base": 0,
+            "task": agent,
+            "error": None,
+        }
+    )
+    threading.Thread(
+        target=_run_loop, args=(agent, camera), name="openeye-agent", daemon=True
+    ).start()
+    return JSONResponse({"status": "started", "goal": goal, "camera": index, "hz": hz})
 
 
 @router.post("/stop")
 async def stop_agent() -> JSONResponse:
     """Stop the agentic loop."""
+    agent = _agent_state.get("task")
+    if agent is not None:
+        agent.stop()
     _agent_state["running"] = False
     return JSONResponse({"status": "stopped", "ticks": _agent_state["tick_count"]})
 
@@ -64,6 +178,7 @@ async def agent_status() -> JSONResponse:
             "tick_count": _agent_state["tick_count"],
             "current_plan": _agent_state["current_plan"],
             "goal": _agent_state["goal"],
+            "error": _agent_state.get("error"),
         }
     )
 
@@ -73,14 +188,21 @@ async def agent_stream() -> StreamingResponse:
     """SSE endpoint streaming AgentTickEvent."""
 
     async def event_generator():
-        last_idx = 0
-        while _agent_state["running"]:
-            events = _agent_state["events"]
-            if len(events) > last_idx:
-                for evt in events[last_idx:]:
-                    data = evt if isinstance(evt, str) else json.dumps(evt)
-                    yield f"data: {data}\n\n"
-                last_idx = len(events)
+        sent = 0  # events sent so far, counted from the start of the run
+
+        def pending() -> list:
+            start = max(sent - _agent_state["event_base"], 0)
+            return _agent_state["events"][start:]
+
+        while True:
+            running = _agent_state["running"]
+            sent = max(sent, _agent_state["event_base"])  # skip events already dropped
+            for evt in pending():
+                data = evt if isinstance(evt, str) else json.dumps(evt)
+                yield f"data: {data}\n\n"
+                sent += 1
+            if not running:
+                break
             await asyncio.sleep(0.5)
         yield 'data: {"done": true}\n\n'
 

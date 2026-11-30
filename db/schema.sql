@@ -54,6 +54,15 @@ create table if not exists "verification" (
   "updatedAt" timestamptz default current_timestamp not null
 );
 
+-- Better Auth rate limiting (rateLimit.storage = "database" in api/_lib/auth.ts),
+-- shared by every function instance. "lastRequest" is epoch milliseconds.
+create table if not exists "rateLimit" (
+  "id" text not null primary key,
+  "key" text not null unique,
+  "count" integer not null,
+  "lastRequest" bigint not null
+);
+
 create index if not exists "session_userId_idx" on "session" ("userId");
 create index if not exists "account_userId_idx" on "account" ("userId");
 create index if not exists "verification_identifier_idx" on "verification" ("identifier");

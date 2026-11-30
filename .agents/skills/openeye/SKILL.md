@@ -96,7 +96,7 @@ Base `https://openeye.sh/v1` (`/api/v1` is an alias), `Authorization: Bearer oe_
 | `GET /v1/models` | 0 | live, public, includes `available` flags |
 | `GET /v1/openapi.json` (also `/openapi.json`) | 0 | live, public OpenAPI 3.1 |
 | `POST /v1/detect` (multipart `file`, JSON `image_url`/`image_base64`, or raw image; `confidence`, default 0.25) | 1 | live, YOLOv8n COCO-80 on CPU |
-| `POST /v1/describe` (same image input, `prompt`) | 3 | returns 503 until `OPENROUTER_API_KEY` is set |
+| `POST /v1/describe` (same image input, `prompt`) | 3 | live, Qwen2.5-VL via OpenRouter (`qwen/qwen2.5-vl-72b-instruct`) |
 | `POST /v1/depth` | 2 | returns 501 on hosted; self-host with `openeye serve depth-anything` |
 | `GET /v1/usage?days=30` | 0 | live |
 

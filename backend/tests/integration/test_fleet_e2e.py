@@ -206,6 +206,54 @@ class TestDeploymentLifecycle:
         assert statuses[0]["device_id"] == device_id
         assert statuses[0]["status"] == "pending"
 
+    def test_staged_rollout_starts_with_the_canary(
+        self, client: TestClient, fake_db: InMemoryDB
+    ):
+        """The first advance deploys stage 0 (canary); later stages only add devices."""
+        ids = [
+            client.post(
+                "/devices", json={"name": f"cam-{i}", "device_type": "camera"}
+            ).json()["id"]
+            for i in range(10)
+        ]
+        resp = client.post(
+            "/deployments",
+            json={
+                "name": "staged",
+                "model_id": "yolov8",
+                "model_version": "4.0",
+                "strategy": "canary",
+                "target_device_ids": ids,
+                "rollout_stages": [
+                    {"name": "canary", "percentage": 10, "min_wait_seconds": 0},
+                    {"name": "half", "percentage": 50, "min_wait_seconds": 0},
+                    {"name": "full", "percentage": 100, "min_wait_seconds": 0},
+                ],
+            },
+        )
+        assert resp.status_code == 201, resp.text
+        dep_id = resp.json()["id"]
+
+        def deploy_commands():
+            return [
+                c
+                for c in fake_db.store.get("device_commands", [])
+                if c.get("command_type") == "deploy_model"
+            ]
+
+        expected = [(0, 1), (1, 5), (2, 10)]
+        for stage, devices in expected:
+            resp = client.post(f"/deployments/{dep_id}/advance")
+            assert resp.status_code == 200, resp.text
+            assert resp.json()["current_stage"] == stage
+            assert resp.json()["status"] == "in_progress"
+            cmds = deploy_commands()
+            assert len(cmds) == devices  # no device is sent the model twice
+            assert len({c["device_id"] for c in cmds}) == devices
+
+        resp = client.post(f"/deployments/{dep_id}/advance")
+        assert resp.status_code in (400, 409, 422), resp.text
+
 
 # ── 3. Heartbeat → Device Status Update ─────────────────────────────
 

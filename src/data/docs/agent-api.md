@@ -4,27 +4,27 @@ title: Agent API
 
 The agent API provides REST endpoints for controlling the agentic perception loop and querying observation memory. All endpoints are prefixed with `/agent` and are served by `openeye serve`.
 
-The server only tracks agent state: `/agent/start` records the goal and marks the agent running, but `openeye serve` doesn't run a perception loop itself, so `tick_count` stays 0 and memory stays empty unless something else feeds them. To run the loop, use `openeye agent run` locally.
+`/agent/start` runs the perceive → observe → recall → reason → act loop on the server: it reads frames from a camera on the machine running `openeye serve`, runs the served model on each (sharing its inference queue with `/predict` and `/v1`), streams each tick on `/agent/stream`, and keeps significant observations in `/agent/memory`. For a video file instead of a camera, or VLM reasoning, use `openeye agent run --video <file> [--vlm]`.
 
 ### POST /agent/start
 
-Mark the agent as running with a goal (resets tick count, plan, and events).
+Start the loop (resets tick count, plan, and events). All fields are optional: `camera` is the OpenCV camera index (default `0`), `hz` the tick rate (0.1–5, default `1`).
 
 **Request body:**
 ```json
-{"goal": "monitor the scene"}
+{"goal": "monitor the scene", "camera": 0, "hz": 1}
 ```
 
 **Response:**
 ```json
-{"status": "started", "goal": "monitor the scene"}
+{"status": "started", "goal": "monitor the scene", "camera": 0, "hz": 1.0}
 ```
 
-Returns 409 if an agent is already running.
+Returns 409 if an agent is already running, and 503 if the camera can't be opened.
 
 ### POST /agent/stop
 
-Mark the agent as stopped.
+Stop the loop after its current tick and release the camera.
 
 ```json
 {"status": "stopped", "ticks": 0}
@@ -39,13 +39,16 @@ Get current agent status.
   "running": true,
   "tick_count": 0,
   "current_plan": [],
-  "goal": "monitor workspace safety"
+  "goal": "monitor workspace safety",
+  "error": null
 }
 ```
 
+`error` holds the message if the loop crashed (the agent then shows `running: false`).
+
 ### GET /agent/stream
 
-Server-Sent Events (SSE) endpoint that streams any queued tick events while the agent is marked running, then sends `{"done": true}` once it stops.
+Server-Sent Events (SSE) endpoint that streams one `AgentTickEvent` (phase `act`) per tick while the agent runs, then sends `{"done": true}` once it stops. A client that connects late first gets the buffered ticks of the current run (the last 500).
 
 ### GET /agent/memory
 

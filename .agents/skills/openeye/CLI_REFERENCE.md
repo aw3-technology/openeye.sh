@@ -44,7 +44,7 @@ Needs `OPENEYE_API_KEY=oe_...`. Base URL: `--server`, else `OPENEYE_API_URL`, el
 |---|---|---|
 | `openeye api detect` | `IMAGE` `-c/--confidence=0.25` `-s/--server` `-p/--pretty` | `POST /v1/detect` (1 credit) |
 | `openeye api depth` | `IMAGE` `-o/--output` `-s/--server` | `POST /v1/depth` (501 on hosted) |
-| `openeye api describe` | `IMAGE` `-p/--prompt="Describe what you see in this image."` `-s/--server` | `POST /v1/describe` (3 credits; 503 on hosted until enabled) |
+| `openeye api describe` | `IMAGE` `-p/--prompt="Describe what you see in this image."` `-s/--server` | `POST /v1/describe` (3 credits) |
 | `openeye api models` | `-s/--server` `--json` | `GET /v1/models` (public, no key needed) |
 | `openeye api usage` | `-d/--days=30` `-s/--server` | `GET /v1/usage` |
 

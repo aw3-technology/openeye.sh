@@ -98,14 +98,20 @@ async def _resolve(host: str) -> list[str]:
     return [info[4][0] for info in infos]
 
 
-async def _assert_public_url(url: str, resolve: Resolver) -> None:
+async def _pinned_address(url: str, resolve: Resolver) -> str:
+    """The public address to connect to for ``url``; raises 400 otherwise.
+
+    The fetch connects to this exact address (see _pinned_request), so a DNS
+    answer that changes between this check and the connection (DNS
+    rebinding) can't send it to a private address.
+    """
     parts = urlsplit(url)
     host = parts.hostname or ""
     if parts.scheme not in ("http", "https") or is_private_host(host):
         raise HTTPException(400, "image_url must be a public http(s) URL")
     try:
         ipaddress.ip_address(host.strip("[]"))
-        return  # a literal, already checked
+        return host.strip("[]")  # a literal, already checked
     except ValueError:
         pass
     try:
@@ -114,6 +120,25 @@ async def _assert_public_url(url: str, resolve: Resolver) -> None:
         raise HTTPException(400, f"Couldn't resolve image_url host ({host})")
     if not addresses or any(is_private_host(a) for a in addresses):
         raise HTTPException(400, "image_url must be a public http(s) URL")
+    return addresses[0]
+
+
+def _pinned_request(client: httpx.AsyncClient, url: str, address: str) -> httpx.Request:
+    """A GET for ``url`` sent to ``address``, keeping the original Host header,
+    TLS SNI and certificate hostname check."""
+    parts = urlsplit(url)
+    host = parts.hostname or ""
+    netloc = f"[{address}]" if ":" in address else address
+    if parts.port:
+        netloc += f":{parts.port}"
+    target = parts._replace(netloc=netloc).geturl()
+    host_header = host if not parts.port else f"{host}:{parts.port}"
+    return client.build_request(
+        "GET",
+        target,
+        headers={"Host": host_header},
+        extensions={"sni_hostname": host} if parts.scheme == "https" else {},
+    )
 
 
 async def load_image_args(
@@ -147,35 +172,39 @@ async def load_image_args(
         # Follow redirects by hand so each hop is checked: an open redirect on
         # a public host must not lead the fetch to a private address.
         for hop in range(_MAX_REDIRECTS + 1):
-            await _assert_public_url(url, resolve)
+            address = await _pinned_address(url, resolve)
+            res = None
             try:
-                async with client.stream("GET", url) as res:
-                    location = res.headers.get("location")
-                    if 300 <= res.status_code < 400 and location:
-                        if hop >= _MAX_REDIRECTS:
-                            raise HTTPException(
-                                400, "image_url redirected too many times"
-                            )
-                        url = urljoin(url, location)
-                        continue
-                    if res.status_code >= 400:
-                        raise HTTPException(
-                            400, f"Fetching image_url returned HTTP {res.status_code}"
-                        )
-                    if int(res.headers.get("content-length") or 0) > MAX_IMAGE_BYTES:
+                res = await client.send(
+                    _pinned_request(client, url, address), stream=True
+                )
+                location = res.headers.get("location")
+                if 300 <= res.status_code < 400 and location:
+                    if hop >= _MAX_REDIRECTS:
+                        raise HTTPException(400, "image_url redirected too many times")
+                    url = urljoin(url, location)
+                    continue
+                if res.status_code >= 400:
+                    raise HTTPException(
+                        400, f"Fetching image_url returned HTTP {res.status_code}"
+                    )
+                if int(res.headers.get("content-length") or 0) > MAX_IMAGE_BYTES:
+                    raise HTTPException(413, _TOO_LARGE)
+                chunks: list[bytes] = []
+                total = 0
+                async for chunk in res.aiter_bytes():
+                    total += len(chunk)
+                    if total > MAX_IMAGE_BYTES:
                         raise HTTPException(413, _TOO_LARGE)
-                    chunks: list[bytes] = []
-                    total = 0
-                    async for chunk in res.aiter_bytes():
-                        total += len(chunk)
-                        if total > MAX_IMAGE_BYTES:
-                            raise HTTPException(413, _TOO_LARGE)
-                        chunks.append(chunk)
-                    return b"".join(chunks)
+                    chunks.append(chunk)
+                return b"".join(chunks)
             except httpx.HTTPError:
                 raise HTTPException(
                     400, f"Couldn't fetch image_url ({urlsplit(url).hostname})"
                 )
+            finally:
+                if res is not None:
+                    await res.aclose()
         raise HTTPException(400, "image_url redirected too many times")
     finally:
         if own_client:

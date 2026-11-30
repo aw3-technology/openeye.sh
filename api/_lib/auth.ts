@@ -73,6 +73,20 @@ function createAuth() {
       minPasswordLength: 6,
     },
     socialProviders,
+    // Per-IP limits in Postgres, so they hold across function instances. New
+    // accounts start with no credits; this caps throwaway sign-ups (an
+    // automated prober made 11 in 9 h on 2026-11-27) until email verification
+    // has a mail sender to send with.
+    rateLimit: {
+      enabled: process.env.VERCEL_ENV === "production" || process.env.OPENEYE_AUTH_RATE_LIMIT === "true",
+      storage: "database",
+      window: 60,
+      max: 100,
+      customRules: {
+        "/sign-up/email": { window: 3600, max: 3 },
+        "/sign-in/email": { window: 300, max: 10 },
+      },
+    },
     plugins: [
       // Sign in with 1Profile (OIDC). OpenEye is a public client (PKCE, no secret), registered
       // with redirect URIs <origin>/api/auth/callback/1profile for openeye.sh and localhost:8080.

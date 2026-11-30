@@ -26,6 +26,10 @@ describe("emailAuthErrorMessage", () => {
     expect(emailAuthErrorMessage({ code: "INVALID_EMAIL_OR_PASSWORD" }, false)).not.toMatch(/Google/);
   });
 
+  it("explains a rate-limited attempt", () => {
+    expect(emailAuthErrorMessage({ status: 429, message: "Too many requests." }, true)).toMatch(/Too many attempts/);
+  });
+
   it("passes other server messages through", () => {
     expect(emailAuthErrorMessage({ code: "USER_ALREADY_EXISTS", message: "User already exists" }, true)).toBe(
       "User already exists",

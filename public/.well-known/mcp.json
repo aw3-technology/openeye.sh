@@ -33,6 +33,7 @@
       "url": "https://openeye.sh/mcp",
       "tools": [
         "openeye_api_detect",
+        "openeye_api_describe",
         "openeye_api_models",
         "openeye_api_usage"
       ],

@@ -15,6 +15,16 @@ from ..services.rate_limit_service import RateLimitService
 
 logger = logging.getLogger(__name__)
 
+_DEFAULT_PROMPT = "Describe what you see in this image."
+_MAX_PROMPT_LENGTH = 2000
+# Stream model -> (model id logged to api_usage_log, credits per frame), the
+# same ids and costs as the one-shot /v1/detect, /v1/depth and /v1/describe.
+_STREAM_MODELS = {
+    "yolov8": ("yolov8", CREDIT_COSTS["stream_frame"]),
+    "depth": ("depth-anything-v2", CREDIT_COSTS["depth"]),
+    "describe": ("gpt-4o", CREDIT_COSTS["describe"]),
+}
+
 stream_router = APIRouter(tags=["Hosted API"])
 
 
@@ -30,9 +40,11 @@ async def stream(
     Protocol:
     1. Client connects and sends auth JSON: {"api_key": "oe_xxx"}
     2. Server validates and sends: {"status": "authenticated"}
-    3. Client sends config (optional): {"model": "yolov8", "confidence": 0.3}
+    3. Client sends config (optional, any time):
+       {"model": "yolov8" | "depth" | "describe", "confidence": 0.3, "prompt": "..."}
     4. Client sends base64-encoded image frames as text messages
-    5. Server responds with detection results for each frame
+    5. Server responds per frame with the configured model's result, charged
+       at that model's rate (yolov8 1 credit, depth 2, describe 3)
     """
     # Step 1: Authenticate BEFORE accepting to avoid resource leaks
     try:
@@ -61,10 +73,10 @@ async def stream(
     # Step 2: Optionally receive config
     model = "yolov8"
     confidence = 0.25
+    prompt = _DEFAULT_PROMPT
 
     # Step 3: Process frames
     rate_svc = RateLimitService(db)
-    cost = CREDIT_COSTS["stream_frame"]
 
     try:
         while True:
@@ -75,26 +87,43 @@ async def stream(
                 try:
                     config = json.loads(msg)
                     if isinstance(config, dict) and any(
-                        k in config for k in ("model", "confidence")
+                        k in config for k in ("model", "confidence", "prompt")
                     ):
-                        supported_models = {"yolov8", "depth", "describe"}
                         if "model" in config:
-                            if config["model"] not in supported_models:
+                            if config["model"] not in _STREAM_MODELS:
                                 await websocket.send_json(
                                     {
-                                        "error": f"Unsupported model: {config['model']}. Use: {', '.join(sorted(supported_models))}"
+                                        "error": f"Unsupported model: {config['model']}. Use: {', '.join(sorted(_STREAM_MODELS))}"
                                     }
                                 )
                                 continue
                             model = config["model"]
                         if "confidence" in config:
-                            confidence = float(config["confidence"])
+                            value = float(config["confidence"])
+                            if not 0.0 <= value <= 1.0:
+                                raise ValueError("confidence out of range")
+                            confidence = value
+                        if "prompt" in config:
+                            if (
+                                not isinstance(config["prompt"], str)
+                                or len(config["prompt"]) > _MAX_PROMPT_LENGTH
+                            ):
+                                raise ValueError("bad prompt")
+                            prompt = config["prompt"] or _DEFAULT_PROMPT
                         await websocket.send_json(
                             {"status": "configured", "model": model}
                         )
                         continue
-                except (json.JSONDecodeError, ValueError):
+                except json.JSONDecodeError:
                     pass
+                except (TypeError, ValueError):
+                    await websocket.send_json(
+                        {
+                            "error": "Invalid config: confidence must be 0-1, "
+                            f"prompt a string up to {_MAX_PROMPT_LENGTH} characters"
+                        }
+                    )
+                    continue
 
             # It's a frame — decode base64 image
             try:
@@ -103,6 +132,8 @@ async def stream(
             except Exception:
                 await websocket.send_json({"error": "Cannot decode image frame"})
                 continue
+
+            usage_model, cost = _STREAM_MODELS[model]
 
             # Rate limit check
             allowed, remaining, reset = await rate_svc.check_rate_limit(
@@ -120,7 +151,12 @@ async def stream(
 
             # Run inference — refund credits on failure
             try:
-                result = await inference_svc.detect(image, confidence=confidence)
+                if model == "depth":
+                    result = await inference_svc.depth(image)
+                elif model == "describe":
+                    result = await inference_svc.describe(image, prompt=prompt)
+                else:
+                    result = await inference_svc.detect(image, confidence=confidence)
             except Exception:
                 await credits_svc.refund(ctx.user_id, cost, charge=charge)
                 await websocket.send_json({"error": "Inference failed"})
@@ -130,7 +166,7 @@ async def stream(
                 api_key_id=ctx.api_key_id,
                 user_id=ctx.user_id,
                 endpoint="/v1/stream",
-                model=model,
+                model=usage_model,
                 credits_used=cost,
                 inference_ms=result["inference_ms"],
                 status_code=200,

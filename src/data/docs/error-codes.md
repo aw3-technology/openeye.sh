@@ -23,7 +23,7 @@ The hosted API at https://openeye.sh/v1 returns errors as JSON with a single `er
 | 500 | Unexpected server error |
 | 501 | POST /v1/depth — depth is self-hosted only |
 | 502 | POST /v1/describe — the upstream vision model failed |
-| 503 | POST /v1/describe — scene description isn't enabled on the hosted API yet |
+| 503 | POST /v1/describe — scene description isn't configured on the server (no OPENROUTER_API_KEY) |
 
 Credits are only taken once a request passes validation and the rate limit, and they are refunded if inference fails, so 4xx responses and failed inferences cost nothing. Failed calls are still logged and count toward the per-key rate limit, but they are left out of the GET /v1/usage totals.
 

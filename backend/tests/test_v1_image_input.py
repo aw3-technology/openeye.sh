@@ -244,3 +244,25 @@ def test_url_fetch_caps_size(monkeypatch):
             )
         )
     assert exc.value.status_code == 413
+
+
+def test_url_fetch_connects_to_the_checked_address():
+    """DNS rebinding: the connection goes to the address that passed the check,
+    with the original Host header and TLS SNI, not to a fresh DNS answer."""
+    seen = []
+
+    def handler(req: httpx.Request):
+        seen.append(
+            (req.url.host, req.headers["host"], req.extensions.get("sni_hostname"))
+        )
+        return httpx.Response(200, content=PNG)
+
+    data = asyncio.run(
+        image_input.load_image_args(
+            {"image_url": "https://img.example:8443/a.png"},
+            client=_client(handler),
+            resolve=_public,
+        )
+    )
+    assert data == PNG
+    assert seen == [("93.184.216.34", "img.example:8443", "img.example")]

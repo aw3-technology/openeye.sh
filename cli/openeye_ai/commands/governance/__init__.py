@@ -7,11 +7,9 @@ and :mod:`.init_command`.
 
 from __future__ import annotations
 
-import sys
-from pathlib import Path
-
 import typer
 
+from openeye_ai._backend_path import ensure_governance_importable
 from openeye_ai.commands.governance.audit_commands import audit, violations
 from openeye_ai.commands.governance.init_command import init
 from openeye_ai.commands.governance.policy_commands import (
@@ -24,10 +22,8 @@ from openeye_ai.commands.governance.policy_commands import (
     validate,
 )
 
-# Ensure backend/src is importable
-_BACKEND_SRC = str(Path(__file__).resolve().parents[4] / "backend" / "src")
-if _BACKEND_SRC not in sys.path:
-    sys.path.insert(0, _BACKEND_SRC)
+# Make the backend governance package importable (checkout or bundled copy).
+ensure_governance_importable()
 
 govern_app = typer.Typer(
     name="govern",

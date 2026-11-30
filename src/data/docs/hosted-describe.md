@@ -2,8 +2,6 @@
 title: POST /v1/describe
 ---
 
-> [!warning] Scene description is not switched on for the hosted API yet. Until it is, POST https://openeye.sh/v1/describe returns 503 and charges nothing. GET /v1/models shows the qwen2.5-vl entry with "available": true once it's on.
-
 Describe an image, or ask a question about it, with the Qwen2.5-VL vision-language model (qwen/qwen2.5-vl-72b-instruct, via OpenRouter). Costs 3 credits per call.
 
 ### Request
@@ -48,7 +46,7 @@ openeye api describe scene.jpg --prompt "Is anyone standing near the robot arm?"
 | 415 | Not JPEG or PNG, or the body is not multipart/form-data, JSON, or a raw image/jpeg or image/png body |
 | 429 | Rate limit exceeded |
 | 502 | The vision model request failed (credits are refunded) |
-| 503 | Scene description isn't enabled on the hosted API yet |
+| 503 | Scene description isn't configured on the server (no OPENROUTER_API_KEY); nothing is charged |
 
 ### Self-hosted alternatives
 

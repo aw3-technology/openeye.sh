@@ -73,6 +73,13 @@ Changelog = "https://openeye.sh/changelog"
 [tool.hatch.build.targets.wheel]
 packages = ["openeye_ai"]
 
+# `openeye govern` runs the backend's governance engine. Bundle it (and the
+# perception models it imports) so the command works from a pip/uvx install;
+# openeye_ai/_backend_path.py prefers backend/src when run from a checkout.
+[tool.hatch.build.targets.wheel.force-include]
+"../backend/src/governance" = "openeye_ai/_vendor/governance"
+"../backend/src/perception/models.py" = "openeye_ai/_vendor/perception/models.py"
+
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 pythonpath = ["tests"]

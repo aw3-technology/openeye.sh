@@ -47,7 +47,7 @@ Scene description with a vision-language model (hosted: Qwen2.5-VL via OpenRoute
 | `file` | file | (required) | JPEG or PNG, under 4 MB |
 | `prompt` | string | "Describe what you see in this image." | Max 2000 characters |
 
-**Cost**: 3 credits. **Hosted status**: returns 503 until the VLM is enabled; `GET /v1/models` shows `available: true` for `qwen2.5-vl` when it is.
+**Cost**: 3 credits. **Hosted status**: live; `GET /v1/models` shows `available: true` for `qwen2.5-vl`.
 
 ### POST /v1/depth
 
@@ -90,7 +90,7 @@ Hosted errors are JSON `{ "error": "<message>" }` (self-hosted FastAPI servers u
 | 429 | Rate limit exceeded |
 | 501 | Depth on the hosted API |
 | 502 | Upstream vision model failed |
-| 503 | Describe not enabled on the hosted API |
+| 503 | Describe not configured on the server (no VLM key) |
 
 ## Fleet Management Endpoints (self-hosted)
 

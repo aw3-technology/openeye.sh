@@ -63,7 +63,7 @@ export const pricingTiers: PricingPlanTier[] = [
       { text: "API keys, credits and usage reporting", included: true },
       { text: "Per-key rate limits", included: true },
       { text: "Email support", included: true },
-      { text: "Scene description (VLM), coming soon", included: false },
+      { text: "Scene description API (Qwen2.5-VL), 3 credits per call", included: true },
       { text: "Depth and streaming, coming soon", included: false },
       { text: "Custom model deployment", included: false },
     ],
@@ -238,7 +238,7 @@ export const pricingFaq: FaqItem[] = [
   {
     question: "Is the hosted Cloud tier available?",
     answer:
-      "Yes. The hosted API at https://openeye.sh/v1 serves YOLOv8 object detection today at 1 credit per call. Create an API key in the dashboard, buy credits, and send images to POST /v1/detect. Scene description and depth are not enabled on the hosted API yet; self-host OpenEye for those.",
+      "Yes. The hosted API at https://openeye.sh/v1 serves YOLOv8 object detection today at 1 credit per call. Create an API key in the dashboard, buy credits, and send images to POST /v1/detect. POST /v1/describe adds Qwen2.5-VL scene description at 3 credits per call. Depth is not hosted yet; self-host OpenEye for that.",
   },
   {
     question: "What models are supported?",

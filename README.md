@@ -100,7 +100,7 @@ openeye api usage
 | Endpoint | Status | Credits |
 |----------|--------|---------|
 | `POST /v1/detect` | Live (YOLOv8n, JPEG/PNG under 4 MB) | 1 |
-| `POST /v1/describe` | Returns `503` until the VLM is enabled on the hosted API | 3 |
+| `POST /v1/describe` | Live (Qwen2.5-VL scene description, optional `prompt`) | 3 |
 | `POST /v1/depth` | Returns `501` — self-hosted only (`openeye serve depth-anything`) | 2 |
 | `GET /v1/models`, `GET /v1/usage` | Live | free |
 

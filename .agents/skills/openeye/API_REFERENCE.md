@@ -21,10 +21,10 @@ Auth: `Authorization: Bearer oe_...` (preferred); `X-API-Key: oe_...` is accepte
 | Method | Path | Credits | Behavior |
 |---|---|---|---|
 | `GET` | `/v1` | 0 | Public (no key): JSON index of the endpoints below with `methods` and whether each needs `auth` |
-| `GET` | `/v1/openapi.json` | 0 | Public OpenAPI 3.1 document built from the route table (`api/_lib/openapi.ts`); also served at `https://openeye.sh/openapi.json`, with `Access-Control-Allow-Origin: *`. Omits `/v1/describe` while it is disabled |
-| `GET` | `/v1/models` | 0 | Public (no key). Array: `yolov8` (available), `qwen2.5-vl` (available iff `OPENROUTER_API_KEY`), `depth-anything-v2` (available: false) |
+| `GET` | `/v1/openapi.json` | 0 | Public OpenAPI 3.1 document built from the route table (`api/_lib/openapi.ts`); also served at `https://openeye.sh/openapi.json`, with `Access-Control-Allow-Origin: *`. Includes `/v1/describe` (omitted only if `OPENROUTER_API_KEY` is unset) |
+| `GET` | `/v1/models` | 0 | Public (no key). Array: `yolov8` (available), `qwen2.5-vl` (available: true in production; false only if `OPENROUTER_API_KEY` is unset), `depth-anything-v2` (available: false) |
 | `POST` | `/v1/detect` | 1 | image as multipart `file`, JSON `image_url`/`image_base64`, or a raw `image/jpeg`/`image/png` body; `confidence` form/JSON field or query (0-1, default 0.25). YOLOv8n ONNX (COCO-80) on CPU via onnxruntime-web (`api/_lib/yolo.ts`) |
-| `POST` | `/v1/describe` | 3 | same image input as `/v1/detect` + `prompt` (default "Describe what you see in this image.", max 2000 chars). OpenRouter, model `OPENROUTER_VLM_MODEL` (default `qwen/qwen2.5-vl-72b-instruct`), max_tokens 512. 503 when `OPENROUTER_API_KEY` is unset (current production state) |
+| `POST` | `/v1/describe` | 3 | same image input as `/v1/detect` + `prompt` (default "Describe what you see in this image.", max 2000 chars). OpenRouter, model `OPENROUTER_VLM_MODEL` (default `qwen/qwen2.5-vl-72b-instruct`), max_tokens 512. Returns `{model, description, image:{width,height}, inference_ms, credits_used}`. Live in production; 502 if the upstream model call fails, 503 if `OPENROUTER_API_KEY` is unset |
 | `POST` | `/v1/depth` | — | Always 501 on hosted ("Run it with `openeye serve depth-anything`") |
 | `GET` | `/v1/usage?days=30` | 0 | `days` clamped to 1-365. Totals count successful (200) calls only |
 
@@ -99,7 +99,7 @@ Browser client: `src/lib/api.ts` → `api.list/get/create/update/remove/removeWh
 
 ### `/api/cred/*` — Cred credits proxy (`api/cred.ts`)
 
-Requires a session. Forwards to `${CRED_API_BASE}/credits-api/<path>` (or `/hosted-checkout`, `/presale-checkout`) with the server's `CRED_API_KEY`, forcing `user_id`/`email` in JSON bodies to the session user and injecting identity into `GET balance`. Filters balances to `CRED_CREDIT_TYPE_ID`. Browser client: `src/lib/cred-api.ts` (`credApi.syncUser`, `getBalance`, `createCheckout`, `getPricingTiers`, `getTransactions`; deducting and refunding happen only server-side in `api/_lib/credits.ts`); hooks in `src/hooks/useCredits.ts`.
+Requires a session. Forwards to `${CRED_API_BASE}/credits-api/<path>` (or `/hosted-checkout` for `checkout`) with the server's `CRED_API_KEY`, forcing `user_id`/`email` in JSON bodies to the session user and injecting identity into `GET balance`. Filters balances to `CRED_CREDIT_TYPE_ID`. Browser client: `src/lib/cred-api.ts` (`credApi.syncUser`, `getBalance`, `createCheckout`, `getPricingTiers`, `getTransactions`; deducting and refunding happen only server-side in `api/_lib/credits.ts`); hooks in `src/hooks/useCredits.ts`.
 
 ---
 
