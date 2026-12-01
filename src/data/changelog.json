@@ -9,6 +9,7 @@
       { "type": "added", "text": "`openeye-mcp` is published to the official MCP registry as `io.github.aw3-technology/openeye`, and openeye.sh serves a `/.well-known/mcp.json` manifest" },
       { "type": "added", "text": "Remote MCP server at `https://openeye.sh/mcp` (Streamable HTTP) with the hosted tools `openeye_api_detect`, `openeye_api_describe`, `openeye_api_models` and `openeye_api_usage`; nothing to install, authenticate with your `oe_` key" },
       { "type": "added", "text": "Contact page at openeye.sh/contact" },
+      { "type": "changed", "text": "`https://openeye.sh/mcp` and the hosted `/v1` send CORS headers and answer preflight requests, so browser-based MCP clients (such as MCP Inspector) can connect" },
       { "type": "added", "text": "Codex project config (`.codex/config.toml`) registers the OpenEye MCP server, alongside `.mcp.json` for Claude Code" },
       { "type": "added", "text": "`openeye list --json` for scripts and agents" },
       { "type": "changed", "text": "The CLI and MCP server run on Windows; CI tests the CLI on Ubuntu, macOS and Windows" },

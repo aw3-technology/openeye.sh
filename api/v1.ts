@@ -28,7 +28,7 @@ import { readMultipart } from "./_lib/multipart.js";
 import { loadImage, MAX_IMAGE_BYTES } from "./_lib/image-input.js";
 import { enforceRateLimit, logUsage, models, runDescribe, runDetect, usage, VLM_MODEL, vlmConfigured } from "./_lib/inference.js";
 import { buildOpenApi } from "./_lib/openapi.js";
-import { HttpError, handleError, pathSegments, readRawBody, restoreRewrittenUrl, sendJson } from "./_lib/http.js";
+import { applyCors, HttpError, handleError, pathSegments, readRawBody, restoreRewrittenUrl, sendJson } from "./_lib/http.js";
 
 /** Vercel caps request bodies at 4.5 MB; base64 inflates an image by a third. */
 const MAX_JSON_BYTES = 4.5 * 1024 * 1024;
@@ -141,6 +141,7 @@ const ROUTES: Record<string, Route> = {
 
 export default async function handler(req: IncomingMessage, res: ServerResponse) {
   restoreRewrittenUrl(req, "/v1");
+  if (applyCors(req, res, "GET, HEAD, POST")) return;
   let ctx: ApiKeyContext | null = null;
   let path = "";
   try {
@@ -154,8 +155,6 @@ export default async function handler(req: IncomingMessage, res: ServerResponse)
       res.setHeader("Allow", Object.keys(route.methods).join(", "));
       throw new HttpError(405, `${req.method} isn't supported on /v1${path}. Use ${Object.keys(route.methods).join(" or ")}.`);
     }
-    // The spec is public and static, so browser tools (Swagger UI etc.) may read it cross-origin.
-    if (path === "/openapi.json") res.setHeader("Access-Control-Allow-Origin", "*");
     if (route.public) return sendJson(res, 200, await run(req, null as unknown as ApiKeyContext, query));
 
     ctx = await requireApiKey(req);

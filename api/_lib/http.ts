@@ -6,6 +6,29 @@ export class HttpError extends Error {
   }
 }
 
+/**
+ * CORS for the key-authenticated APIs (/v1, /mcp). They read credentials only
+ * from the Authorization / X-API-Key headers, never cookies, so any origin may
+ * call them (browser MCP clients, Swagger UI "Try it out", web agents) without
+ * exposing a session. Returns true when the request was a preflight and has
+ * been answered.
+ */
+export function applyCors(req: IncomingMessage, res: ServerResponse, methods: string): boolean {
+  res.setHeader("Access-Control-Allow-Origin", "*");
+  res.setHeader("Access-Control-Expose-Headers", "Mcp-Session-Id, Mcp-Protocol-Version, Retry-After, X-RateLimit-Limit, X-RateLimit-Remaining, X-RateLimit-Reset");
+  if (req.method !== "OPTIONS") return false;
+  res.statusCode = 204;
+  res.setHeader("Access-Control-Allow-Methods", `${methods}, OPTIONS`);
+  res.setHeader(
+    "Access-Control-Allow-Headers",
+    (req.headers["access-control-request-headers"] as string | undefined) ??
+      "Authorization, Content-Type, X-API-Key, Mcp-Protocol-Version, Mcp-Session-Id, Last-Event-ID",
+  );
+  res.setHeader("Access-Control-Max-Age", "86400");
+  res.end();
+  return true;
+}
+
 export function sendJson(res: ServerResponse, status: number, data: unknown) {
   res.statusCode = status;
   res.setHeader("Content-Type", "application/json");

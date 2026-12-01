@@ -17,10 +17,10 @@ import type { IncomingMessage, ServerResponse } from "node:http";
 import { requireApiKey, type ApiKeyContext } from "./_lib/api-key-auth.js";
 import { enforceRateLimit, logUsage, models, runDescribe, runDetect, usage, VLM_MODEL, vlmConfigured } from "./_lib/inference.js";
 import { loadImage } from "./_lib/image-input.js";
-import { HttpError, readRawBody, sendJson } from "./_lib/http.js";
+import { applyCors, HttpError, readRawBody, sendJson } from "./_lib/http.js";
 import { isOneProfileToken, oneProfileContext } from "./_lib/oneprofile.js";
 
-const SERVER_INFO = { name: "openeye", title: "OpenEye", version: "0.3.0", websiteUrl: "https://openeye.sh" };
+const SERVER_INFO = { name: "openeye", title: "OpenEye", version: "0.3.1", websiteUrl: "https://openeye.sh" };
 // Newest first; we answer with the client's version when we support it.
 const PROTOCOL_VERSIONS = ["2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05"];
 const INSTRUCTIONS =
@@ -187,6 +187,8 @@ async function handleMessage(req: IncomingMessage, msg: JsonRpcMessage, auth: Ap
 }
 
 export default async function handler(req: IncomingMessage, res: ServerResponse) {
+  // Browser-based MCP clients (MCP Inspector, web agents) preflight before POSTing.
+  if (applyCors(req, res, "POST")) return;
   if (req.method !== "POST") {
     res.setHeader("Allow", "POST");
     return sendJson(res, 405, {
