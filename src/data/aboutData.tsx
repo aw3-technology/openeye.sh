@@ -101,6 +101,10 @@ export const milestones: Milestone[] = [
     event: "openeye-sh 0.3.0: hosted inference API at openeye.sh/v1 and MCP tools that call it",
   },
   {
+    date: "Dec 2026",
+    event: "openeye-sh 0.3.1: remote MCP server at openeye.sh/mcp, MCP registry listing, Windows support",
+  },
+  {
     date: "Next",
     event: "ROS 2 adapter, multi-camera fusion",
   },

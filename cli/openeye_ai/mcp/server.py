@@ -13,6 +13,7 @@ from pathlib import Path
 
 from mcp.server.fastmcp import FastMCP
 
+from openeye_ai import __version__
 from openeye_ai.mcp.tools import openeye_binary, run_cli
 
 mcp = FastMCP(
@@ -25,6 +26,9 @@ mcp = FastMCP(
         "OPENEYE_API_KEY; they cost credits."
     ),
 )
+# FastMCP takes no version argument, so serverInfo.version would otherwise be
+# the mcp library's own version.
+mcp._mcp_server.version = __version__
 
 
 # ── Tools ────────────────────────────────────────────────────────────────
@@ -217,8 +221,6 @@ async def _api_call(
 ) -> str:
     """Call the hosted API and return the JSON response (or an error) as text."""
     import httpx
-
-    from openeye_ai import __version__
 
     key = os.environ.get("OPENEYE_API_KEY", "")
     headers = {"User-Agent": f"openeye-mcp/{__version__}"}

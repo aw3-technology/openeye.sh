@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "openeye-sh"
-version = "0.3.0"
+version = "0.3.1"
 description = "Ollama for vision AI models — pull, run, and serve computer-vision models from your terminal."
 readme = "README.md"
 license = "MIT"
@@ -76,7 +76,10 @@ packages = ["openeye_ai"]
 # `openeye govern` runs the backend's governance engine. Bundle it (and the
 # perception models it imports) so the command works from a pip/uvx install;
 # openeye_ai/_backend_path.py prefers backend/src when run from a checkout.
-[tool.hatch.build.targets.wheel.force-include]
+# It goes into the sdist, not the wheel: `python -m build` (the PyPI workflow)
+# builds the wheel from the unpacked sdist, where ../backend doesn't exist, and
+# the wheel then picks up openeye_ai/_vendor as part of the package.
+[tool.hatch.build.targets.sdist.force-include]
 "../backend/src/governance" = "openeye_ai/_vendor/governance"
 "../backend/src/perception/models.py" = "openeye_ai/_vendor/perception/models.py"
 

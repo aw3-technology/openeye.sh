@@ -131,3 +131,11 @@ def test_tools_registered():
         "openeye_list",
         "openeye_run",
     } <= names
+
+
+def test_server_info_reports_openeye_version():
+    """serverInfo.version must be openeye-sh's, not the mcp library's."""
+    from openeye_ai import __version__
+    from openeye_ai.mcp.server import mcp
+
+    assert mcp._mcp_server.version == __version__

@@ -9,18 +9,18 @@
     "source": "github",
     "subfolder": "cli"
   },
-  "version": "0.3.1",
+  "version": "0.3.2",
   "packages": [
     {
       "registryType": "pypi",
       "identifier": "openeye-sh",
-      "version": "0.3.0",
+      "version": "0.3.1",
       "runtimeHint": "uvx",
       "runtimeArguments": [
         {
           "type": "named",
           "name": "--from",
-          "value": "openeye-sh[mcp]==0.3.0"
+          "value": "openeye-sh[mcp]==0.3.1"
         }
       ],
       "transport": {

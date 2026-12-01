@@ -1,14 +1,17 @@
 [
   {
-    "version": "unreleased",
-    "unreleased": true,
-    "date": "2026-11-23",
+    "version": "0.3.1",
+    "date": "2026-12-01",
     "title": "Remote MCP server, MCP registry listing, Windows support and hosted API fixes",
-    "description": "Shipped on openeye.sh and on main since 0.3.0. The CLI and MCP changes below are not on PyPI yet; they ship in the next openeye-sh release.",
+    "tag": "latest",
+    "description": "The CLI and MCP server changes below ship in openeye-sh 0.3.1 on PyPI; the hosted changes were already live on openeye.sh.",
     "changes": [
       { "type": "added", "text": "`openeye-mcp` is published to the official MCP registry as `io.github.aw3-technology/openeye`, and openeye.sh serves a `/.well-known/mcp.json` manifest" },
       { "type": "added", "text": "Remote MCP server at `https://openeye.sh/mcp` (Streamable HTTP) with the hosted tools `openeye_api_detect`, `openeye_api_describe`, `openeye_api_models` and `openeye_api_usage`; nothing to install, authenticate with your `oe_` key" },
       { "type": "added", "text": "Contact page at openeye.sh/contact" },
+      { "type": "fixed", "text": "`openeye govern` works from a pip or uvx install: the governance engine is bundled in the package" },
+      { "type": "fixed", "text": "`openeye serve` /v1 accepts JSON `image_url` / `image_base64` and raw image bodies like the hosted API, and pins the checked IP when fetching `image_url` so DNS rebinding can't reach private addresses" },
+      { "type": "fixed", "text": "The local MCP server reports its own version (not the mcp library's) to clients" },
       { "type": "changed", "text": "`https://openeye.sh/mcp` and the hosted `/v1` send CORS headers and answer preflight requests, so browser-based MCP clients (such as MCP Inspector) can connect" },
       { "type": "added", "text": "Codex project config (`.codex/config.toml`) registers the OpenEye MCP server, alongside `.mcp.json` for Claude Code" },
       { "type": "added", "text": "`openeye list --json` for scripts and agents" },
@@ -23,7 +26,6 @@
     "version": "0.3.0",
     "date": "2026-11-05",
     "title": "Hosted API at openeye.sh/v1",
-    "tag": "latest",
     "description": "The first release with a hosted inference API, MCP tools that call it, and the website rebuilt on Vercel and Neon. The CLI package is openeye-sh 0.3.0.",
     "changes": [
       { "type": "added", "text": "Hosted inference API at `https://openeye.sh/v1`: `POST /v1/detect` (YOLOv8, 1 credit), `GET /v1/models`, `GET /v1/usage`; `/v1/describe` and `/v1/depth` are listed but not enabled on the hosted API yet" },
