@@ -1,5 +1,16 @@
 [
   {
+    "version": "unreleased",
+    "unreleased": true,
+    "date": "2026-12-01",
+    "title": "Email confirmation and password reset",
+    "description": "Live on openeye.sh; no CLI changes.",
+    "changes": [
+      { "type": "added", "text": "Forgot your password? Request a reset link from the sign-in page; it works for one hour and signs out your other sessions" },
+      { "type": "changed", "text": "New email and password accounts confirm their address before signing in; an unconfirmed sign-in sends a fresh link" }
+    ]
+  },
+  {
     "version": "0.3.1",
     "date": "2026-12-01",
     "title": "Remote MCP server, MCP registry listing, Windows support and hosted API fixes",

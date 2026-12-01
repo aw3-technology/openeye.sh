@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Link, useNavigate, useLocation } from "react-router-dom";
 import { motion } from "framer-motion";
 import { authClient } from "@/lib/auth-client";
@@ -14,7 +14,10 @@ import { DetectionField } from "@/components/DetectionField";
 import logoHorizontal from "@/assets/openeye-logo-horizontal.png";
 import logoHorizontalDark from "@/assets/openeye-logo-horizontal-dark.png";
 
-type AuthMode = "sign_in" | "sign_up";
+type AuthMode = "sign_in" | "sign_up" | "forgot";
+
+// The email confirmation link signs the user in and returns here (api/_lib/auth.ts).
+const VERIFIED_CALLBACK = "/login?verified=1";
 
 // Sign-in methods brokered by 1Profile; each button skips 1Profile's picker (api/signin/1profile.ts).
 type Connection = "google" | "azure" | "apple" | "github";
@@ -32,6 +35,13 @@ export default function LoginPage() {
   const { signInAsDemo } = useAuth();
   const navigate = useNavigate();
   const isCloud = isCloudDeployment();
+
+  // Back from a confirmation link: Better Auth has set the session cookie, so
+  // continue to the dashboard (a failed link arrives with ?error= instead).
+  useEffect(() => {
+    const params = new URLSearchParams(location.search);
+    if (params.get("verified") === "1" && !params.get("error")) navigate("/dashboard", { replace: true });
+  }, [location.search, navigate]);
 
   const handleDemoLogin = () => {
     signInAsDemo();
@@ -57,17 +67,35 @@ export default function LoginPage() {
     setError(null);
     setSuccess(null);
 
-    const { error } =
-      mode === "sign_up"
-        ? await authClient.signUp.email({ email, password, name: email.split("@")[0] })
-        : await authClient.signIn.email({ email, password });
-    if (error) {
-      setError(emailAuthErrorMessage(error, isCloud));
-    } else {
-      const from = (location.state as { from?: string })?.from || "/dashboard";
-      navigate(from, { replace: true });
+    if (mode === "forgot") {
+      const { error } = await authClient.requestPasswordReset({ email, redirectTo: "/reset-password" });
+      if (error) setError(emailAuthErrorMessage(error, isCloud));
+      else setSuccess(`If ${email} has an OpenEye password, a reset link is on its way. It works for one hour.`);
+      setLoading(null);
+      return;
     }
-    setLoading(null);
+
+    if (mode === "sign_up") {
+      const { data, error } = await authClient.signUp.email({
+        email,
+        password,
+        name: email.split("@")[0],
+        callbackURL: VERIFIED_CALLBACK,
+      });
+      setLoading(null);
+      if (error) return setError(emailAuthErrorMessage(error, isCloud));
+      // No session yet: the account has to confirm its email first.
+      if (!data?.token) {
+        setPassword("");
+        return setSuccess(`Check ${email} for a link to confirm your address, then you're in.`);
+      }
+    } else {
+      const { error } = await authClient.signIn.email({ email, password, callbackURL: VERIFIED_CALLBACK });
+      setLoading(null);
+      if (error) return setError(emailAuthErrorMessage(error, isCloud));
+    }
+    const from = (location.state as { from?: string })?.from || "/dashboard";
+    navigate(from, { replace: true });
   };
 
   const fieldId = (name: string) => `login-${name}`;
@@ -137,16 +165,18 @@ export default function LoginPage() {
           </Link>
 
           <h1 className="font-display text-4xl font-light tracking-[-0.015em]">
-            {mode === "sign_in" ? "Welcome back" : "Create your account"}
+            {mode === "sign_in" ? "Welcome back" : mode === "sign_up" ? "Create your account" : "Reset your password"}
           </h1>
           <p className="mt-2 mb-8 text-sm text-muted-foreground">
             {mode === "sign_in"
               ? "Sign in to your OpenEye dashboard."
-              : "Start running perception in a few minutes."}
+              : mode === "sign_up"
+                ? "Start running perception in a few minutes."
+                : "Enter your account email and we'll send you a link to choose a new password."}
           </p>
 
           {/* OAuth Buttons — cloud only; every provider signs in through 1Profile */}
-          {isCloud && (
+          {isCloud && mode !== "forgot" && (
             <>
               <div className="space-y-3">
                 <Button
@@ -230,8 +260,20 @@ export default function LoginPage() {
                 className="h-11"
               />
             </div>
+            {mode !== "forgot" && (
             <div className="space-y-2">
-              <Label htmlFor={fieldId("password")}>Password</Label>
+              <div className="flex items-center justify-between">
+                <Label htmlFor={fieldId("password")}>Password</Label>
+                {mode === "sign_in" && (
+                  <button
+                    type="button"
+                    onClick={() => { setMode("forgot"); setError(null); setSuccess(null); }}
+                    className="text-xs text-muted-foreground underline-offset-4 hover:text-foreground hover:underline"
+                  >
+                    Forgot password?
+                  </button>
+                )}
+              </div>
               <Input
                 id={fieldId("password")}
                 type="password"
@@ -244,12 +286,15 @@ export default function LoginPage() {
                 className="h-11"
               />
             </div>
+            )}
             <Button type="submit" disabled={!!loading} className="w-full h-11">
               {loading === "email"
                 ? "One moment…"
                 : mode === "sign_in"
                   ? "Sign in"
-                  : "Create account"}
+                  : mode === "sign_up"
+                    ? "Create account"
+                    : "Send reset link"}
             </Button>
           </form>
 
@@ -268,7 +313,7 @@ export default function LoginPage() {
           </Button>
 
           <p className="mt-8 text-center text-sm text-muted-foreground">
-            {mode === "sign_in" ? "New to OpenEye?" : "Already have an account?"}{" "}
+            {mode === "sign_in" ? "New to OpenEye?" : mode === "sign_up" ? "Already have an account?" : "Remembered it?"}{" "}
             <button
               type="button"
               onClick={() => { setMode(mode === "sign_in" ? "sign_up" : "sign_in"); setError(null); setSuccess(null); }}

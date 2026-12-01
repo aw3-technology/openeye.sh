@@ -5,6 +5,10 @@ export function oauthErrorMessage(code: string | null): string | null {
     return "Single sign-on is briefly unavailable. Try again in a moment, or use email and password.";
   }
   if (code === "access_denied") return "Sign-in was cancelled.";
+  // Email confirmation links (Better Auth /verify-email) come back with these.
+  if (code === "TOKEN_EXPIRED" || code === "INVALID_TOKEN") {
+    return "That confirmation link has expired or was already used. Sign in to get a new one.";
+  }
   return "Sign-in didn't complete. Please try again.";
 }
 
@@ -16,10 +20,13 @@ export function emailAuthErrorMessage(error: { code?: string; message?: string; 
       ? "Too many attempts from this network. Wait a while and try again, or use one of the sign-in buttons above."
       : "Too many attempts from this network. Wait a while and try again.";
   }
+  if (error.code === "EMAIL_NOT_VERIFIED") {
+    return "Confirm your email first. We've sent a new confirmation link; check your inbox and spam folder.";
+  }
   if (error.code === "INVALID_EMAIL_OR_PASSWORD") {
     return isCloud
-      ? "Invalid email or password. If you signed up with Google, GitHub, Apple or Microsoft, use that button above; if you're new, create an account below."
-      : "Invalid email or password. If you're new, create an account below.";
+      ? "Invalid email or password. If you signed up with Google, GitHub, Apple or Microsoft, use that button above; otherwise use \"Forgot password?\" or create an account below."
+      : "Invalid email or password. Use \"Forgot password?\" or, if you're new, create an account below.";
   }
   return error.message || "Sign-in failed";
 }

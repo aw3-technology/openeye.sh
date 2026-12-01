@@ -34,12 +34,17 @@ interface AuthClient {
   getSession(): Result<{ session: SessionInfo; user: SessionUser }>;
   signOut(): Result;
   signIn: {
-    email(body: { email: string; password: string }): Result;
+    /** `callbackURL` is where the verification link lands if the email isn't confirmed yet. */
+    email(body: { email: string; password: string; callbackURL?: string }): Result;
     social(body: { provider: "1profile" | "google" | "apple"; callbackURL?: string; errorCallbackURL?: string }): Result;
   };
   signUp: {
-    email(body: { email: string; password: string; name: string }): Result;
+    /** `data.token` is null when the account must confirm its email first (api/_lib/auth.ts). */
+    email(body: { email: string; password: string; name: string; callbackURL?: string }): Result<{ token: string | null }>;
   };
+  /** Emails a reset link that lands on `redirectTo?token=...` (or `?error=INVALID_TOKEN`). */
+  requestPasswordReset(body: { email: string; redirectTo: string }): Result;
+  resetPassword(body: { newPassword: string; token: string }): Result;
   updateUser(body: { name?: string; image?: string | null }): Result;
   listAccounts(): Result<Array<{ providerId: string }>>;
 }

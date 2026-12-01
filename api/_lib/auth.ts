@@ -2,6 +2,7 @@ import { betterAuth } from "better-auth";
 import { genericOAuth } from "better-auth/plugins";
 import type { SocialProviders } from "better-auth/social-providers";
 import { pool } from "./db.js";
+import { actionEmail, emailConfigured, sendEmail } from "./email.js";
 
 const ONEPROFILE_ISSUER =
   process.env.ONEPROFILE_ISSUER || "https://lluoavnspwejosiuqymg.supabase.co/functions/v1/oauth";
@@ -71,12 +72,47 @@ function createAuth() {
     emailAndPassword: {
       enabled: true,
       minPasswordLength: 6,
+      // With a mail sender (RESEND_API_KEY, api/_lib/email.ts) new email
+      // accounts must confirm their address before they can sign in; an
+      // unverified sign-in gets a fresh link (sendOnSignIn below).
+      requireEmailVerification: emailConfigured(),
+      resetPasswordTokenExpiresIn: 3600,
+      revokeSessionsOnPasswordReset: true,
+      sendResetPassword: async ({ user, url }) => {
+        await sendEmail(
+          actionEmail({
+            to: user.email,
+            subject: "Reset your OpenEye password",
+            intro: "Someone asked to reset the password for your OpenEye account. Choose a new one with the button below; the link works for one hour.",
+            button: "Choose a new password",
+            url,
+            footer: "If you didn't ask for this, ignore this email; your password stays the same.",
+          }),
+        );
+      },
+    },
+    emailVerification: {
+      sendOnSignUp: true,
+      sendOnSignIn: true,
+      autoSignInAfterVerification: true,
+      expiresIn: 24 * 3600,
+      sendVerificationEmail: async ({ user, url }) => {
+        await sendEmail(
+          actionEmail({
+            to: user.email,
+            subject: "Confirm your email for OpenEye",
+            intro: "Confirm this address to finish creating your OpenEye account. The link works for 24 hours.",
+            button: "Confirm email",
+            url,
+            footer: "If you didn't create an OpenEye account, ignore this email.",
+          }),
+        );
+      },
     },
     socialProviders,
-    // Per-IP limits in Postgres, so they hold across function instances. New
-    // accounts start with no credits; this caps throwaway sign-ups (an
-    // automated prober made 11 in 9 h on 2026-11-27) until email verification
-    // has a mail sender to send with.
+    // Per-IP limits in Postgres, so they hold across function instances. They
+    // cap throwaway sign-ups (an automated prober made 11 in 9 h on 2026-11-27)
+    // and how often the reset and verification emails can be triggered.
     rateLimit: {
       enabled: process.env.VERCEL_ENV === "production" || process.env.OPENEYE_AUTH_RATE_LIMIT === "true",
       storage: "database",
@@ -85,6 +121,8 @@ function createAuth() {
       customRules: {
         "/sign-up/email": { window: 3600, max: 3 },
         "/sign-in/email": { window: 300, max: 10 },
+        "/request-password-reset": { window: 3600, max: 5 },
+        "/send-verification-email": { window: 3600, max: 5 },
       },
     },
     plugins: [
