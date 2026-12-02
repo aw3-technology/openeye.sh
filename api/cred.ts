@@ -22,6 +22,8 @@ const CRED_API_BASE = process.env.CRED_API_BASE || "https://eutdgemlrpvnxfkkpvlu
 /** App origin used for Cred first-touch attribution. */
 const APP_ORIGIN = process.env.CRED_APP_ORIGIN || "https://openeye.sh";
 
+const SLOW_UPSTREAM_MS = 3_000;
+
 /** Allowed proxy routes and their method. */
 const ROUTES: Record<string, "GET" | "POST"> = {
   balance: "GET",
@@ -130,6 +132,7 @@ export default async function handler(req: IncomingMessage, res: ServerResponse)
       }
     }
 
+    const upstreamStart = Date.now();
     const upstream = await fetch(upstreamUrl, {
       method,
       headers: {
@@ -141,6 +144,9 @@ export default async function handler(req: IncomingMessage, res: ServerResponse)
     });
 
     const data = await upstream.text();
+    const upstreamMs = Date.now() - upstreamStart;
+    // The dashboard gives up after 15 s (src/lib/cred-api.ts).
+    if (upstreamMs > SLOW_UPSTREAM_MS) console.warn(`[api/cred] slow upstream: ${method} ${path} took ${upstreamMs} ms`);
     if (data) {
       try {
         JSON.parse(data);

@@ -9,8 +9,11 @@ export const pool = new Pool({
   connectionString: process.env.DATABASE_URL?.replace(/\bsslmode=(prefer|require|verify-ca)\b/, "sslmode=verify-full"),
   max: 5,
   // Neon's pooler drops connections that sit idle; let the pool retire them
-  // first so a warm instance rarely holds a dead one.
-  idleTimeoutMillis: 10_000,
+  // first so a warm instance rarely holds a dead one. attachDatabasePool also
+  // keeps the instance running (and billed) this long after each last query:
+  // at 10 s, most database requests on 2026-12-01..02 ran ~10.1 s for a
+  // response sent in under 1 s.
+  idleTimeoutMillis: 5_000,
 });
 
 // An idle client whose connection the server closed ("Connection terminated

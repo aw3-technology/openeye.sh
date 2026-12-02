@@ -119,6 +119,10 @@ function createAuth() {
       window: 60,
       max: 100,
       customRules: {
+        // Every page load calls this. The limiter would query Postgres (and wake
+        // Neon) even for visitors without a session cookie, who otherwise need
+        // no database at all.
+        "/get-session": false,
         "/sign-up/email": { window: 3600, max: 3 },
         "/sign-in/email": { window: 300, max: 10 },
         "/request-password-reset": { window: 3600, max: 5 },
@@ -165,6 +169,8 @@ function createAuth() {
 export type Auth = ReturnType<typeof createAuth>;
 export type Session = Auth["$Infer"]["Session"];
 
+const SLOW_INIT_MS = 2_000;
+
 let ready: Promise<Auth> | undefined;
 
 /**
@@ -176,9 +182,16 @@ let ready: Promise<Auth> | undefined;
  */
 export function getAuth(): Promise<Auth> {
   ready ??= (async () => {
+    const start = Date.now();
     await warmOneProfileDiscovery();
+    const warmed = Date.now();
     const auth = createAuth();
     await auth.$context;
+    const done = Date.now();
+    // Some first requests took 5-8 s on 2026-12-01 with nothing logged to say why.
+    if (done - start > SLOW_INIT_MS) {
+      console.warn(`[auth] slow init: 1Profile warm-up ${warmed - start} ms, Better Auth ${done - warmed} ms`);
+    }
     return auth;
   })().catch((err) => {
     ready = undefined;

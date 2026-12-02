@@ -7,7 +7,9 @@
     "description": "Live on openeye.sh; no CLI changes.",
     "changes": [
       { "type": "added", "text": "Forgot your password? Request a reset link from the sign-in page; it works for one hour and signs out your other sessions" },
-      { "type": "changed", "text": "New email and password accounts confirm their address before signing in; an unconfirmed sign-in sends a fresh link" }
+      { "type": "changed", "text": "New email and password accounts confirm their address before signing in; an unconfirmed sign-in sends a fresh link" },
+      { "type": "fixed", "text": "Pages load the session without a database query for signed-out visitors" },
+      { "type": "fixed", "text": "Updated React Router, lodash and cross-spawn to versions with security fixes" }
     ]
   },
   {
