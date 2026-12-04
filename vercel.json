@@ -20,6 +20,11 @@
       "source": "/plans",
       "destination": "/pricing",
       "permanent": true
+    },
+    {
+      "source": "/docs/mcp",
+      "destination": "/docs/claude-skill",
+      "permanent": false
     }
   ],
   "rewrites": [
@@ -54,6 +59,10 @@
     {
       "source": "/.well-known/mcp",
       "destination": "/.well-known/mcp.json"
+    },
+    {
+      "source": "/mcp/server-card",
+      "destination": "/.well-known/mcp/server-card.json"
     },
     {
       "source": "/dashboard",
