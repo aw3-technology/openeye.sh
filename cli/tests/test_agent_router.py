@@ -2,13 +2,19 @@
 
 from __future__ import annotations
 
+import threading
+
 import pytest
 from openeye_ai.server import agent_router
 
 
 @pytest.fixture(autouse=True)
-def _reset_agent_state():
-    """Reset module-level agent state before each test."""
+def _reset_agent_state(app_client):
+    """Reset module-level agent state before each test.
+
+    Depends on app_client so the loop thread is joined while the server's event
+    loop still runs; a leftover thread writes into the next test's memory.
+    """
     agent_router._agent_state.update(
         {
             "running": False,
@@ -26,6 +32,9 @@ def _reset_agent_state():
     agent = agent_router._agent_state.get("task")
     if agent is not None:
         agent.stop()
+    for thread in threading.enumerate():
+        if thread.name == "openeye-agent":
+            thread.join(timeout=10)
 
 
 class _FakeCamera:
@@ -80,6 +89,37 @@ def test_stop_agent(app_client):
     r = app_client.post("/agent/stop")
     assert r.status_code == 200
     assert r.json()["status"] == "stopped"
+
+
+def test_old_loop_does_not_stop_a_new_run():
+    """stop → start: the first loop's thread ends after the second run began."""
+
+    class _Agent:
+        def run(self):
+            raise RuntimeError("old loop crashed late")
+
+    class _Event:
+        phase = "act"
+        tick = 99
+        current_plan = ["old"]
+
+        def model_dump(self, mode):
+            return {}
+
+    old, new = _Agent(), _Agent()
+    agent_router._agent_state.update({"running": True, "task": new})
+    try:
+        agent_router._record(old, _Event())
+        agent_router._run_loop(old, _FakeCamera())
+        assert agent_router._agent_state["running"] is True
+        assert agent_router._agent_state["error"] is None
+        assert agent_router._agent_state["tick_count"] == 0
+
+        agent_router._run_loop(new, _FakeCamera())
+        assert agent_router._agent_state["running"] is False
+        assert "crashed" in agent_router._agent_state["error"]
+    finally:
+        agent_router._agent_state["task"] = None
 
 
 # ── GET /agent/status ─────────────────────────────────────────────────

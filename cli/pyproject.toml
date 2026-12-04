@@ -23,6 +23,9 @@ dependencies = [
     "typer>=0.12",
     "rich>=13.0",
     "fastapi>=0.115.0",
+    # FastAPI calls this on every request; 1.46.0 changed get_logger() and every
+    # response became a 500. Lift the cap once FastAPI supports 1.46.
+    "opentelemetry-api<1.46",
     "python-multipart>=0.0.12",
     "uvicorn[standard]>=0.34.0",
     "pillow>=10.0",

@@ -65,8 +65,10 @@ class _QueuedAdapter:
         return future.result(timeout=_PREDICT_TIMEOUT_S)
 
 
-def _record(event: Any) -> None:
-    if event.phase != "act":
+def _record(agent: Any, event: Any) -> None:
+    # A stopped loop still finishes its current tick; by then /agent/start may
+    # have begun a new run, which must not receive the old one's events.
+    if event.phase != "act" or _agent_state["task"] is not agent:
         return
     events = _agent_state["events"]
     events.append(event.model_dump(mode="json"))
@@ -83,13 +85,15 @@ def _run_loop(agent: Any, camera: Any) -> None:
         agent.run()
     except Exception as exc:  # the loop thread must never die silently
         logger.exception("Agent loop crashed")
-        _agent_state["error"] = str(exc)
+        if _agent_state["task"] is agent:
+            _agent_state["error"] = str(exc)
     finally:
         try:
             camera.release()
         except Exception:
             pass
-        _agent_state["running"] = False
+        if _agent_state["task"] is agent:  # not a newer run's flag
+            _agent_state["running"] = False
 
 
 @router.post("/start")
@@ -140,7 +144,7 @@ async def start_agent(request: Request) -> JSONResponse:
         goal=goal,
         memory_store=_memory_store,
     )
-    agent.on_tick(_record)
+    agent.on_tick(lambda event: _record(agent, event))
     _agent_state.update(
         {
             "goal": goal,
