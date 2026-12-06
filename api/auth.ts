@@ -37,11 +37,19 @@ export default async function handler(req: IncomingMessage, res: ServerResponse)
   // discovery; 5.3 s on one fresh instance on 2026-12-04). Init still runs, kept
   // alive by waitUntil, so a sign-in that follows finds it ready.
   if (isAnonymousSessionCheck(req)) {
-    waitUntil(getAuthHandler().then(
+    sendJson(res, 200, null);
+    // Start init only once the answer is out: loading Better Auth blocks the
+    // thread for ~1 s, and started earlier it held this response back with it
+    // (cold ttfb 1.4 s with a 0.3 s cold start, 2026-12-06).
+    const sent = new Promise((resolve) => {
+      res.once("finish", resolve);
+      res.once("close", resolve);
+    });
+    waitUntil(sent.then(getAuthHandler).then(
       () => undefined,
       (err) => console.error("[auth] background init failed:", err),
     ));
-    return sendJson(res, 200, null);
+    return;
   }
   return (await getAuthHandler())(req, res);
 }
