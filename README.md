@@ -1,16 +1,17 @@
-# OpenEye
+# OpenEye CLI
 
-**Open-source eyes for the agent era.**
+**Open-source computer vision CLI and MCP server: open-source eyes for the agent era.**
 
 [![PyPI](https://img.shields.io/pypi/v/openeye-sh)](https://pypi.org/project/openeye-sh/)
 [![Downloads](https://img.shields.io/pypi/dm/openeye-sh)](https://pypistats.org/packages/openeye-sh)
 [![Python](https://img.shields.io/pypi/pyversions/openeye-sh)](https://pypi.org/project/openeye-sh/)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
+[![MCP Registry](https://img.shields.io/badge/MCP_Registry-io.github.aw3--technology%2Fopeneye-blue)](https://registry.modelcontextprotocol.io/v0/servers?search=io.github.aw3-technology/openeye)
 [![GitHub stars](https://img.shields.io/github/stars/aw3-technology/openeye.sh?style=social)](https://github.com/aw3-technology/openeye.sh/stargazers)
 
 [Website](https://openeye.sh) · [Docs](https://openeye.sh/docs) · [Models](https://openeye.sh/models) · [Blog](https://openeye.sh/blog) · [PyPI](https://pypi.org/project/openeye-sh/)
 
-OpenEye is a CLI-first perception engine that turns raw video into structured world models for robots and autonomous agents. Pull, run, and serve computer-vision models from your terminal — like Ollama, but for vision AI.
+The OpenEye CLI (`openeye-sh`) is an open-source computer vision CLI that runs YOLO, SAM 2, Depth Anything and Grounding DINO locally and exposes them to AI agents over MCP and a REST API. Pull, run, and serve vision models from your terminal and get structured JSON back. (Not affiliated with OpenEye security cameras at openeye.net or OpenEye Scientific.)
 
 ## Features
 
@@ -76,6 +77,12 @@ No install needed for the hosted tools: connect any remote-capable MCP client to
 ```bash
 claude mcp add --transport http openeye https://openeye.sh/mcp --header "Authorization: Bearer oe_your_key_here"
 ```
+
+### Try it on Glama
+
+[![OpenEye MCP server](https://glama.ai/mcp/servers/aw3-technology/openeye.sh/badge)](https://glama.ai/mcp/servers/aw3-technology/openeye.sh)
+
+On [Glama](https://glama.ai/mcp/servers/aw3-technology/openeye.sh) you can browse the server's tools, check its quality score and test it in the [MCP Inspector](https://glama.ai/mcp/inspector) before installing.
 
 ## Hosted API Quick Start
 
