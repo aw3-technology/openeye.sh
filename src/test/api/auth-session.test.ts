@@ -19,7 +19,8 @@ vi.mock("better-auth/node", async (original) => ({
   toNodeHandler: () => betterAuthHandler,
 }));
 
-import handler from "../../../api/auth";
+// Fresh module per test: api/auth.ts caches the (possibly pending) init.
+let handler: typeof import("../../../api/auth").default;
 
 let server: Server;
 let base: string;
@@ -31,8 +32,10 @@ beforeAll(async () => {
 });
 afterAll(() => new Promise((resolve) => server.close(resolve)));
 
-beforeEach(() => {
+beforeEach(async () => {
   vi.clearAllMocks();
+  vi.resetModules();
+  handler = (await import("../../../api/auth")).default;
   getAuth.mockResolvedValue({});
   betterAuthHandler.mockImplementation((_req, res) => res.end('"better-auth"'));
 });
@@ -60,9 +63,40 @@ describe("GET /api/auth/get-session", () => {
     log.mockRestore();
   });
 
-  it.each(["better-auth.session_token", "__Secure-better-auth.session_token"])("leaves requests with %s to Better Auth", async (name) => {
-    const res = await fetch(base + SESSION, { headers: { cookie: `${name}=abc.def` } });
+  it.each([
+    "better-auth.session_token=abc.def",
+    "__Secure-better-auth.session_token=abc.def",
+    "better-auth-session_token=abc.def",
+    "theme=dark; __Secure-better-auth.session_token=abc.def; x=1",
+  ])("leaves requests with %s to Better Auth", async (cookie) => {
+    const res = await fetch(base + SESSION, { headers: { cookie } });
     expect(await res.json()).toBe("better-auth");
+  });
+
+  // api/auth.ts matches the cookie itself so it doesn't load Better Auth; it must
+  // agree with Better Auth's own getSessionCookie().
+  it.each([
+    "theme=dark",
+    "better-auth.session_token=",
+    "xbetter-auth.session_token=abc",
+    "better-auth.session_data=abc",
+    "better-auth.session_token=abc",
+    "__Secure-better-auth.session_token=abc; theme=dark",
+  ])("agrees with getSessionCookie() on %s", async (cookie) => {
+    const { getSessionCookie } = await import("better-auth/cookies");
+    const res = await fetch(base + SESSION, { headers: { cookie } });
+    expect((await res.json()) === "better-auth").toBe(Boolean(getSessionCookie(new Headers({ cookie }))));
+  });
+
+  it("retries init after a failure instead of caching it", async () => {
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
+    getAuth.mockRejectedValueOnce(new Error("discovery down"));
+    await fetch(base + SESSION);
+    await waitUntil.mock.calls[0][0];
+    const res = await fetch(`${base}/api/auth?__path=list-accounts`);
+    expect(await res.json()).toBe("better-auth");
+    expect(getAuth).toHaveBeenCalledTimes(2);
+    log.mockRestore();
   });
 
   it("leaves other auth routes to Better Auth", async () => {
