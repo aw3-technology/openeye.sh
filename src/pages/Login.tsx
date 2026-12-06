@@ -334,6 +334,20 @@ export default function LoginPage() {
               "Running locally — use email/password or the demo dashboard."
             )}
           </p>
+
+          {/* Most search traffic to this page is people looking for the OpenEye
+              security-camera company ("openeye login"), whose accounts don't exist here. */}
+          <p className="mt-4 text-center text-xs leading-relaxed text-muted-foreground/80">
+            Looking for OpenEye security cameras (OpenEye Web Services)? That's a different company:{" "}
+            <a
+              href="https://www.openeye.net"
+              rel="nofollow noopener"
+              className="underline underline-offset-2 hover:text-foreground"
+            >
+              openeye.net
+            </a>
+            .
+          </p>
         </motion.div>
       </div>
     </main>

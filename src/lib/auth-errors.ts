@@ -12,6 +12,9 @@ export function oauthErrorMessage(code: string | null): string | null {
   return "Sign-in didn't complete. Please try again.";
 }
 
+export const CAMERA_COMPANY_HINT =
+  "Looking for OpenEye security cameras? That's a different company, at openeye.net.";
+
 // Better Auth answers a wrong password and an unknown email the same way, so point at both fixes.
 export function emailAuthErrorMessage(error: { code?: string; message?: string; status?: number }, isCloud: boolean): string {
   // api/_lib/auth.ts rate limits email sign-up (3 per hour) and sign-in per IP.
@@ -23,10 +26,12 @@ export function emailAuthErrorMessage(error: { code?: string; message?: string; 
   if (error.code === "EMAIL_NOT_VERIFIED") {
     return "Confirm your email first. We've sent a new confirmation link; check your inbox and spam folder.";
   }
-  if (error.code === "INVALID_EMAIL_OR_PASSWORD") {
-    return isCloud
+  if (error.code === "INVALID_EMAIL_OR_PASSWORD" || error.code === "USER_NOT_FOUND" || /user not found/i.test(error.message ?? "")) {
+    const base = isCloud
       ? "Invalid email or password. If you signed up with Google, GitHub, Apple or Microsoft, use that button above; otherwise use \"Forgot password?\" or create an account below."
       : "Invalid email or password. Use \"Forgot password?\" or, if you're new, create an account below.";
+    // Visitors searching "openeye login" for the security-camera company land here.
+    return isCloud ? `${base} ${CAMERA_COMPANY_HINT}` : base;
   }
   return error.message || "Sign-in failed";
 }

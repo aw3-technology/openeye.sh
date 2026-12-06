@@ -26,6 +26,12 @@ describe("emailAuthErrorMessage", () => {
     expect(emailAuthErrorMessage({ code: "INVALID_EMAIL_OR_PASSWORD" }, false)).not.toMatch(/Google/);
   });
 
+  it("points camera-company visitors to openeye.net on a failed sign-in", () => {
+    expect(emailAuthErrorMessage({ code: "INVALID_EMAIL_OR_PASSWORD" }, true)).toMatch(/openeye\.net/);
+    expect(emailAuthErrorMessage({ message: "User not found" }, true)).toMatch(/openeye\.net/);
+    expect(emailAuthErrorMessage({ code: "INVALID_EMAIL_OR_PASSWORD" }, false)).not.toMatch(/openeye\.net/);
+  });
+
   it("explains a rate-limited attempt", () => {
     expect(emailAuthErrorMessage({ status: 429, message: "Too many requests." }, true)).toMatch(/Too many attempts/);
   });
