@@ -20,7 +20,11 @@ const mockClient = {
 };
 
 vi.mock("@/lib/governance-client", () => ({
-  GovernanceClient: vi.fn(() => mockClient),
+  // A function (not an arrow) so `new GovernanceClient()` works: Vitest 4+
+  // mocks are constructible only from function/class implementations.
+  GovernanceClient: vi.fn(function () {
+    return mockClient;
+  }),
 }));
 
 vi.mock("@/hooks/useOpenEyeConnection", () => ({
