@@ -1,5 +1,6 @@
 ---
 title: openeye config
+description: openeye config stores key/value settings in ~/.openeye/config.yaml; see where weights, server URLs, API keys and runtime config live.
 ---
 
 Store and read key/value settings in ~/.openeye/config.yaml.

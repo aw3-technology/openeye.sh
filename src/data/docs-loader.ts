@@ -28,8 +28,8 @@ export function loadDocs(): DocGroup[] {
         console.warn(`[docs] Missing file for section "${id}"`);
         return { id, title: id, blocks: [] };
       }
-      const { title, body } = parseFrontmatter(raw);
-      return { id, title, blocks: parseMarkdown(body) };
+      const { title, body, description } = parseFrontmatter(raw);
+      return { id, title, ...(description ? { description } : {}), blocks: parseMarkdown(body) };
     }),
   }));
 }

@@ -1,5 +1,6 @@
 ---
 title: Overview
+description: The four parts of OpenEye: the CLI and inference server, the hosted API at openeye.sh/v1, the website and dashboard, and the backend.
 ---
 
 OpenEye has four parts. You can use any of them on its own.

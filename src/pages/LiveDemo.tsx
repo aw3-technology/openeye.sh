@@ -16,7 +16,7 @@ export default function LiveDemo() {
   return (
     <div className="min-h-screen bg-background">
       <PageMeta
-        title="Live Demo | OpenEye"
+        title="Live Object Detection Demo in Your Browser | OpenEye"
         description="Try OpenEye in your browser: run detection, VLM reasoning, and safety guardian demos against live video streams."
         path="/demo"
       />

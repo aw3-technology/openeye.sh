@@ -10,13 +10,20 @@ import { splitTableRow } from "@/lib/markdown-inline";
 
 /* ── Frontmatter ─────────────────────────────────────────────── */
 
-export function parseFrontmatter(raw: string): { title: string; body: string } {
+export function parseFrontmatter(raw: string): { title: string; body: string; description?: string } {
   const match = raw.replace(/\r\n/g, "\n").match(/^---\n([\s\S]*?)\n---\n([\s\S]*)$/);
   if (!match) return { title: "", body: raw };
   const fm = match[1];
   const body = match[2];
   const titleMatch = fm.match(/^title:\s*(.+)$/m);
-  return { title: titleMatch ? titleMatch[1].trim() : "", body };
+  // Optional meta description; otherwise the first paragraph is used.
+  const descriptionMatch = fm.match(/^description:\s*(.+)$/m);
+  const result: { title: string; body: string; description?: string } = {
+    title: titleMatch ? titleMatch[1].trim() : "",
+    body,
+  };
+  if (descriptionMatch) result.description = descriptionMatch[1].trim();
+  return result;
 }
 
 /* ── Line classifiers ────────────────────────────────────────── */

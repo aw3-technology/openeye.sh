@@ -1,5 +1,6 @@
 ---
 title: Streaming Protocol
+description: WebSocket streaming protocol for openeye serve: /ws for per-frame detection, /ws/perception for scene graphs and /ws/vlm for VLM reasoning.
 ---
 
 ### Self-Hosted WebSocket — /ws

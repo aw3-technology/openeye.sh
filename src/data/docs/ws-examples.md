@@ -1,5 +1,6 @@
 ---
 title: WebSocket Examples
+description: Stream camera frames to openeye serve over WebSocket: Python and JavaScript examples for detection, perception and VLM reasoning.
 ---
 
 ### Basic Inference — Python (websockets)

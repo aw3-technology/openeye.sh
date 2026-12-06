@@ -1,5 +1,6 @@
 ---
 title: Perception Pipeline
+description: How the OpenEye perception pipeline works: object detection with tracking, 3D positions, scene graphs, safety zones and change detection.
 ---
 
 The perception subsystem provides:

@@ -36,7 +36,7 @@ export default function Contact() {
   return (
     <div className="min-h-screen bg-background text-foreground">
       <PageMeta
-        title="Contact | OpenEye"
+        title="Contact OpenEye: API Keys, Billing and Partnerships"
         description="Contact the OpenEye team: email contact@aw3.tech for billing, API keys and partnerships, or use GitHub for bugs and questions."
         path="/contact"
       />

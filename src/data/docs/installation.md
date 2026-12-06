@@ -1,5 +1,6 @@
 ---
 title: Installation
+description: Install the OpenEye computer vision CLI with pipx install openeye-sh, add model extras (YOLO, depth, SAM 2, Grounding DINO) and check the setup.
 ---
 
 There are two ways to use OpenEye:

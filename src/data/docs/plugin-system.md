@@ -1,5 +1,6 @@
 ---
 title: Plugin System
+description: OpenEye's plugin loaders for sensors, LLM providers, actions, simulators and background tasks, plus the singleton providers they share.
 ---
 
 All components are loaded dynamically via plugin loaders:

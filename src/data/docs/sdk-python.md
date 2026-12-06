@@ -1,5 +1,6 @@
 ---
 title: Python
+description: Call OpenEye from Python with requests: object detection and scene description on the hosted API, plus a self-hosted openeye serve.
 ---
 
 ### Object Detection (hosted API)

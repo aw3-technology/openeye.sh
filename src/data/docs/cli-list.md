@@ -1,5 +1,6 @@
 ---
 title: openeye list
+description: openeye list shows every vision model in the OpenEye registry, its task, size, supported hardware and whether its weights are downloaded.
 ---
 
 List every model in the registry and whether it's downloaded.

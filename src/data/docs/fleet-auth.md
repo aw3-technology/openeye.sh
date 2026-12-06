@@ -1,5 +1,6 @@
 ---
 title: Fleet Authentication
+description: Run OpenEye fleet management on openeye.sh or a self-hosted FastAPI control plane, and authenticate edge devices with oek_ device keys.
 ---
 
 Fleet management works two ways:

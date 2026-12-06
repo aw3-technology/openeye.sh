@@ -1,5 +1,6 @@
 ---
 title: cURL
+description: cURL examples for OpenEye: object detection, models and usage on the hosted API at openeye.sh/v1, and the self-hosted /predict endpoint.
 ---
 
 ### Hosted API

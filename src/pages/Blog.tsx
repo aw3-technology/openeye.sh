@@ -34,7 +34,7 @@ export default function Blog() {
   return (
     <div className="min-h-screen bg-background">
       <PageMeta
-        title="Blog | OpenEye"
+        title="OpenEye Blog: Computer Vision for AI Agents and Robots"
         description="Read OpenEye engineering notes, release walkthroughs, and deep dives on building open-source perception systems for robots and AI agents."
         path="/blog"
       />

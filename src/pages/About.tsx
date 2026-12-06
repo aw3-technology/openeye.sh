@@ -17,7 +17,7 @@ export default function About() {
   return (
     <div className="min-h-screen bg-background">
       <PageMeta
-        title="About OpenEye — Building open perception infrastructure"
+        title="About OpenEye: Open-Source Computer Vision for AI Agents"
         description="Meet the team behind OpenEye and learn why we are building open-source perception infrastructure for the next generation of robots and AI agents."
         path="/about"
       />

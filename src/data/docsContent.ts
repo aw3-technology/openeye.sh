@@ -28,6 +28,8 @@ export interface DocBlock {
 export interface DocSection {
   id: string;
   title: string;
+  /** Meta description from frontmatter; falls back to the first paragraph. */
+  description?: string;
   blocks: DocBlock[];
 }
 
@@ -53,6 +55,7 @@ export function getDocEntry(id: string): DocEntry | undefined {
 
 /** First paragraph of a section, trimmed to a meta-description length. */
 export function docDescription(entry: DocSection): string {
+  if (entry.description) return entry.description;
   const first = entry.blocks.find((b) => b.type === "paragraph")?.content ?? "";
   const text = inlineToPlainText(first).trim() || `${entry.title} — OpenEye documentation.`;
   return text.length > 158 ? `${text.slice(0, 155).replace(/\s+\S*$/, "")}…` : text;

@@ -16,7 +16,7 @@ export default function Docs() {
   return (
     <DocsLayout>
       <PageMeta
-        title="Docs | OpenEye"
+        title="OpenEye Docs: Computer Vision CLI, REST API & MCP Server"
         description="OpenEye documentation: installation, CLI reference, model catalog, scene-graph API, and self-hosted deployment guides."
         path="/docs"
       />

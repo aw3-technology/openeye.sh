@@ -105,4 +105,12 @@ describe("parseFrontmatter", () => {
       body: "Hello",
     });
   });
+
+  it("extracts an optional description", () => {
+    expect(parseFrontmatter("---\ntitle: Python\ndescription: Call the API from Python.\n---\nHi")).toEqual({
+      title: "Python",
+      description: "Call the API from Python.",
+      body: "Hi",
+    });
+  });
 });

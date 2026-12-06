@@ -135,7 +135,7 @@ export default function Pricing() {
   return (
     <div className="min-h-screen bg-background">
       <PageMeta
-        title="Pricing | OpenEye"
+        title="Pricing: Free Self-Hosted CLI, Pay-Per-Call API | OpenEye"
         description="OpenEye is free and open source to self-host. The hosted API at openeye.sh charges per call in credits; enterprise deployments are available on request."
         path="/pricing"
       />
