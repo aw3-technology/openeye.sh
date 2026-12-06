@@ -94,7 +94,7 @@ describe("Index page", () => {
   it("renders the CTA section", () => {
     renderIndex();
     expect(
-      screen.getByText("The perception layer is open.")
+      screen.getByText("Give your agents eyes with an open-source MCP server.")
     ).toBeInTheDocument();
   });
 });

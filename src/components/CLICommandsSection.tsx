@@ -9,7 +9,7 @@ export function CLICommandsSection() {
           CLI Reference
         </div>
         <h2 className="font-display text-4xl md:text-5xl font-light leading-[1.08] tracking-[-0.01em] mb-4">
-          Plug-and-play CLI.
+          A computer vision CLI: pull, run, serve.
         </h2>
         <p className="text-muted-foreground mb-12 max-w-xl">
           Every capability accessible from the command line. Like ffmpeg for machine perception.

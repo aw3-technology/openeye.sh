@@ -9,7 +9,7 @@ export function FinalCTA() {
         <img src={logoVerticalDark} alt="OpenEye" className="h-36 mx-auto mb-8 logo-dark" />
         <img src={logoVertical} alt="OpenEye" className="h-36 mx-auto mb-8 logo-light" />
         <h2 className="font-display text-4xl md:text-5xl font-light leading-[1.08] tracking-[-0.01em] mb-4">
-          The perception layer is open.
+          Give your agents eyes with an open-source MCP server.
         </h2>
         <p className="text-muted-foreground mb-8 max-w-md mx-auto">
           Give your robots and agents the ability to see, understand, and act. Start building with OpenEye today.

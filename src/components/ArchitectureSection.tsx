@@ -10,7 +10,7 @@ export function ArchitectureSection() {
               Architecture
             </div>
             <h2 className="font-display text-4xl md:text-5xl font-light leading-[1.08] tracking-[-0.01em] mb-4">
-              Six layers. One pipeline.
+              Six layers. One computer vision pipeline.
             </h2>
             <p className="text-muted-foreground mb-8 max-w-md">
               Camera feed → Vision → Scene Understanding → LLM Reasoning → Action Planning → Robot Execution. Modular, swappable, open.

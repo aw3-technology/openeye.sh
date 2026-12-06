@@ -36,8 +36,9 @@ export function HeroSection() {
         </h1>
 
         <p className="mx-auto mt-7 max-w-xl text-lg leading-relaxed text-muted-foreground">
-          OpenEye turns camera frames into structured scenes that robots and agents can act on: objects, depth,
-          relationships and hazards. Run it on your own hardware or call the hosted API.
+          OpenEye is an open-source computer vision CLI that runs YOLO, SAM 2, Depth Anything and Grounding DINO
+          locally and exposes them to AI agents over MCP and a REST API. Run it on your own hardware or call the
+          hosted API.
         </p>
 
         <ul className="mx-auto mt-7 flex max-w-2xl flex-wrap justify-center gap-x-5 gap-y-2 text-sm text-muted-foreground">

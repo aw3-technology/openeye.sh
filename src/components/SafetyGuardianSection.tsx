@@ -15,7 +15,7 @@ export function SafetyGuardianSection() {
             Use Case — Safety Guardian
           </div>
           <h2 className="font-display text-4xl md:text-5xl font-light leading-[1.08] tracking-[-0.01em] mb-4">
-            Who watches the robots?
+            Who watches the robots? Real-time object detection for safety.
           </h2>
           <p className="text-muted-foreground mb-4 max-w-2xl">
             As robots enter homes and workplaces, OpenEye acts as a visual safety layer — monitoring any robot's workspace in real-time and intervening before accidents happen. Watch the demo below cycle through a live safety scenario.

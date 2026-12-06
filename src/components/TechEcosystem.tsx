@@ -95,7 +95,7 @@ export function TechEcosystem() {
             Technology Ecosystem
           </div>
           <h2 className="font-display text-4xl md:text-5xl font-light leading-[1.08] tracking-[-0.01em] mb-4">
-            Compatible with the open vision ecosystem.
+            YOLO, SAM 2, Depth Anything and Grounding DINO in one tool.
           </h2>
           <p className="text-muted-foreground mb-8 max-w-2xl">
             OpenEye is designed to work with open-source models and tools across computer vision. Swap models, combine pipelines, and extend with custom adapters.

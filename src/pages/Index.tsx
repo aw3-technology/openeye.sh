@@ -23,8 +23,8 @@ export default function Index() {
   return (
     <div className="min-h-screen bg-background">
       <PageMeta
-        title="OpenEye — Open-Source Perception for Agents & Robots"
-        description="OpenEye is a CLI-first perception engine that turns raw video into structured world models for robots, VLA models, and autonomous agents."
+        title="OpenEye — Open-Source Computer Vision CLI & MCP Server"
+        description="Run YOLO, SAM 2, Depth Anything and Grounding DINO locally from one CLI, and give AI agents vision over MCP and a REST API. Free, MIT licensed."
         path="/"
       />
       <JsonLd
@@ -49,7 +49,7 @@ export default function Index() {
             name: "OpenEye",
             alternateName: "openeye-sh",
             description:
-              "Open-source, CLI-first perception engine that turns raw video into structured world models for robots, VLA models, and autonomous agents.",
+              "Open-source computer vision CLI and MCP server: run YOLO, SAM 2, Depth Anything and Grounding DINO locally and give AI agents vision.",
             url: "https://openeye.sh",
             applicationCategory: "DeveloperApplication",
             operatingSystem: "macOS, Linux, Windows",
@@ -57,6 +57,18 @@ export default function Index() {
             installUrl: "https://openeye.sh/docs/installation",
             codeRepository: "https://github.com/aw3-technology/openeye.sh",
             offers: { "@type": "Offer", price: "0", priceCurrency: "USD" },
+          },
+          {
+            "@context": "https://schema.org",
+            "@type": "SoftwareSourceCode",
+            name: "OpenEye CLI (openeye-sh)",
+            description:
+              "Open-source computer vision CLI that runs YOLO, SAM 2, Depth Anything and Grounding DINO locally and exposes them to AI agents over MCP and a REST API.",
+            codeRepository: "https://github.com/aw3-technology/openeye.sh",
+            programmingLanguage: ["Python", "TypeScript"],
+            runtimePlatform: "Python 3.12+",
+            license: "https://opensource.org/licenses/MIT",
+            url: "https://openeye.sh",
           },
         ]}
       />

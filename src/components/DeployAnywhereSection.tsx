@@ -14,7 +14,7 @@ export function DeployAnywhereSection() {
             Deploy Anywhere
           </div>
           <h2 className="font-display text-4xl md:text-5xl font-light leading-[1.08] tracking-[-0.01em] mb-4">
-            Your cameras. Your hardware. Your data.
+            Self-hosted computer vision. Your cameras, your data.
           </h2>
           <p className="text-muted-foreground mb-12 max-w-2xl">
             Registry models run locally. Camera feeds stay on your network — deploy on laptops, edge devices, or on-prem servers.

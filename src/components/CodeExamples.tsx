@@ -157,7 +157,7 @@ export function CodeExamples() {
             Integrations
           </div>
           <h2 className="font-display text-4xl md:text-5xl font-light leading-[1.08] tracking-[-0.01em] mb-4">
-            Works with your stack.
+            Object detection from Python, REST or MCP.
           </h2>
           <p className="text-muted-foreground mb-8 max-w-xl">
             Python SDK, self-hosted HTTP API, or upcoming ROS 2 topics — integrate OpenEye perception into any system.

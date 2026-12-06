@@ -9,7 +9,7 @@ export function PerceptionLoopSection() {
           Agentic Perception Loop
         </div>
         <h2 className="font-display text-4xl md:text-5xl font-light leading-[1.08] tracking-[-0.01em] mb-4">
-          Perceive. Reason. Act. Repeat.
+          An agentic perception loop: perceive, reason, act.
         </h2>
         <p className="text-muted-foreground mb-12 max-w-xl">
           OpenEye doesn't just detect — it runs a continuous tick-based loop that perceives the scene, recalls memory, reasons with a VLM, and generates structured action plans for robots and agents.

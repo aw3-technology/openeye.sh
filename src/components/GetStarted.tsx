@@ -41,7 +41,7 @@ export function GetStarted() {
             Getting Started
           </div>
           <h2 className="font-display text-4xl md:text-5xl font-light leading-[1.08] tracking-[-0.01em] mb-4">
-            Up and running in minutes.
+            Run YOLO locally in four commands.
           </h2>
           <p className="text-muted-foreground mb-12 max-w-xl">
             From install to structured perception output in four commands. No GPU required for basic detection.

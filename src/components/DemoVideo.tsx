@@ -109,7 +109,7 @@ export function DemoVideo() {
             Live Demo
           </div>
           <h2 className="font-display text-4xl md:text-5xl font-light leading-[1.08] tracking-[-0.01em] mb-4">
-            Watch OpenEye in real time.
+            Watch real-time object detection in action.
           </h2>
           <p className="text-muted-foreground max-w-xl mx-auto">
             A live camera feed running object detection, scene reasoning, and safety halts — from a single CLI command. This is exactly what you see in production.

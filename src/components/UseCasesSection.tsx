@@ -18,7 +18,7 @@ export function UseCasesSection() {
             Use Cases
           </div>
           <h2 className="font-display text-4xl md:text-5xl font-light leading-[1.08] tracking-[-0.01em] mb-4">
-            Built for the physical world.
+            Computer vision for robots, agents and cameras.
           </h2>
           <p className="text-muted-foreground mb-12 max-w-2xl">
             From robot safety to desktop automation — OpenEye gives machines structured visual understanding.
