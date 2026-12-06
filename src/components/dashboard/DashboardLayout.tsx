@@ -1,4 +1,4 @@
-import { useEffect, useRef } from "react";
+import { Suspense, useEffect, useRef } from "react";
 import { Outlet } from "react-router-dom";
 import { SidebarProvider, SidebarInset, SidebarTrigger } from "@/components/ui/sidebar";
 import { DashboardSidebar } from "./DashboardSidebar";
@@ -35,7 +35,10 @@ export function DashboardLayout() {
         </header>
         <div className="flex-1 overflow-auto px-4 py-6 md:px-8 md:py-8">
           <div className="mx-auto w-full max-w-7xl">
-            <Outlet />
+            {/* Dashboard pages load lazily (App.tsx); keep the shell while one loads. */}
+            <Suspense fallback={<div className="py-12 text-center text-sm text-muted-foreground" role="status">Loading…</div>}>
+              <Outlet />
+            </Suspense>
           </div>
         </div>
       </SidebarInset>

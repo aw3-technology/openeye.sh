@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import type { ReactNode } from "react";
+import { lazy, Suspense, type ReactNode } from "react";
 import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
 import { Toaster as Sonner } from "@/components/ui/sonner";
 import { Toaster } from "@/components/ui/toaster";
@@ -10,7 +10,9 @@ import { OpenEyeConnectionProvider } from "@/hooks/useOpenEyeConnection";
 import { ScrollToTop } from "@/components/ScrollToTop";
 import { ProtectedRoute } from "@/components/ProtectedRoute";
 import { DashboardErrorBoundary } from "@/components/DashboardErrorBoundary";
-import { DashboardLayout } from "@/components/dashboard/DashboardLayout";
+const DashboardLayout = lazy(() =>
+  import("@/components/dashboard/DashboardLayout").then((m) => ({ default: m.DashboardLayout })),
+);
 import Index from "./pages/Index.tsx";
 import Login from "./pages/Login.tsx";
 import ResetPassword from "./pages/ResetPassword.tsx";
@@ -32,32 +34,40 @@ import NotFound from "./pages/NotFound.tsx";
 import TermsOfService from "./pages/TermsOfService.tsx";
 import PrivacyPolicy from "./pages/PrivacyPolicy.tsx";
 import Contact from "./pages/Contact.tsx";
-import Overview from "./pages/dashboard/Overview.tsx";
-import Inference from "./pages/dashboard/Inference.tsx";
-import LiveStream from "./pages/dashboard/LiveStream.tsx";
-import History from "./pages/dashboard/History.tsx";
-import ModelsHub from "./pages/dashboard/ModelsHub.tsx";
-import SettingsHub from "./pages/dashboard/SettingsHub.tsx";
-import Metrics from "./pages/dashboard/Metrics.tsx";
-import Export from "./pages/dashboard/Export.tsx";
-import SceneGraphPage from "./pages/dashboard/SceneGraph.tsx";
-import MLOps from "./pages/dashboard/MLOps.tsx";
-import AgentLoop from "./pages/dashboard/AgentLoop.tsx";
-import MemoryPage from "./pages/dashboard/Memory.tsx";
-import FleetDashboard from "./pages/dashboard/fleet/FleetDashboard.tsx";
-import DeviceDetail from "./pages/dashboard/fleet/DeviceDetail.tsx";
-import Deployments from "./pages/dashboard/fleet/Deployments.tsx";
-import DeploymentDetail from "./pages/dashboard/fleet/DeploymentDetail.tsx";
-import DeviceGroups from "./pages/dashboard/fleet/DeviceGroups.tsx";
-import MaintenancePage from "./pages/dashboard/fleet/Maintenance.tsx";
-import FleetAlerts from "./pages/dashboard/fleet/FleetAlerts.tsx";
-import Demo from "./pages/dashboard/Demo.tsx";
-import AgenticDemo from "./pages/dashboard/AgenticDemo.tsx";
-import Governance from "./pages/dashboard/Governance.tsx";
-import Profile from "./pages/dashboard/Profile.tsx";
+const Overview = lazy(() => import("./pages/dashboard/Overview.tsx"));
+const Inference = lazy(() => import("./pages/dashboard/Inference.tsx"));
+const LiveStream = lazy(() => import("./pages/dashboard/LiveStream.tsx"));
+const History = lazy(() => import("./pages/dashboard/History.tsx"));
+const ModelsHub = lazy(() => import("./pages/dashboard/ModelsHub.tsx"));
+const SettingsHub = lazy(() => import("./pages/dashboard/SettingsHub.tsx"));
+const Metrics = lazy(() => import("./pages/dashboard/Metrics.tsx"));
+const Export = lazy(() => import("./pages/dashboard/Export.tsx"));
+const SceneGraphPage = lazy(() => import("./pages/dashboard/SceneGraph.tsx"));
+const MLOps = lazy(() => import("./pages/dashboard/MLOps.tsx"));
+const AgentLoop = lazy(() => import("./pages/dashboard/AgentLoop.tsx"));
+const MemoryPage = lazy(() => import("./pages/dashboard/Memory.tsx"));
+const FleetDashboard = lazy(() => import("./pages/dashboard/fleet/FleetDashboard.tsx"));
+const DeviceDetail = lazy(() => import("./pages/dashboard/fleet/DeviceDetail.tsx"));
+const Deployments = lazy(() => import("./pages/dashboard/fleet/Deployments.tsx"));
+const DeploymentDetail = lazy(() => import("./pages/dashboard/fleet/DeploymentDetail.tsx"));
+const DeviceGroups = lazy(() => import("./pages/dashboard/fleet/DeviceGroups.tsx"));
+const MaintenancePage = lazy(() => import("./pages/dashboard/fleet/Maintenance.tsx"));
+const FleetAlerts = lazy(() => import("./pages/dashboard/fleet/FleetAlerts.tsx"));
+const Demo = lazy(() => import("./pages/dashboard/Demo.tsx"));
+const AgenticDemo = lazy(() => import("./pages/dashboard/AgenticDemo.tsx"));
+const Governance = lazy(() => import("./pages/dashboard/Governance.tsx"));
+const Profile = lazy(() => import("./pages/dashboard/Profile.tsx"));
 import Presentation from "./pages/Presentation.tsx";
 import LiveDemo from "./pages/LiveDemo.tsx";
 import HackathonDemo from "./pages/HackathonDemo.tsx";
+
+function DashboardLoading() {
+  return (
+    <div className="flex min-h-screen items-center justify-center text-sm text-muted-foreground" role="status">
+      Loading dashboard…
+    </div>
+  );
+}
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -108,7 +118,11 @@ export const AppRoutes = () => (
             <ProtectedRoute>
               <DashboardErrorBoundary>
                 <OpenEyeConnectionProvider>
-                  <DashboardLayout />
+                  {/* The dashboard is split into its own chunks so public pages
+                      don't download it; it's never prerendered. */}
+                  <Suspense fallback={<DashboardLoading />}>
+                    <DashboardLayout />
+                  </Suspense>
                 </OpenEyeConnectionProvider>
               </DashboardErrorBoundary>
             </ProtectedRoute>
