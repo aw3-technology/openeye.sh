@@ -174,14 +174,33 @@ export default function ModelPage() {
               Start a local server with REST and WebSocket endpoints for apps, agents, and live
               camera streams.
             </p>
-            <Code>{`openeye serve ${model.slug}`}</Code>
+            <Code>{`openeye serve ${model.slug}\ncurl -X POST ${model.slug === "grounding-dino" ? '"http://localhost:8000/predict?prompt=red%20cup"' : "http://localhost:8000/predict"} -F "file=@photo.jpg"`}</Code>
+            <p className="text-muted-foreground leading-relaxed mt-4">
+              The server keeps {model.name} loaded and answers <code className="font-mono text-sm">POST /predict</code> with
+              the same JSON as <code className="font-mono text-sm">openeye run</code>. It also streams results over the{" "}
+              <code className="font-mono text-sm">/ws</code> WebSocket (send base64 frames, get one result per frame),
+              exposes <code className="font-mono text-sm">/v1</code> routes compatible with the hosted API, and limits{" "}
+              <code className="font-mono text-sm">/predict</code> to 30 requests per minute per client. The{" "}
+              <Link to="/dashboard" className="text-primary hover:underline">openeye.sh dashboard</Link> can connect to it
+              at http://localhost:8000 for a browser view.
+            </p>
             <p className="text-muted-foreground leading-relaxed mt-4">
               See the <Link to="/docs/cli-serve" className="text-primary hover:underline">serve reference</Link>,{" "}
               <Link to="/docs/rest-endpoints" className="text-primary hover:underline">REST endpoints</Link>, and{" "}
               <Link to="/docs/sdk-python" className="text-primary hover:underline">Python SDK</Link>.
             </p>
 
-            <h2 className="text-2xl font-light font-display mt-10 mb-4">5. Use it from an AI agent (MCP)</h2>
+            <h2 className="text-2xl font-light font-display mt-10 mb-4">5. Benchmark it on your hardware</h2>
+            <p className="text-muted-foreground leading-relaxed mb-4">
+              Speed depends heavily on your CPU or GPU, so measure it rather than relying on published numbers.{" "}
+              <code className="font-mono text-sm">openeye bench</code> runs {model.name} repeatedly and reports mean,
+              median, standard deviation, min, max and P95 latency, frames per second, and the hardware it used. The{" "}
+              <Link to="/models" className="text-primary hover:underline">model catalog</Link> lists published accuracy
+              benchmarks for comparison.
+            </p>
+            <Code>{`openeye bench ${model.slug} --runs 50`}</Code>
+
+            <h2 className="text-2xl font-light font-display mt-10 mb-4">6. Use it from an AI agent (MCP)</h2>
             <p className="text-muted-foreground leading-relaxed mb-4">
               The OpenEye MCP server lets Claude, Cursor and other MCP clients pull and run {model.name} on your
               machine. Install the <code className="font-mono text-sm">mcp</code> extra, register the server, then

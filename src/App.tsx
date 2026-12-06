@@ -25,6 +25,8 @@ import DocPage from "./pages/DocPage.tsx";
 import Pricing from "./pages/Pricing.tsx";
 import Models from "./pages/Models.tsx";
 import ModelPage from "./pages/ModelPage.tsx";
+import LandingPage from "./pages/LandingPage.tsx";
+import { landingPages } from "./data/landingPages";
 import Architecture from "./pages/Architecture.tsx";
 import NotFound from "./pages/NotFound.tsx";
 import TermsOfService from "./pages/TermsOfService.tsx";
@@ -90,6 +92,9 @@ export const AppRoutes = () => (
         <Route path="/models" element={<Models />} />
         <Route path="/models/:slug" element={<ModelPage />} />
         <Route path="/architecture" element={<Architecture />} />
+        {landingPages.map((p) => (
+          <Route key={p.slug} path={`/${p.slug}`} element={<LandingPage slug={p.slug} />} />
+        ))}
         <Route path="/presentation" element={<Presentation />} />
         <Route path="/demo" element={<LiveDemo />} />
         <Route path="/hackathon" element={<HackathonDemo />} />

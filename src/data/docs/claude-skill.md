@@ -2,7 +2,7 @@
 title: Try It Out — OpenEye Claude Skill
 ---
 
-The OpenEye Claude Skill lets you use Claude (via Claude Code or the Claude Desktop app with MCP) as a copilot for your vision AI workflows. Ask Claude to pull models, run inference, manage fleets, and more — all through natural language.
+The OpenEye Claude Skill lets you use Claude (via Claude Code or the Claude Desktop app with MCP) as a copilot for your vision AI workflows. Ask Claude to pull models, run inference, manage fleets, and more — all through natural language. For an overview of local vs. remote setup across clients, see [MCP server for vision](/mcp-server-for-vision).
 
 ## What is a Claude Skill?
 

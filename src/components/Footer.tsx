@@ -8,6 +8,10 @@ const productLinks = [
 ];
 
 const resourceLinks = [
+  { label: "MCP Server for Vision", to: "/mcp-server-for-vision" },
+  { label: "Computer Vision CLI", to: "/computer-vision-cli" },
+  { label: "Object Detection API", to: "/object-detection-api" },
+  { label: "Compare", to: "/compare" },
   { label: "Blog", to: "/blog" },
   { label: "Changelog", to: "/changelog" },
   { label: "Community", to: "/community" },

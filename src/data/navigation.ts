@@ -38,6 +38,10 @@ import {
   Trophy,
   PlayCircle,
   Tag,
+  Terminal,
+  Plug,
+  Cloud,
+  Scale,
 } from "lucide-react";
 
 export interface NavLink {
@@ -154,14 +158,17 @@ export const publicMegaMenus: MegaMenu[] = [
         heading: "Build",
         links: [
           { href: "/docs", label: "Documentation", description: "CLI, API & adapters", icon: BookOpen },
+          { href: "/computer-vision-cli", label: "Computer Vision CLI", description: "Pull, run & serve YOLO, SAM 2, depth", icon: Terminal },
+          { href: "/mcp-server-for-vision", label: "MCP Server", description: "Vision tools for Claude & Cursor", icon: Plug },
+          { href: "/object-detection-api", label: "Object Detection API", description: "Hosted /v1 for agents", icon: Cloud },
           { href: "/models", label: "Model Registry", description: "Pretrained model catalog", icon: Boxes },
-          { href: "/architecture", label: "Architecture", description: "Pipeline internals", icon: Network },
         ],
       },
       {
         heading: "Open source",
         links: [
           { href: GITHUB_URL, label: "GitHub", description: "Star, fork & contribute", icon: Github, external: true },
+          { href: "/compare", label: "Compare", description: "vs Ollama, Roboflow, Ultralytics", icon: Scale },
           { href: "/hackathon", label: "Hackathon", description: "Build on OpenEye", icon: Trophy },
           { href: "/community", label: "Community", description: "Get help from devs", icon: MessagesSquare },
         ],

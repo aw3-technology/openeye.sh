@@ -84,4 +84,4 @@ openeye api detect photo.jpg --pretty   # full JSON response
 
 ### Self-hosted
 
-`openeye serve yolov8` serves the same route at `http://localhost:8000/v1/detect`, free. It reads `confidence` the same way: from the form field first, then the query string.
+`openeye serve yolov8` serves the same route at `http://localhost:8000/v1/detect`, free. Overview of the hosted API for agents: [object detection API](/object-detection-api). It reads `confidence` the same way: from the form field first, then the query string.

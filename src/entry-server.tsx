@@ -6,6 +6,8 @@ import { AppProviders, AppRoutes } from "./App";
 export { blogPosts } from "./data/blogPosts";
 export { docEntries, docDescription } from "./data/docsContent";
 export { registryModels } from "./data/modelRegistry";
+export { landingPages } from "./data/landingPages";
+export { inlineToPlainText } from "./lib/markdown-inline";
 
 /**
  * Build-time render of one public route to HTML + head tags.

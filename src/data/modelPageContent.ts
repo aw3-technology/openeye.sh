@@ -231,6 +231,7 @@ export const modelPageContent: Record<string, ModelPageContent> = {
       { q: "Is the depth in meters?", a: "No. Depth Anything V2 Small produces relative depth: it ranks what's nearer and farther within the image, but the values aren't calibrated distances." },
       { q: "How do I view the depth map?", a: "Add --visualize to save <image>_depth.png, or decode the base64 depth_map field from the JSON." },
       { q: "Which extra do I install?", a: "openeye-sh[depth], which installs Transformers, PyTorch and Accelerate." },
+      { q: "Can I combine depth with detection?", a: "Yes. Pipe a detector's JSON into it (openeye run yolov8 scene.png | openeye run depth-anything -) and the result keeps the objects alongside the depth map, or run both live with openeye watch --models yolov8,depth-anything." },
     ],
   },
 
@@ -314,6 +315,7 @@ export const modelPageContent: Record<string, ModelPageContent> = {
     faq: [
       { q: "Can I send a language instruction?", a: "Not through the CLI yet: OpenEye passes the camera image only. For instruction-conditioned control, use LeRobot directly." },
       { q: "Which extra do I install?", a: "openeye-sh[smolvla], which installs LeRobot and PyTorch." },
+      { q: "Why is a VLA model in a computer vision CLI?", a: "Robots need both perception and control. Running SmolVLA through the same pull, run and serve commands lets you compare its actions with detection and depth output from the same camera frames, using one JSON format and one server." },
       { q: "Is the output safe to send to motors?", a: "Not as-is. Validate and scale actions for your robot, and keep a safety layer such as openeye watch --safety in the loop." },
     ],
   },

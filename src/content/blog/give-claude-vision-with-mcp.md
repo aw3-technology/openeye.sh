@@ -102,6 +102,7 @@ Each model needs its extra (`depth`, `grounding`, `sam`, `rfdetr`). Install them
 ## Next steps
 
 - [Claude Skill and MCP setup guide](/docs/claude-skill)
+- [OpenEye MCP server for vision](/mcp-server-for-vision): local vs. remote, every client
 - [`openeye run` reference](/docs/cli-run)
 - [Hosted API quickstart](/docs/quickstart)
 - Star the project on [GitHub](https://github.com/aw3-technology/openeye.sh) if this was useful, and open an issue if a model you need is missing.

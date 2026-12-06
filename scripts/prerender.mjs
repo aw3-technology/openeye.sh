@@ -29,7 +29,7 @@ globalThis.localStorage = {
 };
 globalThis.sessionStorage = globalThis.localStorage;
 
-const { render, blogPosts, docEntries, docDescription, registryModels } = await import(
+const { render, blogPosts, docEntries, docDescription, registryModels, landingPages, inlineToPlainText } = await import(
   pathToFileURL(path.join(root, "dist-ssr", "entry-server.js")).href
 );
 
@@ -53,6 +53,7 @@ const pages = [
   { path: "/community", priority: "0.6", changefreq: "monthly" },
   { path: "/demo", priority: "0.6", changefreq: "monthly" },
   { path: "/contact", priority: "0.5", changefreq: "yearly" },
+  ...landingPages.map((p) => ({ path: `/${p.slug}`, priority: "0.8", changefreq: "monthly" })),
   ...docEntries.map((d) => ({ path: `/docs/${d.id}`, priority: "0.7", changefreq: "monthly" })),
   ...registryModels.map((m) => ({ path: `/models/${m.slug}`, priority: "0.7", changefreq: "monthly" })),
   ...blogPosts.map((p) => ({ path: `/blog/${p.slug}`, priority: "0.6", changefreq: "yearly", lastmod: p.date })),
@@ -147,11 +148,11 @@ write("SKILL.md", fs.readFileSync(path.join(root, "openclaw-skill", "openeye", "
 const groups = [...new Set(docEntries.map((d) => d.group))];
 const llms = `# OpenEye
 
-> Open-source "Ollama for vision": a CLI-first perception engine that turns raw video into structured world models for robots, VLA models, and autonomous agents. Install with \`pipx install openeye-sh\`.
+> The OpenEye CLI (openeye-sh) is an open-source computer vision CLI and MCP server: it runs YOLO, SAM 2, Depth Anything and Grounding DINO locally and exposes them to AI agents over MCP and a REST API. Install with \`pipx install openeye-sh\`. (Not affiliated with OpenEye security cameras at openeye.net.)
 
 OpenEye runs vision models (YOLO, RF-DETR, Grounding DINO, Depth Anything V2, SAM 2, SmolVLA) locally on CPU, NVIDIA CUDA, or Apple Silicon. \`openeye pull <model>\` downloads weights, \`openeye run <model> <image>\` prints JSON, and \`openeye serve <model>\` exposes REST and WebSocket APIs. Source at https://github.com/aw3-technology/openeye.sh. Full docs as one file: ${SITE}/llms-full.txt
 
-- Hosted API: \`https://openeye.sh/v1\` with \`Authorization: Bearer oe_...\` (keys at ${SITE}/dashboard/settings/api-keys). \`GET /v1\` (endpoint index), \`GET /v1/models\` and the OpenAPI 3.1 spec at ${SITE}/openapi.json are public; \`POST /v1/detect\` (YOLOv8, 1 credit; image as multipart field \`file\`, JSON \`image_url\`/\`image_base64\`, or a raw image/jpeg or image/png body), \`POST /v1/describe\` (Qwen2.5-VL scene description, 3 credits; same image input plus an optional \`prompt\`) and \`GET /v1/usage\` need a key; depth and streaming are self-hosted only. No CORS: call it from a server, CLI or agent, not a browser. CLI: \`openeye api detect <image>\` with \`OPENEYE_API_KEY\`.
+- Hosted API: \`https://openeye.sh/v1\` with \`Authorization: Bearer oe_...\` (keys at ${SITE}/dashboard/settings/api-keys). \`GET /v1\` (endpoint index), \`GET /v1/models\` and the OpenAPI 3.1 spec at ${SITE}/openapi.json are public; \`POST /v1/detect\` (YOLOv8, 1 credit; image as multipart field \`file\`, JSON \`image_url\`/\`image_base64\`, or a raw image/jpeg or image/png body), \`POST /v1/describe\` (Qwen2.5-VL scene description, 3 credits; same image input plus an optional \`prompt\`) and \`GET /v1/usage\` need a key; depth and streaming are self-hosted only. CORS is open, but keep keys out of browser code: call it from a server, CLI or agent. CLI: \`openeye api detect <image>\` with \`OPENEYE_API_KEY\`.
 - Remote MCP server: \`https://openeye.sh/mcp\` (Streamable HTTP, header \`Authorization: Bearer oe_...\`) with the hosted tools openeye_api_detect, openeye_api_describe, openeye_api_models (no key needed) and openeye_api_usage; images go in as \`image_url\` or \`image_base64\`. Claude Code: \`claude mcp add --transport http openeye https://openeye.sh/mcp --header "Authorization: Bearer oe_..."\`.
 - Local MCP server: \`openeye-mcp\` (run \`uvx --from "openeye-sh[mcp]" openeye-mcp\`, or \`pipx install "openeye-sh[mcp]"\`; manifest at ${SITE}/.well-known/mcp.json) exposes local tools (openeye_list, openeye_pull, openeye_run, openeye_serve, openeye_health, openeye_bench, openeye_remove, openeye_nebius_stats) and hosted tools (openeye_api_detect, openeye_api_describe, openeye_api_models, openeye_api_usage; need \`OPENEYE_API_KEY\`).
 - Dashboard: ${SITE}/dashboard for API keys, credits, inference history, fleet management and observation memory; connect it to a local \`openeye serve\` at http://localhost:8000 for live inference.
@@ -165,6 +166,10 @@ ${groups
         .join("\n")}`,
   )
   .join("\n\n")}
+
+## Guides
+
+${landingPages.map((p) => `- [${p.h1}](${SITE}/${p.slug}): ${inlineToPlainText(p.answer)}`).join("\n")}
 
 ## Models
 

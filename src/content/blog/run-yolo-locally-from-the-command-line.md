@@ -119,6 +119,7 @@ The hosted API runs YOLOv8 detection for you at `https://openeye.sh/v1/detect`. 
 ## Next steps
 
 - [Installation guide](/docs/installation), including every extra
+- [The OpenEye computer vision CLI](/computer-vision-cli): every model it can pull
 - [`openeye run` reference](/docs/cli-run)
 - [Give Claude vision with MCP](/blog/give-claude-vision-with-mcp): let an AI agent run these models for you
 - [Source on GitHub](https://github.com/aw3-technology/openeye.sh). Stars and issues help.
