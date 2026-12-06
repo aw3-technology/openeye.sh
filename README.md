@@ -11,6 +11,8 @@
 
 [Website](https://openeye.sh) · [Docs](https://openeye.sh/docs) · [Models](https://openeye.sh/models) · [Blog](https://openeye.sh/blog) · [PyPI](https://pypi.org/project/openeye-sh/)
 
+Guides: [Computer vision CLI](https://openeye.sh/computer-vision-cli) · [MCP server for vision](https://openeye.sh/mcp-server-for-vision) · [Object detection API](https://openeye.sh/object-detection-api) · [OpenEye vs Ollama, Roboflow Inference & Ultralytics](https://openeye.sh/compare)
+
 The OpenEye CLI (`openeye-sh`) is an open-source computer vision CLI that runs YOLO, SAM 2, Depth Anything and Grounding DINO locally and exposes them to AI agents over MCP and a REST API. Pull, run, and serve vision models from your terminal and get structured JSON back. (Not affiliated with OpenEye security cameras at openeye.net or OpenEye Scientific.)
 
 ## Features
@@ -70,7 +72,7 @@ pipx install "openeye-sh[mcp]"
 claude mcp add openeye -- openeye-mcp
 ```
 
-Then ask: *"Run yolov8 on ~/Pictures/desk.jpg and tell me what's on my desk."* Setup for Claude Desktop and other clients: [docs/claude-skill](https://openeye.sh/docs/claude-skill).
+Then ask: *"Run yolov8 on ~/Pictures/desk.jpg and tell me what's on my desk."* Setup for Claude Desktop, Cursor, VS Code and Windsurf: [MCP server for vision](https://openeye.sh/mcp-server-for-vision) and [docs/claude-skill](https://openeye.sh/docs/claude-skill).
 
 No install needed for the hosted tools: connect any remote-capable MCP client to `https://openeye.sh/mcp` with your API key.
 
