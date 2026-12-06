@@ -171,6 +171,8 @@ Other clients (Cursor, VS Code, Windsurf and others that support remote servers)
 
 Calls through the remote server are rate limited and charged like `/v1` calls (detection is 1 credit) and appear in `/v1/usage` under `/mcp/detect` and `/mcp/describe`. The server doesn't support OAuth sign-in, so clients that only connect through OAuth (such as claude.ai custom connectors) can't use the keyed tools yet; use the local server for those.
 
+The hosted endpoint is listed on Glama as the [OpenEye MCP connector](https://glama.ai/mcp/connectors/io.github.aw3-technology/openeye), where you can check its score and try the tools; the local server is listed as [OpenEye MCP server](https://glama.ai/mcp/servers/aw3-technology/openeye.sh).
+
 ## Example Prompts
 
 Here are things you can ask Claude with the OpenEye skill loaded:
