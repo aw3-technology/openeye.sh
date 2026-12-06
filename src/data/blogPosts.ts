@@ -7,6 +7,10 @@ export interface BlogPost {
   category: string;
   readTime: string;
   heroImage?: string;
+  /** Search-result title (≤60 chars) when the headline is longer; the H1 stays `title`. */
+  seoTitle?: string;
+  /** Meta description (≤160 chars); falls back to the excerpt. */
+  seoDescription?: string;
   content: string;
 }
 
@@ -18,6 +22,8 @@ interface Frontmatter {
   category: string;
   readTime: string;
   heroImage?: string;
+  seoTitle?: string;
+  seoDescription?: string;
 }
 
 function parseFrontmatter(raw: string): { meta: Frontmatter; content: string } {

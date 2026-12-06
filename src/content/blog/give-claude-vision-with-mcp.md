@@ -5,6 +5,8 @@ date: "2026-11-16"
 author: "OpenEye Team"
 category: "Tutorial"
 readTime: "6 min read"
+seoTitle: "Give Claude Vision with MCP: Local Object Detection"
+seoDescription: "Connect Claude, Cursor or any MCP client to local object detection, depth and segmentation with the OpenEye MCP server in two commands."
 ---
 
 Multimodal models like Claude can look at a photo and tell you what's in it. What they can't do on their own is give you pixel-accurate bounding boxes, a depth map, a segmentation mask, or 30 detections per second off a webcam. That's what dedicated vision models like YOLO, Depth Anything, and SAM 2 are for.

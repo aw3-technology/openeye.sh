@@ -5,6 +5,8 @@ date: "2026-01-30"
 author: "OpenEye Team"
 category: "Vision"
 readTime: "8 min read"
+seoTitle: "Perception as Infrastructure for AI | OpenEye"
+seoDescription: "Why robot perception should become standard infrastructure like databases and compute, and what an open perception layer looks like."
 ---
 
 Every major technology wave follows the same pattern. At first, the critical enabling capability is a product — something you buy from a vendor, tightly integrated with specific hardware, differentiated by proprietary features. Over time, it becomes infrastructure — standardized, commoditized, and available as a building block for everyone.
@@ -31,9 +33,9 @@ The demand for robot perception is no longer driven by innovation teams experime
 
 What does it mean for perception to be standardized? It means agreeing on common representations for how robots understand the world.
 
-At the lowest level, this is already happening. Bounding boxes, class labels, and confidence scores are essentially standardized. Whether you use YOLO, Faster R-CNN, or a transformer-based detector, the output format is largely the same: a list of objects with positions and classifications.
+At the lowest level, this is already happening. Bounding boxes, class labels, and confidence scores are essentially standardized. Whether you use [YOLO](/models/yolov8), Faster R-CNN, or a transformer-based detector, the output format is largely the same: a list of objects with positions and classifications.
 
-At higher levels, standardization is just beginning. Scene graphs — structured representations of objects, relationships, and spatial properties — are emerging as the common format for scene understanding. OpenEye's scene graph format draws from academic standards while adding the practical fields that production systems need (hazard flags, zone assignments, temporal tracking).
+At higher levels, standardization is just beginning. Scene graphs — structured representations of objects, relationships, and spatial properties — are emerging as the common format for scene understanding. OpenEye's [scene graph](/docs/perception-pipeline) format draws from academic standards while adding the practical fields that production systems need (hazard flags, zone assignments, temporal tracking).
 
 The standardization of perception data formats is as important as the standardization of SQL was for databases. It means downstream systems can be built once and work with any perception source. A safety system designed for one perception engine works with another. A planning system can switch between perception providers without changing its logic.
 
@@ -54,7 +56,7 @@ This is where most of the innovation is happening, and where standardization is 
 ### The Delivery Layer
 Streaming, APIs, and integration. How perception data reaches downstream systems — robot controllers, safety systems, planning engines, monitoring dashboards, logging infrastructure.
 
-WebSocket streaming, REST APIs, and structured data formats are making this layer increasingly standard. The key insight is that perception data should be delivered as structured information, not as video — this makes it consumable by any downstream system regardless of its technology stack.
+[WebSocket](/docs/ws-protocol) streaming, REST APIs, and structured data formats are making this layer increasingly standard. The key insight is that perception data should be delivered as structured information, not as video — this makes it consumable by any downstream system regardless of its technology stack.
 
 ## What Changes When Perception Is Infrastructure
 
@@ -64,7 +66,7 @@ When perception becomes infrastructure rather than a product, several things cha
 
 **Innovation moves up the stack**: When perception is a solved building block, engineers stop reinventing detection pipelines and start building the applications that use perception data. Better planning, more sophisticated safety, novel use cases that aren't possible when perception itself is the bottleneck.
 
-**Interoperability becomes the default**: Robots from different manufacturers, running different software, can share a common perception infrastructure. A unified safety system can monitor an entire heterogeneous fleet through a standard perception interface.
+**Interoperability becomes the default**: Robots from different manufacturers, running different software, can share a common perception infrastructure. A unified safety system can monitor an entire heterogeneous [fleet](/docs/cli-fleet) through a standard perception interface.
 
 **Safety improves across the board**: When perception infrastructure is open, tested by thousands of deployments, and continuously improved by a global community, the baseline safety level rises for everyone. Individual companies don't need to independently solve perception safety — they benefit from the collective effort.
 

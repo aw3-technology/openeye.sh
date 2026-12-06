@@ -5,6 +5,8 @@ date: "2026-01-20"
 author: "OpenEye Team"
 category: "Story"
 readTime: "7 min read"
+seoTitle: "OpenEye Origin Story: Hackathon to Open Source"
+seoDescription: "How OpenEye went from a weekend hackathon project to an open-source computer vision CLI and perception engine for robots and AI agents."
 ---
 
 OpenEye started at the Nebius.Build Hackathon in San Francisco. The original idea was modest: build a CLI tool that makes it easy to run computer vision models the way Ollama makes it easy to run language models. Pull a model, run it on an image, get structured output. Nothing revolutionary — just a quality-of-life improvement for robotics engineers who were tired of writing boilerplate model-loading code.
@@ -45,7 +47,7 @@ We went back to the hackathon prototype and started redesigning. The original to
 - Support safety-critical applications with deterministic behavior
 - Work with any camera and any robot platform
 - Stream structured data to downstream systems
-- Maintain persistent memory across sessions
+- Maintain [persistent memory](/docs/agent-api) across sessions
 - Be fully open source and community-driven
 
 The six-layer architecture emerged from this redesign. Camera, Vision, Scene, LLM, Planning, Execution — each layer with clean boundaries and standard interfaces. The design was influenced by years of lessons from the robotics teams we talked to about what breaks in production perception systems.
@@ -69,7 +71,7 @@ The decision to open-source everything was deliberate. We'd seen what happened w
 The open-source community has already started shaping OpenEye in ways we didn't anticipate:
 
 - A team in Munich contributed a thermal camera adapter for industrial applications
-- A university lab in Tokyo integrated Grounding DINO for open-vocabulary detection
+- A university lab in Tokyo integrated [Grounding DINO](/models/grounding-dino) for open-vocabulary detection
 - A warehouse automation company in Atlanta contributed the MQTT streaming adapter
 - Safety engineers from multiple countries have reviewed and hardened the halt protocol
 
@@ -80,7 +82,7 @@ This is the power of open source. The combined expertise of the global robotics 
 OpenEye today is functional and deployed in real environments. But we're just getting started. The roadmap includes:
 
 - **Multi-camera fusion**: Combining multiple camera views into a unified scene understanding
-- **3D perception**: Depth estimation and 3D scene graph construction from monocular cameras
+- **3D perception**: Depth estimation and 3D [scene graph](/docs/perception-pipeline) construction from monocular cameras
 - **Sim-to-real transfer**: Training perception models in simulation and deploying them on physical robots
 - **Edge optimization**: Running the full pipeline on embedded hardware (Jetson, Raspberry Pi 5)
 - **Perception benchmarks**: Standardized benchmarks for robot perception accuracy and safety

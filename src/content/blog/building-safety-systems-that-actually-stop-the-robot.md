@@ -5,6 +5,8 @@ date: "2026-02-05"
 author: "OpenEye Team"
 category: "Safety"
 readTime: "9 min read"
+seoTitle: "Robot Safety Systems That Stop the Robot | OpenEye"
+seoDescription: "How OpenEye's safety pipeline goes beyond alerts: zone-based human detection that halts the robot, and the engineering behind a fail-safe stop."
 ---
 
 There's a meaningful difference between a safety system that says "danger detected" and one that actually stops the robot. The first is a monitoring tool. The second is a safety system. Most deployed robot perception systems are the first kind — they detect and report, but the actual intervention is left to other subsystems or human operators.
@@ -32,7 +34,7 @@ But the alternative — a perception system that detects hazards but can't act o
 OpenEye's safety system is designed to be interventionist from the ground up. The architecture has three stages:
 
 ### Stage 1: Continuous Monitoring
-The fast brain (YOLO detection) runs at camera framerate, classifying every object in the scene and computing spatial relationships. Objects are assigned to zones:
+The fast brain ([YOLO](/models/yolov8) detection) runs at camera framerate, classifying every object in the scene and computing spatial relationships. Objects are assigned to zones:
 
 - **Green zone**: Normal operating area. No restrictions.
 - **Yellow zone**: Proximity alert area. Robot should slow down. Monitoring intensified.
@@ -59,7 +61,7 @@ When a HALT classification is issued, OpenEye sends a stop signal directly to th
 
 The intervention is:
 - **Immediate**: The signal is sent within one frame of the HALT classification. At 30fps, that's 33ms.
-- **Logged**: Every intervention is recorded with the full perception context — the frame, the detections, the scene graph, the hazard classification, and the zone state. This creates an auditable record.
+- **Logged**: Every intervention is recorded with the full perception context — the frame, the detections, the [scene graph](/docs/perception-pipeline), the hazard classification, and the zone state. This creates an auditable record.
 - **Resumable**: The robot doesn't restart automatically. An operator must acknowledge the hazard and explicitly resume operation. The system is a guardian, not a dictator — but it errs on the side of caution.
 
 ## Making It Reliable
@@ -75,7 +77,7 @@ False positives — stopping the robot when there's no real hazard — are the n
 
 **Temporal filtering**: A single frame with a detection in the red zone doesn't immediately trigger a halt. The system requires consistent detection across multiple frames (configurable, default 3 frames / ~100ms) before escalating to HALT. This eliminates transient false detections while maintaining safety margins.
 
-**Smart brain confirmation**: When available, the VLM provides a second opinion on hazard classifications. If the fast brain says "hazard" but the smart brain says "that's the operator's tool, this is expected," the system can downgrade to CAUTION instead of HALT.
+**Smart brain confirmation**: When available, the [VLM](/docs/vlm-openrouter) provides a second opinion on hazard classifications. If the fast brain says "hazard" but the smart brain says "that's the operator's tool, this is expected," the system can downgrade to CAUTION instead of HALT.
 
 ### Maximizing Recall
 Missing a real hazard is the unforgivable failure mode. We maximize recall through:

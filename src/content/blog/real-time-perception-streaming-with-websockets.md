@@ -5,6 +5,8 @@ date: "2026-02-15"
 author: "OpenEye Team"
 category: "Technical Deep Dive"
 readTime: "8 min read"
+seoTitle: "Real-Time Perception Streaming over WebSockets"
+seoDescription: "How OpenEye streams structured detection and scene data over WebSockets to robots and agents in real time, with message formats and examples."
 ---
 
 Perception data that arrives late is perception data that's useless. If your safety system detects a hazard 200ms after it occurs, the robot has already moved. If your planning system receives stale scene data, it makes decisions based on a world that no longer exists.
@@ -25,13 +27,13 @@ We evaluated several protocols for perception streaming before settling on WebSo
 
 ## The Perception Endpoints
 
-OpenEye's FastAPI server exposes four WebSocket endpoints, each delivering a different level of perception data:
+OpenEye's FastAPI server exposes four [WebSocket](/docs/ws-protocol) endpoints, each delivering a different level of perception data:
 
 **`/ws`** — Raw detection stream. Object detections at camera framerate. The fastest, lightest stream for systems that only need bounding boxes and class labels.
 
-**`/ws/perception`** — Full perception pipeline. Detections enriched with scene graph construction, spatial relationships, and hazard flags. The standard stream for most production integrations.
+**`/ws/perception`** — Full perception pipeline. Detections enriched with [scene graph](/docs/perception-pipeline) construction, spatial relationships, and hazard flags. The standard stream for most production integrations.
 
-**`/ws/vlm`** — VLM reasoning stream. Includes everything from the perception stream plus the Vision Language Model's contextual analysis — natural language scene descriptions, risk assessments, and recommendations.
+**`/ws/vlm`** — [VLM](/docs/vlm-openrouter) reasoning stream. Includes everything from the perception stream plus the Vision Language Model's contextual analysis — natural language scene descriptions, risk assessments, and recommendations.
 
 **`/ws/agentic`** — Agentic loop stream. The full perception-reasoning-planning cycle. Delivers continuous action plans alongside perception data for autonomous operation.
 
@@ -70,7 +72,7 @@ Any WebSocket client can connect to the appropriate endpoint and start receiving
 The total latency from photon to WebSocket message has four components:
 
 1. **Camera capture**: 10-33ms (depends on framerate)
-2. **Detection inference**: 15-30ms (YOLO on GPU)
+2. **Detection inference**: 15-30ms ([YOLO](/models/yolov8) on GPU)
 3. **Scene graph construction**: 1-3ms
 4. **WebSocket serialization + transport**: 1-5ms (local network)
 

@@ -5,6 +5,8 @@ date: "2026-02-20"
 author: "OpenEye Team"
 category: "Architecture"
 readTime: "7 min read"
+seoTitle: "Hardware-Agnostic Robot Perception | OpenEye"
+seoDescription: "Build robot perception once and run it on any hardware: why OpenEye's pipeline is hardware-agnostic across CPUs, CUDA GPUs and Apple Silicon."
 ---
 
 The robotics industry has a fragmentation problem. There are dozens of robot platforms, each with its own SDK, its own sensor suite, its own perception pipeline. If you build a perception system for a Unitree robot, you can't use it on a Boston Dynamics platform. If you train safety models for a warehouse AGV, those models don't transfer to a different manufacturer's AGV.
@@ -40,7 +42,7 @@ In practice, this means:
 
 ## The Fleet Advantage
 
-Hardware-agnostic perception becomes especially powerful when you're managing a fleet of heterogeneous robots. A modern warehouse might have:
+Hardware-agnostic perception becomes especially powerful when you're managing a [fleet](/docs/cli-fleet) of heterogeneous robots. A modern warehouse might have:
 
 - Mobile AGVs for transport (Platform A)
 - Robotic arms for picking (Platform B)
@@ -62,7 +64,7 @@ openeye serve yolov8 --port 8000       # anything else: consume ws://<host>:8000
 
 Hardware-agnosticism extends to the ML models themselves. OpenEye's vision layer is designed to work with any detection model that produces structured output:
 
-- **YOLO variants**: YOLOv8, YOLO26 — swap by model name
+- **YOLO variants**: [YOLOv8](/models/yolov8), YOLO26 — swap by model name
 - **Grounding DINO**: For open-vocabulary detection
 - **SAM variants**: For segmentation tasks
 - **Custom models**: Any model you wrap in an adapter and register with `openeye register-adapter`

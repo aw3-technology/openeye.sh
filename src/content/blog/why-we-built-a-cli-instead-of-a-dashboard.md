@@ -5,6 +5,8 @@ date: "2026-03-05"
 author: "OpenEye Team"
 category: "Design Philosophy"
 readTime: "7 min read"
+seoTitle: "Why We Built a Computer Vision CLI, Not a Dashboard"
+seoDescription: "Why OpenEye ships a terminal command instead of a web dashboard first, and how a CLI-first design makes vision models scriptable for agents."
 ---
 
 When we first showed OpenEye to robotics engineers, the most common question was: "Where's the dashboard?" They expected a web UI with live camera feeds, detection overlays, charts, and configuration panels. Instead, we showed them a terminal:
@@ -19,7 +21,7 @@ Some people got it immediately. Others needed convincing. Here's the argument.
 
 A dashboard is a monitoring tool. You look at it. A CLI is an automation tool. You script it, pipe it, chain it, schedule it, and embed it in larger systems. In production robotics, you need the latter far more than the former.
 
-Consider the workflow for deploying perception on a fleet of warehouse robots. With a dashboard, someone sits at a screen and configures each robot through a web interface. With a CLI, you write a deployment script that configures all of them:
+Consider the workflow for deploying perception on a [fleet](/docs/cli-fleet) of warehouse robots. With a dashboard, someone sits at a screen and configures each robot through a web interface. With a CLI, you write a deployment script that configures all of them:
 
 ```bash
 for robot in $(cat fleet.txt); do
@@ -77,7 +79,7 @@ Fair question. Sometimes you genuinely need to see what the robot sees. We handl
 
 1. **Terminal visualization**: `openeye watch` renders a live text representation of the scene in your terminal. Colored object labels, spatial positions, hazard indicators — all in a terminal UI that works over SSH.
 
-2. **Streaming output**: `openeye serve` pushes structured data over WebSocket endpoints (`/ws`, `/ws/perception`, `/ws/vlm`, `/ws/agentic`). You can build any visualization you want on top of this — a web dashboard, a mobile app, a VR overlay. The perception engine doesn't need to know or care about the frontend.
+2. **Streaming output**: `openeye serve` pushes structured data over [WebSocket](/docs/ws-protocol) endpoints (`/ws`, `/ws/perception`, `/ws/vlm`, `/ws/agentic`). You can build any visualization you want on top of this — a web dashboard, a mobile app, a VR overlay. The perception engine doesn't need to know or care about the frontend.
 
 We didn't skip visualization. We decoupled it from the perception engine, because they have different requirements and different release cycles.
 

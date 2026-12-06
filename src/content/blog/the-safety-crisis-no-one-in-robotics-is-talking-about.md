@@ -5,6 +5,8 @@ date: "2026-03-12"
 author: "OpenEye Team"
 category: "Safety"
 readTime: "9 min read"
+seoTitle: "The Robot Safety Crisis Nobody Talks About"
+seoDescription: "Robots ship faster than their safety systems. Why most deployed robots lack real-time hazard detection, and how open perception helps."
 ---
 
 There are roughly 4.2 million industrial robots operating worldwide. The number of robots deployed in unstructured environments — warehouses, hospitals, construction sites, homes — is growing at 35% year over year. And the vast majority of them have no real-time perception-based safety system.
@@ -68,6 +70,6 @@ The simplest way to add perception-based safety to any robot is a single command
 openeye watch --safety
 ```
 
-This runs continuous perception with the Safety Guardian's danger and caution zones. To send halt signals to a robot's motion controller, `openeye g1-demo` drives a Unitree G1 (start with `--control-mode dry_run`). It works with any USB camera. No proprietary hardware required.
+This runs continuous perception with the [Safety Guardian](/docs/perception-pipeline)'s danger and caution zones. To send halt signals to a robot's motion controller, `openeye g1-demo` drives a Unitree G1 (start with `--control-mode dry_run`). It works with any USB camera ([openeye watch](/docs/cli-watch) shows the live detections in your terminal). No proprietary hardware required.
 
-The safety crisis in robotics is real. But it's also solvable — with open-source tools that any team can deploy, inspect, and improve.
+The safety crisis in robotics is real. But it's also solvable — with [open-source tools](/computer-vision-cli) that any team can deploy, inspect, and improve.

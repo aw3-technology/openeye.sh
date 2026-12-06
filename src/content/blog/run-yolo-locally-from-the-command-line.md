@@ -5,6 +5,8 @@ date: "2026-11-15"
 author: "OpenEye Team"
 category: "Tutorial"
 readTime: "7 min read"
+seoTitle: "Run YOLO Locally from the Command Line"
+seoDescription: "Run YOLO object detection on Mac, Linux or Windows from the terminal: install, detect, batch folders, pipe JSON to jq and serve a REST API."
 ---
 
 You don't need a notebook, a training pipeline, or a cloud account to run YOLO. With OpenEye, object detection is a terminal command, like `ollama run` for vision models.

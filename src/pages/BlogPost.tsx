@@ -205,8 +205,8 @@ export default function BlogPost() {
   return (
     <div className="min-h-screen bg-background">
       <PageMeta
-        title={`${post.title} | OpenEye Blog`}
-        description={post.excerpt || `Read “${post.title}” on the OpenEye blog — engineering notes and updates from the open-source perception team.`}
+        title={post.seoTitle ?? `${post.title} | OpenEye Blog`}
+        description={post.seoDescription || post.excerpt || `Read “${post.title}” on the OpenEye blog — engineering notes and updates from the open-source perception team.`}
         path={`/blog/${post.slug}`}
         type="article"
         image={blogHeroImages[post.slug]}

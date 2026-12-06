@@ -5,6 +5,8 @@ date: "2026-03-08"
 author: "OpenEye Team"
 category: "Architecture"
 readTime: "10 min read"
+seoTitle: "From Camera to Action in Six Layers | OpenEye"
+seoDescription: "OpenEye's six-layer perception pipeline: camera, vision models, scene understanding, LLM reasoning, action planning and robot execution."
 ---
 
 Building a perception system for robots is deceptively hard. It's not just running a detection model — it's the entire chain from photons hitting a sensor to a robot arm knowing where to move. Most teams end up with a tangled mess of scripts, model wrappers, and ad-hoc integrations that break every time a component changes.
@@ -22,7 +24,7 @@ This sounds trivial. It isn't. Camera drivers are the number one source of produ
 
 ## Layer 2: Vision
 
-The vision layer runs detection and segmentation models. Currently, this means YOLO for fast object detection and SAM for segmentation when needed. But the layer is model-agnostic — you can plug in any detection model that produces bounding boxes and class labels.
+The vision layer runs detection and segmentation models. Currently, this means [YOLO](/models/yolov8) for fast object detection and SAM for segmentation when needed. But the layer is model-agnostic — you can plug in any detection model that produces bounding boxes and class labels.
 
 The key design decision here is that the vision layer only produces low-level detections. It doesn't try to understand the scene. It doesn't reason about relationships. It just tells you what objects are where, with what confidence.
 
@@ -31,7 +33,7 @@ The key design decision here is that the vision layer only produces low-level de
 
 ## Layer 3: Scene
 
-The scene layer is where raw detections become understanding. It takes the flat list of detections from the vision layer and constructs a scene graph — a structured representation of objects and their spatial relationships.
+The scene layer is where raw detections become understanding. It takes the flat list of detections from the vision layer and constructs a [scene graph](/docs/perception-pipeline) — a structured representation of objects and their spatial relationships.
 
 This is where you go from "there's a cup at (340, 280) and a table at (0, 400)" to "the cup is on the table, 30cm from the edge, near the keyboard." The scene layer computes spatial relationships, proximity zones, and hazard classifications.
 
@@ -68,7 +70,7 @@ The planner considers:
 
 The execution layer translates the action plan into robot-specific commands and streams them to the downstream system. This is where OpenEye meets the physical world.
 
-The execution layer uses adapters to support different robot platforms. A Unitree G1 connector for Unitree robots with SDK, HTTP, and dry-run modes. A ROS adapter for ROS-based systems. A generic WebSocket adapter for custom platforms. The adapter pattern means adding support for a new robot is a single module, not a rewrite.
+The execution layer uses adapters to support different robot platforms. A Unitree G1 connector for Unitree robots with SDK, HTTP, and dry-run modes. A ROS adapter for ROS-based systems. A generic [WebSocket](/docs/ws-protocol) adapter for custom platforms. The adapter pattern means adding support for a new robot is a single module, not a rewrite.
 
 **Input**: Structured action plan
 **Output**: Robot-specific commands via WebSocket, REST, or platform-specific protocol

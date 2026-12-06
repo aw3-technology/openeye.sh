@@ -5,6 +5,8 @@ date: "2026-03-01"
 author: "OpenEye Team"
 category: "Technical"
 readTime: "9 min read"
+seoTitle: "YOLO at 30fps Meets VLM Reasoning | OpenEye"
+seoDescription: "The two-brain architecture: fast YOLO object detection for reflexes plus vision-language model reasoning for context, running together."
 ---
 
 The fundamental tension in robot perception is between speed and understanding. You can run a detection model at 30fps and know that there's a box at coordinates (340, 280) — but you won't know if it's about to fall off the table. You can run a Vision Language Model that understands the full context of a scene — but it takes 800ms per frame, which is an eternity when a robot arm is moving.
@@ -24,7 +26,7 @@ OpenEye's two-brain architecture follows the same pattern.
 
 ## The Fast Brain: YOLO Detection
 
-The fast brain runs a YOLO model at camera framerate — typically 30fps on modern hardware, 15-20fps on edge devices. It processes every frame and produces:
+The fast brain runs a [YOLO](/models/yolov8) model at camera framerate — typically 30fps on modern hardware, 15-20fps on edge devices. It processes every frame and produces:
 
 - Object bounding boxes with class labels
 - Confidence scores
@@ -52,11 +54,11 @@ The smart brain is where understanding happens. It doesn't just see a knife and 
 
 **Latency budget**: 500ms-2s per analysis
 **Hardware**: Cloud inference via API, or local with sufficient GPU
-**Model**: Configurable — Qwen2.5-VL, GPT-4o, Claude, or any VLM with an API
+**Model**: Configurable — Qwen2.5-VL, GPT-4o, Claude, or any [VLM](/docs/vlm-openrouter) with an API
 
 ## How They Communicate
 
-The two brains don't operate in isolation. They share a common scene graph that serves as the system's working memory.
+The two brains don't operate in isolation. They share a common [scene graph](/docs/perception-pipeline) that serves as the system's working memory.
 
 The fast brain writes detections to the scene graph continuously. Position updates, new objects entering the scene, objects leaving — all reflected in real-time.
 

@@ -5,9 +5,11 @@ date: "2026-01-25"
 author: "OpenEye Team"
 category: "Architecture"
 readTime: "7 min read"
+seoTitle: "Model-Agnostic Perception for Robots | OpenEye"
+seoDescription: "Swap YOLO, RF-DETR, Grounding DINO or SAM 2 without rewriting your robot's code: how OpenEye's model-agnostic adapters work."
 ---
 
-In 2024, the best open-source detection model was YOLOv8. In 2025, it was YOLO-NAS. In 2026, YOLO26 and Grounding DINO have pushed the frontier further. Each generation brings meaningful improvements — better accuracy, faster inference, new capabilities like open-vocabulary detection.
+In 2024, the best open-source detection model was [YOLOv8](/models/yolov8). In 2025, it was YOLO-NAS. In 2026, YOLO26 and [Grounding DINO](/models/grounding-dino) have pushed the frontier further. Each generation brings meaningful improvements — better accuracy, faster inference, new capabilities like open-vocabulary detection.
 
 If your robot's perception pipeline is hardcoded to a specific model, you're stuck with whatever was state-of-the-art when you deployed. Upgrading means rewriting integration code, revalidating safety systems, and retesting everything.
 
@@ -52,7 +54,7 @@ openeye watch --models rfdetr --safety
 openeye watch --models my-fine-tuned-detector --safety
 ```
 
-Because the adapter normalizes the output, everything downstream — the scene graph, the safety system, the planning layer, the WebSocket stream — works identically regardless of which model is running.
+Because the adapter normalizes the output, everything downstream — the [scene graph](/docs/perception-pipeline), the safety system, the planning layer, the [WebSocket](/docs/ws-protocol) stream — works identically regardless of which model is running.
 
 ## The VLM Layer Is Even More Dynamic
 

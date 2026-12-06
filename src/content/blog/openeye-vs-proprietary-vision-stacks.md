@@ -5,6 +5,8 @@ date: "2026-02-10"
 author: "OpenEye Team"
 category: "Comparison"
 readTime: "8 min read"
+seoTitle: "OpenEye vs Proprietary Vision Stacks"
+seoDescription: "An honest comparison of an open-source perception engine with proprietary computer vision stacks, including where OpenEye is still catching up."
 ---
 
 We get asked this constantly: "Why would I use OpenEye instead of [proprietary vendor]?" It's a fair question, and it deserves an honest answer. Not marketing. Not FUD about competitors. An actual comparison of trade-offs.
@@ -17,9 +19,9 @@ This is our strongest advantage and it's not close. Every line of the OpenEye pe
 For safety-critical deployments, this matters enormously. When a regulator asks "how does your robot decide something is a hazard?", you can show them the code. With a proprietary stack, you show them a vendor's marketing document.
 
 ### Cost at Scale
-Proprietary perception platforms typically charge per-robot licensing fees, often $500-2,000 per month per robot. For a fleet of 50 robots, that's $300,000-1,200,000 annually just for perception software.
+Proprietary perception platforms typically charge per-robot licensing fees, often $500-2,000 per month per robot. For a [fleet](/docs/cli-fleet) of 50 robots, that's $300,000-1,200,000 annually just for perception software.
 
-OpenEye is free. You pay for compute (cloud inference for the VLM layer) and for engineering time to integrate and maintain it. For most deployments, this is dramatically less expensive than per-robot licensing.
+OpenEye is free. You pay for compute (cloud inference for the [VLM](/docs/vlm-openrouter) layer) and for engineering time to integrate and maintain it. For most deployments, this is dramatically less expensive than per-robot licensing.
 
 ### Flexibility and Customization
 Need a custom hazard classifier for your specific environment? With OpenEye, you add it. Need to integrate with an unusual robot platform? Write an adapter. Need to modify the safety thresholds for a regulatory requirement? Change the config.

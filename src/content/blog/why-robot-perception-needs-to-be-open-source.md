@@ -5,6 +5,8 @@ date: "2026-03-15"
 author: "OpenEye Team"
 category: "Manifesto"
 readTime: "8 min read"
+seoTitle: "Why Robot Perception Should Be Open Source"
+seoDescription: "Why open-source perception is the viable path to safe, auditable robots, and what closed computer vision black boxes cost robotics teams."
 ---
 
 Every robot shipping today sees the world through proprietary eyes. The perception stack — the layer that turns raw camera data into understanding — is almost always a closed system. Locked firmware. Opaque models. Inference pipelines you can't inspect, can't audit, and can't fix when they fail at 2am on a factory floor.
@@ -21,7 +23,7 @@ The companies building these stacks have strong incentives to keep them closed. 
 
 The common objection is that open source means slower development, less polish, amateur hour. The evidence says otherwise. Linux runs 96% of the world's top supercomputers. Kubernetes orchestrates most of the cloud. PyTorch and TensorFlow power nearly every AI model on earth.
 
-Open source wins because problems get found faster, fixes get shipped faster, and the collective intelligence of thousands of engineers outpaces any single company's R&D team. Perception is no different. When a YOLO model has a blind spot on reflective surfaces, the open-source community patches it in days. When a proprietary system has the same bug, you wait for the vendor's release cycle.
+Open source wins because problems get found faster, fixes get shipped faster, and the collective intelligence of thousands of engineers outpaces any single company's R&D team. Perception is no different. When a [YOLO](/models/yolov8) model has a blind spot on reflective surfaces, the open-source community patches it in days. When a proprietary system has the same bug, you wait for the vendor's release cycle.
 
 ## Safety Demands Transparency
 
@@ -33,7 +35,7 @@ Open-source perception means every hospital, every warehouse, every construction
 
 ## The OpenEye Bet
 
-This is why we built OpenEye as an open-source project from day one. Not because it's trendy. Because the alternative — an industry of robots with opaque, uninspectable vision — is genuinely dangerous.
+This is why we built OpenEye as an [open-source computer vision CLI](/computer-vision-cli) from day one. Not because it's trendy. Because the alternative — an industry of robots with opaque, uninspectable vision — is genuinely dangerous.
 
 We believe perception should be:
 - **Inspectable**: Every layer of the pipeline, from raw detection to spatial reasoning, should be readable.
@@ -45,6 +47,6 @@ The robotics industry is at an inflection point. The next generation of autonomo
 
 ## What You Can Do
 
-If you're building robots, integrating perception, or deploying autonomous systems: demand to see the code. Run your own safety tests. Contribute upstream when you find bugs. The more eyes on the perception stack, the safer every robot becomes.
+If you're building robots, integrating perception, or deploying autonomous systems: demand to see the code. Run your own safety tests, for example with the [Safety Guardian](/docs/perception-pipeline). Contribute upstream when you find bugs. The more eyes on the perception stack, the safer every robot becomes.
 
 That's not idealism. That's engineering.
