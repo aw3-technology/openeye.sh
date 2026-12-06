@@ -1,4 +1,4 @@
-import "@testing-library/jest-dom";
+import "@testing-library/jest-dom/vitest";
 
 // Browser shims, for jsdom suites only (API suites run with @vitest-environment node).
 if (typeof window !== "undefined") {
