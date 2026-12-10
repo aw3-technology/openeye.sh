@@ -5,6 +5,11 @@ on:
     branches: [main]
   push:
     branches: [main]
+  # Nightly: dependencies resolve fresh, so upstream releases that break the
+  # build or the published package show up without waiting for a push.
+  schedule:
+    - cron: "17 9 * * *"
+  workflow_dispatch:
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
@@ -68,3 +73,21 @@ jobs:
       - run: ruff check
       - run: ruff format --check
       - run: pytest -v
+
+  published:
+    name: Published release + hosted smoke
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      # What `pip install openeye-sh` gives a user today, outside any checkout.
+      - run: python -m venv "$RUNNER_TEMP/oe" && "$RUNNER_TEMP/oe/bin/pip" install "openeye-sh[mcp]" httpx
+      - name: Installed server answers requests
+        working-directory: ${{ runner.temp }}
+        run: '"$RUNNER_TEMP/oe/bin/python" -I "$GITHUB_WORKSPACE/scripts/smoke_published_cli.py"'
+      - name: Hosted site, API and MCP
+        if: always()
+        run: scripts/smoke-hosted.sh
