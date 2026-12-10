@@ -38,7 +38,7 @@ def start_agent(
         rprint("[yellow]Running with backend package import path...[/yellow]")
         from openeye_ai._cli_helpers import ensure_backend_path
 
-        ensure_backend_path()
+        ensure_backend_path("fleet")
         from fleet.agent.agent import DeviceAgent
         from fleet.agent.config import AgentConfig
 

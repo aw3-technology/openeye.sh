@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import os
-import sys
 from pathlib import Path
 
 import typer
@@ -26,23 +25,22 @@ FLEET_URL = os.environ.get("OPENEYE_FLEET_URL", "http://localhost:8001")
 # ── Backend sys.path helper ─────────────────────────────────────────
 
 
-def ensure_backend_path() -> Path:
-    """Add backend/src to sys.path for perception pipeline imports.
+def ensure_backend_path(package: str = "perception") -> Path:
+    """Make a backend/src package (``perception`` by default) importable.
 
-    Walks up from this file's location to find the repo root containing
-    ``backend/src/perception``, inserts it into ``sys.path`` once, and
-    returns the repo root.
+    Uses the repo checkout's backend/src when present, otherwise the copy
+    bundled in the wheel (perception and governance are bundled; fleet is not).
+    Exits with a message when the package isn't available.
     """
-    candidate = Path(__file__).resolve().parent
-    for _ in range(6):
-        backend_src = candidate / "backend" / "src"
-        if (backend_src / "perception").is_dir():
-            src_str = str(backend_src)
-            if src_str not in sys.path:
-                sys.path.insert(0, src_str)
-            return candidate
-        candidate = candidate.parent
-    rprint("[red]Cannot find backend/src/perception — run from the repo root[/red]")
+    from openeye_ai._backend_path import backend_src, ensure_importable
+
+    if ensure_importable(package):
+        return backend_src(package)  # type: ignore[return-value]
+    rprint(
+        f"[red]This command needs the backend '{package}' package, which only ships in a "
+        "source checkout.[/red] Clone https://github.com/aw3-technology/openeye.sh and "
+        "run `pip install -e cli` from it."
+    )
     raise typer.Exit(code=1)
 
 

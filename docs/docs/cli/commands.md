@@ -222,7 +222,7 @@ openeye fleet agent --device-id <uuid> --api-key oek_... [--server http://localh
 | `commands` | List pending device commands |
 | `agent` | Start the device agent on an edge device (heartbeats, command polling) |
 
-`fleet agent` authenticates with the device key returned at registration (`--api-key` or `OPENEYE_DEVICE_API_KEY`); its `--server` defaults to `$OPENEYE_FLEET_URL` (or `http://localhost:8001`).
+`fleet agent` authenticates with the device key returned at registration (`--api-key` or `OPENEYE_DEVICE_API_KEY`); its `--server` defaults to `$OPENEYE_FLEET_URL` (or `http://localhost:8001`). It runs the agent code in `backend/src/fleet`, which is not part of the PyPI package, so run it from a source checkout (`pip install -e cli` in a clone).
 
 ### Groups
 
@@ -456,7 +456,7 @@ openeye server-config-set vlm_model "Qwen/Qwen2.5-VL-72B-Instruct"
 
 ### `openeye govern`
 
-Safety policy management, audit logs, and rule enforcement subcommands. `status`, `enable`, `disable`, `load`, `audit`, and `violations` take `--server, -s` to act on a running `openeye serve`. Without it, `load` only validates the preset or file, and `enable`/`disable` act on a fresh in-process engine with no policies loaded, so use them with `--server`. The local commands (`ls`, `presets`, `validate`, and `status`/`load` without `--server`) import the governance engine from `backend/src`, so they only work from a source checkout of the repo, not from a PyPI install.
+Safety policy management, audit logs, and rule enforcement subcommands. `status`, `enable`, `disable`, `load`, `audit`, and `violations` take `--server, -s` to act on a running `openeye serve`. Without it, `load` only validates the preset or file, and `enable`/`disable` act on a fresh in-process engine with no policies loaded, so use them with `--server`. The local commands (`ls`, `presets`, `validate`, and `status`/`load` without `--server`) use the governance engine bundled in the PyPI package (or `backend/src` in a source checkout).
 
 ```bash
 openeye govern status

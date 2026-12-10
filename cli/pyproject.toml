@@ -84,7 +84,7 @@ packages = ["openeye_ai"]
 # the wheel then picks up openeye_ai/_vendor as part of the package.
 [tool.hatch.build.targets.sdist.force-include]
 "../backend/src/governance" = "openeye_ai/_vendor/governance"
-"../backend/src/perception/models.py" = "openeye_ai/_vendor/perception/models.py"
+"../backend/src/perception" = "openeye_ai/_vendor/perception"
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

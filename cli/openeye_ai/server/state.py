@@ -7,10 +7,13 @@ import os
 from dataclasses import dataclass, field
 from typing import Any
 
-from openeye_ai._cli_helpers import ensure_backend_path
+from openeye_ai._backend_path import ensure_importable
 from openeye_ai.server.queue import InferenceQueue
 
-ensure_backend_path()
+# perception and governance are optional for the server: get_pipeline() and
+# app.py fall back cleanly when they can't be imported.
+ensure_importable("perception")
+ensure_importable("governance")
 
 logger = logging.getLogger(__name__)
 
