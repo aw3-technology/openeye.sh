@@ -46,7 +46,7 @@ VLM features need OPENROUTER_API_KEY or NEBIUS_API_KEY in the environment.
 | GET, PUT /config | Runtime config |
 | GET /nebius/stats | Nebius VLM usage |
 
-See REST Endpoints and WebSocket for details. The /governance routes are mounted only when the governance engine can be imported (backend/src, so from a repo checkout, not a PyPI install).
+See REST Endpoints and WebSocket for details. The /governance routes are mounted only when the governance engine can be imported (it ships in the PyPI package, and comes from backend/src in a repo checkout).
 
 ### Use it from the openeye.sh dashboard
 

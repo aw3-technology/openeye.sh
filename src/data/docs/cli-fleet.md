@@ -62,7 +62,7 @@ Every command except fleet agent sends OPENEYE_TOKEN as a Bearer token and exits
 
 ### Device Agent
 
-Run this on the edge device itself. It authenticates with the device's oek_ key (sent as X-Device-API-Key), sends heartbeats, and executes queued commands.
+Run this on the edge device itself. It authenticates with the device's oek_ key (sent as X-Device-API-Key), sends heartbeats, and executes queued commands. The agent code lives in backend/src/fleet, which isn't in the PyPI package, so install the CLI from a clone of the repo (pip install -e cli) on the device.
 
 ```bash
 openeye fleet agent --device-id <uuid> --api-key oek_... --server http://control-plane:8001
