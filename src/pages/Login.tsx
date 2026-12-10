@@ -175,6 +175,23 @@ export default function LoginPage() {
                 : "Enter your account email and we'll send you a link to choose a new password."}
           </p>
 
+          {/* Most search traffic to this page is people looking for the OpenEye
+              security-camera company ("openeye login"), whose accounts don't exist here.
+              Some came back for days, failing email sign-in, with the note below the form. */}
+          {mode === "sign_in" && (
+            <p className="-mt-4 mb-6 rounded-md border border-foreground/[0.08] bg-foreground/[0.02] px-3 py-2 text-xs leading-relaxed text-muted-foreground">
+              Looking for OpenEye security cameras (OpenEye Web Services)? That's a different company:{" "}
+              <a
+                href="https://www.openeye.net"
+                rel="nofollow noopener"
+                className="font-medium text-foreground underline underline-offset-2"
+              >
+                openeye.net
+              </a>
+              .
+            </p>
+          )}
+
           {/* OAuth Buttons — cloud only; every provider signs in through 1Profile */}
           {isCloud && mode !== "forgot" && (
             <>
@@ -335,19 +352,6 @@ export default function LoginPage() {
             )}
           </p>
 
-          {/* Most search traffic to this page is people looking for the OpenEye
-              security-camera company ("openeye login"), whose accounts don't exist here. */}
-          <p className="mt-4 text-center text-xs leading-relaxed text-muted-foreground/80">
-            Looking for OpenEye security cameras (OpenEye Web Services)? That's a different company:{" "}
-            <a
-              href="https://www.openeye.net"
-              rel="nofollow noopener"
-              className="underline underline-offset-2 hover:text-foreground"
-            >
-              openeye.net
-            </a>
-            .
-          </p>
         </motion.div>
       </div>
     </main>
