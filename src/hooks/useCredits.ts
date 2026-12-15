@@ -51,3 +51,14 @@ export function useSyncCredUser() {
     retry: 3,
   });
 }
+
+export function useReferral() {
+  const { user } = useAuth();
+  return useQuery({
+    queryKey: ["credits", "referral"],
+    queryFn: () => credApi.getReferral(),
+    enabled: !!user,
+    staleTime: 10 * 60 * 1000,
+    retry: 1,
+  });
+}

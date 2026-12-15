@@ -88,6 +88,22 @@ export const credApi = {
     return request<{ pricing_tiers: PricingTier[] }>("pricing-tiers");
   },
 
+  /** The signed-in user's referral code and OpenEye's program amounts (api/cred.ts). */
+  getReferral() {
+    return request<{
+      referral_code: string | null;
+      settings: { is_active: boolean; referrer_credits: number; referee_credits: number } | null;
+    }>("referral");
+  },
+
+  /** Applies a stored `?ref=` code once after sign-in; refusals come back as `applied: false`. */
+  applyReferral(referralCode: string) {
+    return request<{ applied: boolean; referee_credits?: number; reason?: string }>("referral/apply", {
+      method: "POST",
+      body: JSON.stringify({ referral_code: referralCode }),
+    });
+  },
+
   /** GET /transactions */
   getTransactions(page = 0, pageSize = 20) {
     return request<{ data: CreditTransaction[]; count: number }>(

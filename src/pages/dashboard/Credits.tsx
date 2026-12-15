@@ -29,6 +29,7 @@ import type { PricingTier } from "@/types/credits";
 import { PricingTierCard } from "@/components/dashboard/PricingTierCard";
 import { CreditStats } from "@/components/dashboard/CreditStats";
 import { TransactionHistory } from "@/components/dashboard/TransactionHistory";
+import { ReferralCard } from "@/components/dashboard/ReferralCard";
 
 export default function Credits() {
   const [searchParams, setSearchParams] = useSearchParams();
@@ -106,6 +107,9 @@ export default function Credits() {
         txStats={txStats}
         transactionsLoading={transactions.isLoading}
       />}
+
+      {/* Referral link (hidden when the program is off or unreachable) */}
+      {!balance.isError && <ReferralCard />}
 
       {/* Pricing tiers */}
       <div>

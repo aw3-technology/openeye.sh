@@ -16,6 +16,7 @@ import type { IncomingMessage, ServerResponse } from "node:http";
 import { handleError, pathSegments, readRawBody, restoreRewrittenUrl, sendJson } from "./_lib/http.js";
 import { requireUser } from "./_lib/session.js";
 import { electrumEmail } from "./_lib/electrum.js";
+import { applyReferral, getReferral } from "./_lib/referrals.js";
 
 const CRED_API_BASE = process.env.CRED_API_BASE || "https://eutdgemlrpvnxfkkpvlu.supabase.co/functions/v1";
 
@@ -87,6 +88,21 @@ export default async function handler(req: IncomingMessage, res: ServerResponse)
     const path = segments.join("/");
     const method = req.method || "GET";
     const userEmail = user.email || undefined;
+
+    // Referral program (api/_lib/referrals.ts): always OpenEye's own credit type.
+    if (path === "referral" || path === "referral/apply") {
+      const want = path === "referral" ? "GET" : "POST";
+      if (method !== want) return sendJson(res, 405, { error: "Not available" });
+      res.setHeader("Cache-Control", "no-store");
+      if (path === "referral") return sendJson(res, 200, await getReferral(user));
+      let raw: { referral_code?: unknown } = {};
+      try {
+        raw = JSON.parse((await readRawBody(req, 2_000)).toString("utf8") || "{}");
+      } catch {
+        return sendJson(res, 400, { error: "Invalid JSON body" });
+      }
+      return sendJson(res, 200, await applyReferral(user, raw?.referral_code));
+    }
 
     if (ROUTES[path] !== method) {
       return sendJson(res, ROUTES[path] ? 405 : 404, { error: "Not available" });

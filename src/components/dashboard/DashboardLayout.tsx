@@ -7,17 +7,41 @@ import { CreditBalanceBadge } from "./CreditBalanceBadge";
 import { ThemeToggle } from "./ThemeToggle";
 import { useSyncCredUser } from "@/hooks/useCredits";
 import { useAuth } from "@/hooks/useAuth";
+import { useQueryClient } from "@tanstack/react-query";
+import { toast } from "sonner";
+import { credApi } from "@/lib/cred-api";
+import { clearStoredReferral, getStoredReferral } from "@/lib/referral";
 
 export function DashboardLayout() {
   const { user } = useAuth();
   const syncUser = useSyncCredUser();
   const lastSyncedId = useRef<string | null>(null);
+  const qc = useQueryClient();
 
   useEffect(() => {
     if (!user) return;
     if (lastSyncedId.current === user.id) return;
     lastSyncedId.current = user.id;
-    syncUser.mutate();
+    syncUser.mutate(undefined, {
+      // A `?ref=` code from the landing visit is applied once, after the
+      // credit account exists. Any answer clears it; failures never block.
+      onSettled: () => {
+        const code = getStoredReferral();
+        if (!code) return;
+        credApi
+          .applyReferral(code)
+          .then((r) => {
+            clearStoredReferral();
+            if (r.applied) {
+              qc.invalidateQueries({ queryKey: ["credits"] });
+              if (r.referee_credits) toast.success(`Referral applied: ${r.referee_credits} free credits added.`);
+            }
+          })
+          .catch(() => {
+            // Leave the code for the next visit; it expires after 30 days.
+          });
+      },
+    });
     // Re-sync when user identity changes (e.g. sign-out / sign-in)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [user?.id]);

@@ -101,6 +101,8 @@ Browser client: `src/lib/api.ts` → `api.list/get/create/update/remove/removeWh
 
 Requires a session. Forwards to `${CRED_API_BASE}/credits-api/<path>` (or `/hosted-checkout` for `checkout`) with the server's `CRED_API_KEY`, forcing `user_id`/`email` in JSON bodies to the session user and injecting identity into `GET balance`. Filters balances to `CRED_CREDIT_TYPE_ID`. Browser client: `src/lib/cred-api.ts` (`credApi.syncUser`, `getBalance`, `createCheckout`, `getPricingTiers`, `getTransactions`; deducting and refunding happen only server-side in `api/_lib/credits.ts`); hooks in `src/hooks/useCredits.ts`.
 
+Referrals (`api/_lib/referrals.ts`): `GET referral` → `{referral_code, settings}` (OpenEye's cred.diy program, amounts never hardcoded); `POST referral/apply {referral_code}` → `{applied, referee_credits?|reason?}`. Both always send `CRED_CREDIT_TYPE_ID` (503 without it, so the project's default program never pays); only accounts under 14 days old with a verified email can apply. `?ref=CODE` is captured on any page (`src/lib/referral.ts`, 30 days) and applied once after sign-in by `DashboardLayout`; the link and copy button live on Settings → Credits (`ReferralCard`).
+
 ---
 
 ## Local Server — `openeye serve <model>` (default `0.0.0.0:8000`)
