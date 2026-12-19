@@ -67,8 +67,11 @@ export function HeroSection() {
 
       <motion.div
         id="demo"
-        initial={reduceMotion ? false : { opacity: 0, y: 24 }}
-        animate={{ opacity: 1, y: 0 }}
+        // Slide only, no fade: the prerendered HTML must show this block before
+        // hydration. Starting at opacity 0 held the homepage LCP (the camera frame
+        // below) until the JS bundle loaded and ran (avg ~6.8 s in Viziera).
+        initial={reduceMotion ? false : { y: 24 }}
+        animate={{ y: 0 }}
         transition={{ duration: 0.6, delay: 0.15, ease: [0.2, 0.8, 0.2, 1] }}
         className="relative mx-auto mt-16 max-w-5xl scroll-mt-24"
       >

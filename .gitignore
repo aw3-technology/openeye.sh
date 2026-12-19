@@ -53,3 +53,6 @@ backend/uv.lock
 .env*.local
 .env*
 .claude/worktrees/
+
+# local git worktrees
+.worktrees/

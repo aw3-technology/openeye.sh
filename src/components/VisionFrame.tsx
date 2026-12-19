@@ -22,8 +22,10 @@ const objects: DetectedObject[] = [
 export function VisionFrame() {
   return (
     <motion.div
-      initial={{ opacity: 0, scale: 0.95 }}
-      whileInView={{ opacity: 1, scale: 1 }}
+      // No opacity in the entrance: this frame is above the fold and holds the
+      // homepage LCP image, which must be visible in the prerendered HTML.
+      initial={{ scale: 0.95 }}
+      whileInView={{ scale: 1 }}
       viewport={{ once: true }}
       transition={{ duration: 0.3, ease: [0.2, 0.8, 0.2, 1] }}
       className="relative border border-primary/20 rounded-outer overflow-hidden"
