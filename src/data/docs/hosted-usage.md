@@ -19,7 +19,19 @@ curl "https://openeye.sh/v1/usage?days=7" \
   "credits_used": 20,
   "by_endpoint": { "/v1/detect": 20 },
   "daily_credits": { "2026-11-04": 12, "2026-11-05": 8 },
-  "truncated": false
+  "truncated": false,
+  "endpoints": {
+    "/v1/detect": { "requests": 20, "credits": 20, "errors": 2 }
+  },
+  "by_api_key": [
+    { "api_key_id": "5b0c...", "name": "Production", "key_prefix": "oe_ab12",
+      "requests": 15, "credits": 15, "errors": 1,
+      "by_endpoint": { "/v1/detect": { "requests": 15, "credits": 15 } } },
+    { "api_key_id": "9e41...", "name": "Staging", "key_prefix": "oe_cd34",
+      "requests": 5, "credits": 5, "errors": 1,
+      "by_endpoint": { "/v1/detect": { "requests": 5, "credits": 5 } } }
+  ],
+  "current_api_key_id": "5b0c..."
 }
 ```
 
@@ -36,8 +48,11 @@ curl "https://openeye.sh/v1/usage?days=7" \
 | by_endpoint | Call count per endpoint |
 | daily_credits | Credits spent per day (YYYY-MM-DD, database time zone) |
 | truncated | Always false today |
+| endpoints | Per endpoint: successful `requests`, `credits` spent, and `errors` (calls that got a non-2xx answer) |
+| by_api_key | Per API key: `name`, `key_prefix`, `requests`, `credits`, `errors` and a per-endpoint split. `api_key_id` is null for calls made on /mcp with a 1Profile token |
+| current_api_key_id | The id of the key that made this request, to find yourself in by_api_key |
 
-Usage covers every API key on your account. Only successful calls are counted, so rejected or failed requests (402, 429, bad images, ...) don't appear.
+Usage covers every API key on your account. The totals count only successful calls, so rejected or failed requests (402, 429, bad images, ...) appear only in the `errors` counts.
 
 ### From the CLI
 

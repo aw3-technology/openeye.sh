@@ -12,18 +12,22 @@ The hosted API at https://openeye.sh/v1 returns errors as JSON with a single `er
 
 | Status | When |
 |--------|------|
-| 400 | Missing `file` (or `image_url` / `image_base64` in JSON), an `image_url` that is private or can't be fetched, `confidence` outside 0–1, prompt over 2,000 characters, malformed multipart body, or an image that can't be decoded (including a JPEG over 25 megapixels) |
+| 400 | Missing `file` (or `image_url` / `image_base64` / `upload_id` in JSON), an `image_url` that is private or can't be fetched, `confidence` outside 0–1, unknown `model`, prompt over 2,000 characters, malformed `boxes` / `points` / `texts`, a bad batch envelope, malformed multipart body, or an image that can't be decoded (including a JPEG over 25 megapixels) |
 | 401 | Missing API key, key not starting with oe_, or unknown/deleted key |
 | 402 | Not enough credits — including accounts that have never bought credits |
 | 404 | Unknown endpoint (no key needed to get this; GET /v1 lists the real ones) |
 | 405 | Wrong method for the endpoint; the `Allow` header lists the right one |
-| 413 | Image over 4 MB, or a PNG over 25 megapixels |
-| 415 | Not JPEG or PNG, or the body is not multipart/form-data, JSON, or a raw image/jpeg or image/png body |
+| 409 | A request with the same `Idempotency-Key` is still running; retry shortly |
+| 413 | Uploaded image over 4 MB, an `image_url` / `upload_id` image over 20 MB, or a PNG over 25 megapixels |
+| 415 | Not JPEG or PNG, an `image_url` that doesn't answer with an image content type, or a body that is not multipart/form-data, JSON, or a raw image/jpeg or image/png body |
+| 422 | The `Idempotency-Key` was already used with a different request |
 | 429 | Per-key rate limit exceeded (see Rate Limits) |
 | 500 | Unexpected server error |
-| 501 | POST /v1/depth — depth is self-hosted only |
-| 502 | POST /v1/describe — the upstream vision model failed |
-| 503 | POST /v1/describe — scene description isn't configured on the server (no OPENROUTER_API_KEY) |
+| 501 | `Idempotency-Key` sent while idempotency isn't enabled on the server (drop the header to call normally) |
+| 502 | The upstream model (vision-language model or GPU host) failed |
+| 503 | The model or feature isn't available right now: a model listed `"available": false` in GET /v1/models, scene description not configured, or POST /v1/uploads before uploads are enabled. Nothing is charged |
+
+In POST /v1/batch, per-image failures don't use these statuses for the whole call: each item reports its own `status` and `error`.
 
 Credits are only taken once a request passes validation and the rate limit, and they are refunded if inference fails, so 4xx responses and failed inferences cost nothing. Failed calls are still logged and count toward the per-key rate limit, but they are left out of the GET /v1/usage totals.
 

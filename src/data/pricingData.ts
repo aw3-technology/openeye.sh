@@ -59,12 +59,15 @@ export const pricingTiers: PricingPlanTier[] = [
     ctaHref: "/dashboard/settings/api-keys",
     features: [
       { text: "Everything in Open Source", included: true },
-      { text: "Object detection API (YOLOv8), 1 credit per call", included: true },
+      { text: "Object detection API (YOLO, choose the model size), 1 credit per call", included: true },
+      { text: "Open-vocabulary detection from a text prompt, 3 credits per call", included: true },
       { text: "API keys, credits and usage reporting", included: true },
       { text: "Per-key rate limits", included: true },
       { text: "Email support", included: true },
       { text: "Scene description API (Qwen2.5-VL), 3 credits per call", included: true },
-      { text: "Depth and streaming, coming soon", included: false },
+      { text: "Depth (2), OCR (2), segmentation (4) and embeddings (1 per input) credits per call", included: true },
+      { text: "Batch calls at 20% off, idempotent retries, uploads up to 20 MB", included: true },
+      { text: "WebSocket streaming (self-hosted only)", included: false },
       { text: "Custom model deployment", included: false },
     ],
   },
@@ -238,7 +241,7 @@ export const pricingFaq: FaqItem[] = [
   {
     question: "Is the hosted Cloud tier available?",
     answer:
-      "Yes. The hosted API at https://openeye.sh/v1 serves YOLOv8 object detection today at 1 credit per call. Create an API key in the dashboard, buy credits, and send images to POST /v1/detect. POST /v1/describe adds Qwen2.5-VL scene description at 3 credits per call. Depth is not hosted yet; self-host OpenEye for that.",
+      "Yes. The hosted API at https://openeye.sh/v1 serves YOLOv8 object detection today at 1 credit per call. Create an API key in the dashboard, buy credits, and send images to POST /v1/detect. POST /v1/describe adds Qwen2.5-VL scene description at 3 credits per call. Depth (2 credits), OCR (2), segmentation (4), embeddings (1 per input) and prompt-based open-vocabulary detection (3) run on the same API as each model comes online: GET /v1/models shows which are available, and an unavailable one answers 503 without charging. POST /v1/batch runs up to 32 images at 20% off. Streaming is self-hosted only.",
   },
   {
     question: "What models are supported?",

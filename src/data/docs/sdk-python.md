@@ -3,6 +3,36 @@ title: Python
 description: Call OpenEye from Python with requests: object detection and scene description on the hosted API, plus a self-hosted openeye serve.
 ---
 
+### Official client: openeye-client
+
+The repo ships a typed Python client for every hosted endpoint in `sdk/python` (package `openeye-client`, sync and async, built on httpx). It isn't on PyPI yet, so install it from a clone of the repo:
+
+```bash
+pip install ./sdk/python
+```
+
+```python
+from openeye_client import OpenEye, InsufficientCreditsError
+
+client = OpenEye()  # reads OPENEYE_API_KEY
+
+result = client.detect("photo.jpg", confidence=0.3)
+for obj in result.objects:
+    print(obj.label, obj.confidence)
+
+client.detect(image_url="https://example.com/street.jpg", prompt="red car, dog")
+client.depth("scene.jpg")
+client.ocr("receipt.jpg")
+client.embed("dog.jpg", texts=["a dog", "a cat"])
+client.batch("detect", [{"image_url": "https://example.com/a.jpg"}, {"image_url": "https://example.com/b.jpg"}])
+client.detect("photo.jpg", idempotency_key="photo-0001")  # safe to retry, charged once
+print(client.usage(days=7).raw["by_api_key"])
+```
+
+Images over 4 MB are uploaded through POST /v1/uploads automatically. `AsyncOpenEye` has the same methods with `await`. Errors raise `OpenEyeError` subclasses (`AuthenticationError`, `InsufficientCreditsError`, `RateLimitError`, `NotAvailableError`). See `sdk/python/README.md` for the full reference.
+
+The examples below use plain `requests` and `httpx` instead.
+
 ### Object Detection (hosted API)
 
 ```python
