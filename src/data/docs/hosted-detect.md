@@ -2,7 +2,7 @@
 title: POST /v1/detect
 ---
 
-Object detection with YOLO (80 COCO classes), run on CPU with ONNX Runtime. YOLOv8 Nano is the default. Costs 1 credit per call, or 3 for open-vocabulary detection with a `prompt`.
+Object detection with RF-DETR (80 COCO classes), run on CPU with ONNX Runtime. RF-DETR Nano is the default. Costs 1 credit per call, or 3 for open-vocabulary detection with a `prompt`.
 
 ### Request
 
@@ -20,10 +20,10 @@ Options can be form fields, JSON fields or query parameters:
 | Option | Meaning |
 |--------|---------|
 | `confidence` | 0–1, default `0.25` (`0.1` with a `prompt`) |
-| `model` | A detection model from GET /v1/models: `yolov8n` (default; `yolov8` is the same model), `yolov8s`, `yolov8m`, `yolo11n`, `yolo11s`, `yolo11m`. An unknown id gets 400 with the valid ones; a model that isn't hosted right now gets 503 and charges nothing |
+| `model` | A detection model from GET /v1/models: `rfdetr-nano` (default), `rfdetr-small`, `rfdetr-medium`, `rfdetr-base` (all Apache 2.0). An unknown id gets 400 with the valid ones; a model that isn't hosted right now gets 503 and charges nothing |
 | `prompt` | Open-vocabulary classes separated by `,` or `.`, e.g. `"red car, dog"` (up to 32 classes, 2,000 characters). Switches to grounded detection with OWLv2 for 3 credits |
 
-The YOLOv8 Nano default is always live. The other sizes and grounded detection are available when GET /v1/models lists them with `"available": true`.
+The RF-DETR Nano default is always live. The other sizes and grounded detection are available when GET /v1/models lists them with `"available": true`.
 
 ```bash
 curl -X POST https://openeye.sh/v1/detect \
@@ -65,7 +65,7 @@ curl -X POST https://openeye.sh/v1/detect \
 
 ```json
 {
-  "model": "yolov8n",
+  "model": "rfdetr-nano",
   "objects": [
     {
       "label": "person",
@@ -74,10 +74,12 @@ curl -X POST https://openeye.sh/v1/detect \
     }
   ],
   "image": { "width": 1920, "height": 1080 },
-  "inference_ms": 14.23,
+  "inference_ms": 912.4,
   "credits_used": 1
 }
 ```
+
+RF-DETR is licensed under Apache 2.0. Use a `confidence` of about 0.5 if you only want objects the model is sure of; the default of 0.25 keeps weaker matches too.
 
 `bbox` values are normalized to the image size: `x`, `y` are the top-left corner and `w`, `h` the box size, all between 0 and 1. With a `prompt`, `model` is `owlv2`, each `label` is one of your classes, and the response also echoes `prompt` and the parsed `classes`.
 
@@ -107,4 +109,4 @@ openeye api detect photo.jpg --pretty   # full JSON response
 
 ### Self-hosted
 
-`openeye serve yolov8` serves the same route at `http://localhost:8000/v1/detect`, free. Overview of the hosted API for agents: [object detection API](/object-detection-api). It reads `confidence` the same way: from the form field first, then the query string.
+`openeye serve rfdetr` (or `openeye serve yolov8`, under Ultralytics' AGPL-3.0 license) serves the same route at `http://localhost:8000/v1/detect`, free. Overview of the hosted API for agents: [object detection API](/object-detection-api). It reads `confidence` the same way: from the form field first, then the query string.

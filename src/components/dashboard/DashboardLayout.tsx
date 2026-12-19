@@ -13,13 +13,13 @@ import { credApi } from "@/lib/cred-api";
 import { clearStoredReferral, getStoredReferral } from "@/lib/referral";
 
 export function DashboardLayout() {
-  const { user } = useAuth();
+  const { user, isDemo } = useAuth();
   const syncUser = useSyncCredUser();
   const lastSyncedId = useRef<string | null>(null);
   const qc = useQueryClient();
 
   useEffect(() => {
-    if (!user) return;
+    if (!user || isDemo) return; // the demo user has no credit account
     if (lastSyncedId.current === user.id) return;
     lastSyncedId.current = user.id;
     syncUser.mutate(undefined, {
@@ -44,7 +44,7 @@ export function DashboardLayout() {
     });
     // Re-sync when user identity changes (e.g. sign-out / sign-in)
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [user?.id]);
+  }, [user?.id, isDemo]);
 
   return (
     <SidebarProvider>

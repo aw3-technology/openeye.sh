@@ -15,7 +15,7 @@
  */
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { requireApiKey, type ApiKeyContext } from "./_lib/api-key-auth.js";
-import { enforceRateLimit, logUsage, models, prepareTask, runTask, TASKS, taskAvailable, usage, VLM_MODEL, vlmConfigured } from "./_lib/inference.js";
+import { DETECT_MODEL, enforceRateLimit, logUsage, models, prepareTask, runTask, TASKS, taskAvailable, usage, VLM_MODEL, vlmConfigured } from "./_lib/inference.js";
 import type { Task } from "./_lib/catalog.js";
 import { loadImage } from "./_lib/image-input.js";
 import { applyCors, HttpError, readRawBody, sendJson } from "./_lib/http.js";
@@ -43,13 +43,13 @@ const TOOLS = [
     name: "openeye_api_detect",
     title: "Detect objects",
     description:
-      "Detect objects in an image on the hosted API: YOLO for the 80 COCO classes, or OWLv2 open-vocabulary detection for anything you name in prompt. Returns labels, confidences and normalized bounding boxes. Costs 1 credit (3 with prompt).",
+      "Detect objects in an image on the hosted API: RF-DETR (Apache 2.0) for the 80 COCO classes, or OWLv2 open-vocabulary detection for anything you name in prompt. Returns labels, confidences and normalized bounding boxes. Costs 1 credit (3 with prompt).",
     inputSchema: {
       type: "object",
       properties: {
         ...imageProps,
         confidence: { type: "number", minimum: 0, maximum: 1, default: 0.25, description: "Minimum confidence to keep a detection." },
-        model: { type: "string", description: "Detection model from openeye_api_models (default yolov8n), e.g. yolov8s or yolo11n." },
+        model: { type: "string", description: "Detection model from openeye_api_models (default rfdetr-nano), e.g. rfdetr-small or rfdetr-medium." },
         prompt: {
           type: "string",
           description: "Open-vocabulary detection: the things to find, comma separated (e.g. \"red car, dog\"). Costs 3 credits instead of 1.",
@@ -168,7 +168,7 @@ function bearerToken(req: IncomingMessage) {
 
 /** Image tools and the /v1 task each runs (billed and logged as /mcp/<task>). */
 const TOOL_TASKS: Record<string, { task: string; catalog: Task; model: string }> = {
-  openeye_api_detect: { task: "detect", catalog: "detection", model: "yolov8" },
+  openeye_api_detect: { task: "detect", catalog: "detection", model: DETECT_MODEL },
   openeye_api_describe: { task: "describe", catalog: "description", model: VLM_MODEL },
   openeye_api_depth: { task: "depth", catalog: "depth", model: "depth-anything-v2" },
   openeye_api_segment: { task: "segment", catalog: "segmentation", model: "sam2" },

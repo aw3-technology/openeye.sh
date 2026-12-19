@@ -24,7 +24,7 @@ class ImageInfoResponse(BaseModel):
 
 
 class DetectResponse(BaseModel):
-    model: str = "yolov8"
+    model: str = "rfdetr-nano"
     objects: List[DetectedObjectResponse] = Field(default_factory=list)
     image: ImageInfoResponse
     inference_ms: float = Field(description="Inference time in milliseconds")

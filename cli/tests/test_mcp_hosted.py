@@ -56,7 +56,7 @@ def image(tmp_path):
 @pytest.mark.asyncio
 async def test_detect_posts_image_and_confidence(fake_http, image):
     fake_http.response = httpx.Response(
-        200, json={"model": "yolov8", "objects": [{"label": "cup"}]}
+        200, json={"model": "rfdetr-nano", "objects": [{"label": "cup"}]}
     )
     out = await server.openeye_api_detect(str(image), confidence=0.4)
 

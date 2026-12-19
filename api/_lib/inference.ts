@@ -12,7 +12,7 @@ import type { ServerResponse } from "node:http";
 import { pool } from "./db.js";
 import type { ApiKeyContext } from "./api-key-auth.js";
 import { BATCH_DISCOUNT, CREDIT_COSTS, deduct, getBalances, refund, type Charge } from "./credits.js";
-import { decodeImage, detect, type DecodedImage } from "./yolo.js";
+import { decodeImage, detect, type DecodedImage } from "./detector.js";
 import { estimateDepth } from "./depth.js";
 import { gpuInfer } from "./gpu.js";
 import { HttpError } from "./http.js";
@@ -28,7 +28,7 @@ import {
   type Task,
 } from "./catalog.js";
 
-export { models, VLM_MODEL, vlmConfigured } from "./catalog.js";
+export { DETECT_MODEL, models, VLM_MODEL, vlmConfigured } from "./catalog.js";
 
 const RATE_WINDOW_SECONDS = 60;
 const MAX_PROMPT_LENGTH = 2000;
@@ -215,8 +215,6 @@ interface DetectOpts {
   confidence: number;
   prompt?: string;
   classes?: string[];
-  /** The model the caller named, echoed in the result; the default keeps the old "yolov8". */
-  label: string;
 }
 
 const detectTask: TaskDef<DetectOpts> = {
@@ -230,11 +228,10 @@ const detectTask: TaskDef<DetectOpts> = {
       if (!classes.length) throw new HttpError(400, "prompt must name at least one thing to find, e.g. \"red car, dog\"");
       if (classes.length > MAX_CLASSES) throw new HttpError(400, `prompt may name at most ${MAX_CLASSES} things`);
       const entry = pickModel(fields, "grounded-detection");
-      return { entry, label: entry.id, prompt, classes, confidence: numberField(fields, "confidence", 0.1, 0, 1) };
+      return { entry, prompt, classes, confidence: numberField(fields, "confidence", 0.1, 0, 1) };
     }
     const entry = pickModel(fields, "detection");
-    const named = optionalString(fields, "model", 100);
-    return { entry, label: named ? entry.id : "yolov8", confidence: numberField(fields, "confidence", 0.25, 0, 1) };
+    return { entry, confidence: numberField(fields, "confidence", 0.25, 0, 1) };
   },
   entry: (o) => o.entry,
   cost: (o) => (o.classes ? CREDIT_COSTS.detect_grounded : CREDIT_COSTS.detect),
@@ -245,12 +242,12 @@ const detectTask: TaskDef<DetectOpts> = {
       return { ...r, model: o.entry.id, prompt: o.prompt, classes: o.classes };
     }
     if (where === "gpu") {
-      const r = await gpuInfer<Result>("detect", bytes, { model: o.entry.id === "yolov8" ? "yolov8n" : o.entry.id, confidence: o.confidence });
-      return { ...r, model: o.label };
+      const r = await gpuInfer<Result>("detect", bytes, { model: o.entry.id, confidence: o.confidence });
+      return { ...r, model: o.entry.id };
     }
     const image = img!;
     const { objects, inferenceMs } = await detect(image, o.confidence, o.entry.file);
-    return { model: o.label, objects, image: size(image), inference_ms: round2(inferenceMs) };
+    return { model: o.entry.id, objects, image: size(image), inference_ms: round2(inferenceMs) };
   },
 };
 

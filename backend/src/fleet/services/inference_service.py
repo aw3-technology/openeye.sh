@@ -7,8 +7,14 @@ GPU-host endpoint the hosted API forwards heavy tasks to
 Models load on first use and are cached per process. Tasks whose packages
 aren't installed raise ``ModelUnavailable`` (answered as 503, never charged);
 the heavy optional packages live in the ``gpu`` extra:
-``uv sync --extra gpu`` (transformers for OWLv2 / Depth Anything V2 / CLIP,
-rapidocr-onnxruntime for OCR). Ultralytics (YOLO, SAM 2) is a base dependency.
+``uv sync --extra gpu`` (rfdetr for detection, transformers for OWLv2 /
+Depth Anything V2 / CLIP, rapidocr-onnxruntime for OCR). SAM 2 runs through
+ultralytics, a base dependency.
+
+Every model served here is under a permissive license, because the hosted API
+is paid: RF-DETR, OWLv2, Depth Anything V2 Small and SAM 2.1 are Apache 2.0,
+CLIP is MIT, RapidOCR / PP-OCR are Apache 2.0. Ultralytics YOLO weights
+(AGPL-3.0 or a paid license) are deliberately not used for detection.
 """
 
 from __future__ import annotations
@@ -24,7 +30,7 @@ from typing import Any, Callable, Optional
 import numpy as np
 from PIL import Image
 
-from ..inference_options import DETECTION_ALIASES, DETECTION_MODELS
+from ..inference_options import DEFAULT_DETECTION_MODEL, DETECTION_MODELS
 
 logger = logging.getLogger(__name__)
 
@@ -48,7 +54,7 @@ DEPTH_ENCODING = (
 
 # Python packages each task needs; checked before charging.
 _REQUIREMENTS: dict[str, tuple[str, ...]] = {
-    "detect": ("ultralytics",),
+    "detect": ("rfdetr",),
     "grounded_detect": ("transformers", "torch"),
     "depth": ("transformers", "torch"),
     "segment": ("ultralytics",),
@@ -103,17 +109,46 @@ def _cached(key: str, load: Callable[[], Any]) -> Any:
     return model
 
 
-def _get_yolo(model_id: str):
-    weights = DETECTION_ALIASES.get(model_id, model_id)
-    if weights not in DETECTION_MODELS:
+# rfdetr class for each hosted detection id.
+_RFDETR_CLASSES = {
+    "rfdetr-nano": "RFDETRNano",
+    "rfdetr-small": "RFDETRSmall",
+    "rfdetr-medium": "RFDETRMedium",
+    "rfdetr-base": "RFDETRBase",
+}
+
+# COCO category ids, which is what RF-DETR predicts. The gaps are ids COCO never used.
+_COCO_NAMES = [
+    None, "person", "bicycle", "car", "motorcycle", "airplane", "bus", "train", "truck", "boat",
+    "traffic light", "fire hydrant", None, "stop sign", "parking meter", "bench", "bird", "cat",
+    "dog", "horse", "sheep", "cow", "elephant", "bear", "zebra", "giraffe", None, "backpack",
+    "umbrella", None, None, "handbag", "tie", "suitcase", "frisbee", "skis", "snowboard",
+    "sports ball", "kite", "baseball bat", "baseball glove", "skateboard", "surfboard",
+    "tennis racket", "bottle", None, "wine glass", "cup", "fork", "knife", "spoon", "bowl",
+    "banana", "apple", "sandwich", "orange", "broccoli", "carrot", "hot dog", "pizza", "donut",
+    "cake", "chair", "couch", "potted plant", "bed", None, "dining table", None, None, "toilet",
+    None, "tv", "laptop", "mouse", "remote", "keyboard", "cell phone", "microwave", "oven",
+    "toaster", "sink", "refrigerator", None, "book", "clock", "vase", "scissors", "teddy bear",
+    "hair drier", "toothbrush",
+]  # fmt: skip
+
+
+def coco_label(class_id: int) -> str:
+    if 0 <= class_id < len(_COCO_NAMES) and _COCO_NAMES[class_id]:
+        return _COCO_NAMES[class_id]
+    return str(class_id)
+
+
+def _get_detector(model_id: str):
+    if model_id not in DETECTION_MODELS:
         raise ValueError(f"Unknown detection model {model_id}")
 
     def load():
-        from ultralytics import YOLO
+        import rfdetr
 
-        return YOLO(f"{weights}.pt")
+        return getattr(rfdetr, _RFDETR_CLASSES[model_id])()
 
-    return _cached(f"yolo:{weights}", load)
+    return _cached(f"rfdetr:{model_id}", load)
 
 
 def _get_owlv2():
@@ -288,31 +323,35 @@ class InferenceService:
         self,
         image: Image.Image,
         confidence: float = 0.25,
-        model: str = "yolov8n",
+        model: str = DEFAULT_DETECTION_MODEL,
     ) -> dict[str, Any]:
-        """YOLO object detection. ``model`` is a catalog id (yolov8 = yolov8n)."""
+        """RF-DETR object detection (80 COCO classes). ``model`` is a catalog id."""
         ensure_available("detect")
-        yolo = _get_yolo(model)
+        detector = _get_detector(model)
+        rgb = image.convert("RGB")
+        w, h = rgb.size
         start = time.perf_counter()
-        results = yolo(image, conf=confidence, verbose=False)
+        dets = detector.predict(rgb, threshold=confidence)
         elapsed = _ms(start)
 
         objects = []
-        for result in results:
-            for box in result.boxes:
-                x1, y1, x2, y2 = box.xyxyn[0].tolist()
-                objects.append(
-                    {
-                        "label": result.names[int(box.cls[0])],
-                        "confidence": _r4(box.conf[0]),
-                        "bbox": {
-                            "x": _r4(x1),
-                            "y": _r4(y1),
-                            "w": _r4(x2 - x1),
-                            "h": _r4(y2 - y1),
-                        },
-                    }
-                )
+        for i in range(len(dets.xyxy)):
+            x1, y1, x2, y2 = (float(v) for v in dets.xyxy[i])
+            x1, x2 = max(0.0, x1) / w, min(float(w), x2) / w
+            y1, y2 = max(0.0, y1) / h, min(float(h), y2) / h
+            objects.append(
+                {
+                    "label": coco_label(int(dets.class_id[i])),
+                    "confidence": _r4(dets.confidence[i]),
+                    "bbox": {
+                        "x": _r4(x1),
+                        "y": _r4(y1),
+                        "w": _r4(x2 - x1),
+                        "h": _r4(y2 - y1),
+                    },
+                }
+            )
+        objects.sort(key=lambda o: o["confidence"], reverse=True)
         return {
             "model": model,
             "objects": objects,

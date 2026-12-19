@@ -39,9 +39,11 @@ dependencies = [
 
 [project.optional-dependencies]
 # Hosted-API "GPU host" models (fleet/services/inference_service.py):
-# OWLv2 grounded detection, Depth Anything V2, CLIP embeddings, RapidOCR.
-# Without them those endpoints answer 503. YOLO and SAM 2 use ultralytics.
+# RF-DETR detection, OWLv2 grounded detection, Depth Anything V2, CLIP
+# embeddings, RapidOCR. Without them those endpoints answer 503. SAM 2 uses
+# ultralytics. All hosted models are Apache 2.0 or MIT licensed.
 gpu = [
+    "rfdetr>=1.3",
     "transformers>=4.45",
     "rapidocr-onnxruntime>=1.3",
 ]

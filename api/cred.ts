@@ -67,6 +67,22 @@ function clientFields(path: string, parsed: Record<string, unknown>, req: Incomi
   };
 }
 
+/**
+ * OpenEye shares a Cred project with other apps, whose packs must not be sold
+ * here. Asked for a credit type, Cred returns the packs restricted to it plus
+ * those valid for every type in the project; keep only the restricted ones. If
+ * OpenEye has none of its own, the all-types packs are still valid (checkout
+ * names the credit type), so show those rather than nothing.
+ */
+function openEyePacks(tiers: { credit_type_ids?: unknown }[], creditTypeId: string) {
+  const restrictedTo = (t: { credit_type_ids?: unknown }) => (Array.isArray(t.credit_type_ids) ? t.credit_type_ids : []);
+  const own = tiers.filter((t) => restrictedTo(t).includes(creditTypeId));
+  if (own.length) return own;
+  const allTypes = tiers.filter((t) => restrictedTo(t).length === 0);
+  console.warn(`[api/cred] no pricing tier is restricted to OpenEye's credit type; showing ${allTypes.length} all-types tiers`);
+  return allTypes;
+}
+
 function targetUrl(path: string, search: URLSearchParams) {
   const qs = search.toString();
   const suffix = qs ? `?${qs}` : "";
@@ -88,6 +104,7 @@ export default async function handler(req: IncomingMessage, res: ServerResponse)
     const path = segments.join("/");
     const method = req.method || "GET";
     const userEmail = user.email || undefined;
+    const creditTypeId = process.env.CRED_CREDIT_TYPE_ID;
 
     // Referral program (api/_lib/referrals.ts): always OpenEye's own credit type.
     if (path === "referral" || path === "referral/apply") {
@@ -116,6 +133,8 @@ export default async function handler(req: IncomingMessage, res: ServerResponse)
       else search.set("user_id", user.id);
     }
 
+    if (path === "pricing-tiers" && creditTypeId) search.set("credit_type_id", creditTypeId);
+
     // Electrum balance (read-only), for a verified email only.
     const sharedEmail = electrumEmail(user.email, user.emailVerified);
     if (path === "balance" && sharedEmail) {
@@ -132,6 +151,8 @@ export default async function handler(req: IncomingMessage, res: ServerResponse)
         const raw = rawBody ? JSON.parse(rawBody) : {};
         if (!raw || typeof raw !== "object" || Array.isArray(raw)) throw new Error("not an object");
         const parsed: Record<string, unknown> = clientFields(path, raw, req);
+        // Purchases always land in OpenEye credits; Cred refuses another app's pack.
+        if (path === "checkout" && creditTypeId) parsed.credit_type_id = creditTypeId;
         // Identity always comes from the session, never from the client.
         if (path === "users") parsed.external_id = user.id;
         parsed.user_id = user.id;
@@ -174,13 +195,20 @@ export default async function handler(req: IncomingMessage, res: ServerResponse)
 
     // Filter balance response to configured credit type
     let responseData = data || "{}";
-    const creditTypeId = process.env.CRED_CREDIT_TYPE_ID;
     if (path === "balance" && upstream.status === 200 && creditTypeId) {
       const parsed = JSON.parse(responseData);
       if (Array.isArray(parsed.balances)) {
         parsed.balances = parsed.balances.filter(
           (b: { credit_type_id?: string }) => b.credit_type_id === creditTypeId,
         );
+        responseData = JSON.stringify(parsed);
+      }
+    }
+
+    if (path === "pricing-tiers" && upstream.status === 200 && creditTypeId) {
+      const parsed = JSON.parse(responseData);
+      if (Array.isArray(parsed.pricing_tiers)) {
+        parsed.pricing_tiers = openEyePacks(parsed.pricing_tiers, creditTypeId);
         responseData = JSON.stringify(parsed);
       }
     }

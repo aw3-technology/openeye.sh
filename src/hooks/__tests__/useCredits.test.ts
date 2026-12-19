@@ -24,6 +24,7 @@ const { mockCredApi } = vi.hoisted(() => ({
     getPricingTiers: vi.fn(),
     getTransactions: vi.fn(),
     syncUser: vi.fn(),
+    getReferral: vi.fn(),
   },
 }));
 
@@ -36,8 +37,11 @@ import {
   useCreateCheckout,
   usePricingTiers,
   useCreditTransactions,
+  useReferral,
   useSyncCredUser,
 } from "@/hooks/useCredits";
+
+import { useAuth } from "@/hooks/useAuth";
 
 // ── Test wrapper ────────────────────────────────────────────────
 
@@ -122,6 +126,19 @@ describe("useCredits hooks", () => {
       const { result } = renderHook(() => useCreditTransactions(2, 10), { wrapper: createWrapper() });
       await waitFor(() => expect(result.current.isSuccess).toBe(true));
       expect(mockCredApi.getTransactions).toHaveBeenCalledWith(2, 10);
+    });
+  });
+
+  describe("demo user", () => {
+    it("never calls /api/cred: there is no session, so it would answer 401", () => {
+      vi.mocked(useAuth).mockReturnValue({ user: { id: "demo-user-000" }, isDemo: true } as ReturnType<typeof useAuth>);
+      const { result } = renderHook(
+        () => [useCreditBalance(), usePricingTiers(), useCreditTransactions(), useReferral()],
+        { wrapper: createWrapper() },
+      );
+      expect(result.current.map((q) => q.fetchStatus)).toEqual(["idle", "idle", "idle", "idle"]);
+      for (const fn of Object.values(mockCredApi)) expect(fn).not.toHaveBeenCalled();
+      vi.mocked(useAuth).mockReturnValue({ user: { id: "test-user" } } as ReturnType<typeof useAuth>);
     });
   });
 

@@ -20,7 +20,7 @@ _MAX_PROMPT_LENGTH = 2000
 # Stream model -> (model id logged to api_usage_log, credits per frame), the
 # same ids and costs as the one-shot /v1/detect, /v1/depth and /v1/describe.
 _STREAM_MODELS = {
-    "yolov8": ("yolov8", CREDIT_COSTS["stream_frame"]),
+    "rfdetr-nano": ("rfdetr-nano", CREDIT_COSTS["stream_frame"]),
     "depth": ("depth-anything-v2", CREDIT_COSTS["depth"]),
     "describe": ("gpt-4o", CREDIT_COSTS["describe"]),
 }
@@ -41,10 +41,10 @@ async def stream(
     1. Client connects and sends auth JSON: {"api_key": "oe_xxx"}
     2. Server validates and sends: {"status": "authenticated"}
     3. Client sends config (optional, any time):
-       {"model": "yolov8" | "depth" | "describe", "confidence": 0.3, "prompt": "..."}
+       {"model": "rfdetr-nano" | "depth" | "describe", "confidence": 0.3, "prompt": "..."}
     4. Client sends base64-encoded image frames as text messages
     5. Server responds per frame with the configured model's result, charged
-       at that model's rate (yolov8 1 credit, depth 2, describe 3)
+       at that model's rate (rfdetr-nano 1 credit, depth 2, describe 3)
     """
     # Step 1: Authenticate BEFORE accepting to avoid resource leaks
     try:
@@ -71,7 +71,7 @@ async def stream(
     await websocket.send_json({"status": "authenticated"})
 
     # Step 2: Optionally receive config
-    model = "yolov8"
+    model = "rfdetr-nano"
     confidence = 0.25
     prompt = _DEFAULT_PROMPT
 

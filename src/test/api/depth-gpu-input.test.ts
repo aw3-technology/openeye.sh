@@ -98,17 +98,17 @@ describe("image_url checks", () => {
 });
 
 describe("model files", () => {
-  it("finds the bundled YOLOv8n and nothing else without a base URL", async () => {
+  it("finds the bundled RF-DETR Nano and nothing else without a base URL", async () => {
     vi.stubEnv("OPENEYE_MODEL_BASE_URL", "");
-    expect(modelFileAvailable("yolov8n.onnx")).toBe(true);
-    expect(modelFileAvailable("yolov8s.onnx")).toBe(false);
-    await expect(resolveModelFile("yolov8s.onnx")).rejects.toThrow(/OPENEYE_MODEL_BASE_URL/);
+    expect(modelFileAvailable("rfdetr-nano.onnx")).toBe(true);
+    expect(modelFileAvailable("rfdetr-small.onnx")).toBe(false);
+    await expect(resolveModelFile("rfdetr-small.onnx")).rejects.toThrow(/OPENEYE_MODEL_BASE_URL/);
   });
 
   it("only trusts an https base URL", () => {
     vi.stubEnv("OPENEYE_MODEL_BASE_URL", "http://models.example.com");
-    expect(modelFileAvailable("yolov8s.onnx")).toBe(false);
+    expect(modelFileAvailable("rfdetr-small.onnx")).toBe(false);
     vi.stubEnv("OPENEYE_MODEL_BASE_URL", "https://models.example.com/");
-    expect(modelFileAvailable("yolov8s.onnx")).toBe(true);
+    expect(modelFileAvailable("rfdetr-small.onnx")).toBe(true);
   });
 });

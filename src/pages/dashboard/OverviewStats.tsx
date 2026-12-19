@@ -42,10 +42,10 @@ export function OverviewStats({
     <div className={`grid gap-4 sm:grid-cols-2 ${isCloudDeployment ? "lg:grid-cols-5" : "lg:grid-cols-4"}`}>
       <MetricCard
         label="Server"
-        value={isConnected ? "Connected" : "Offline"}
+        value={isConnected ? "Connected" : serverUrl ? "Offline" : "Not set up"}
         icon={isConnected ? Wifi : WifiOff}
-        color={isConnected ? "bg-green-500/15 text-green-500" : "bg-red-500/15 text-red-500"}
-        description={serverUrl || "Not configured"}
+        color={isConnected ? "bg-green-500/15 text-green-500" : serverUrl ? "bg-red-500/15 text-red-500" : "bg-muted text-muted-foreground"}
+        description={serverUrl || "Optional: run openeye serve"}
       />
       <MetricCard
         label="Active Model"

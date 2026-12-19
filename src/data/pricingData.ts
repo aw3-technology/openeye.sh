@@ -59,7 +59,7 @@ export const pricingTiers: PricingPlanTier[] = [
     ctaHref: "/dashboard/settings/api-keys",
     features: [
       { text: "Everything in Open Source", included: true },
-      { text: "Object detection API (YOLO, choose the model size), 1 credit per call", included: true },
+      { text: "Object detection API (RF-DETR, Apache 2.0; choose the model size), 1 credit per call", included: true },
       { text: "Open-vocabulary detection from a text prompt, 3 credits per call", included: true },
       { text: "API keys, credits and usage reporting", included: true },
       { text: "Per-key rate limits", included: true },
@@ -93,7 +93,6 @@ export const pricingTiers: PricingPlanTier[] = [
 ];
 
 export const competitorNames = [
-  "AWS Panorama",
   "Google Vision AI",
   "Azure CV",
   "Viam",
@@ -104,7 +103,6 @@ export const competitorFeatures: CompetitorFeature[] = [
     label: "Open source",
     openeye: true,
     competitors: {
-      "AWS Panorama": false,
       "Google Vision AI": false,
       "Azure CV": false,
       "Viam": true,
@@ -114,7 +112,6 @@ export const competitorFeatures: CompetitorFeature[] = [
     label: "Self-hosted / on-prem",
     openeye: true,
     competitors: {
-      "AWS Panorama": "Partial",
       "Google Vision AI": false,
       "Azure CV": "Partial",
       "Viam": true,
@@ -124,7 +121,6 @@ export const competitorFeatures: CompetitorFeature[] = [
     label: "Real-time detection (30+ FPS)",
     openeye: true,
     competitors: {
-      "AWS Panorama": true,
       "Google Vision AI": false,
       "Azure CV": false,
       "Viam": true,
@@ -134,7 +130,6 @@ export const competitorFeatures: CompetitorFeature[] = [
     label: "VLM reasoning layer",
     openeye: true,
     competitors: {
-      "AWS Panorama": false,
       "Google Vision AI": "Partial",
       "Azure CV": "Partial",
       "Viam": false,
@@ -144,7 +139,6 @@ export const competitorFeatures: CompetitorFeature[] = [
     label: "Scene graph generation",
     openeye: true,
     competitors: {
-      "AWS Panorama": false,
       "Google Vision AI": false,
       "Azure CV": false,
       "Viam": false,
@@ -154,7 +148,6 @@ export const competitorFeatures: CompetitorFeature[] = [
     label: "Agentic perception loop",
     openeye: true,
     competitors: {
-      "AWS Panorama": false,
       "Google Vision AI": false,
       "Azure CV": false,
       "Viam": false,
@@ -164,7 +157,6 @@ export const competitorFeatures: CompetitorFeature[] = [
     label: "Fleet management",
     openeye: true,
     competitors: {
-      "AWS Panorama": true,
       "Google Vision AI": false,
       "Azure CV": "Partial",
       "Viam": true,
@@ -174,7 +166,6 @@ export const competitorFeatures: CompetitorFeature[] = [
     label: "MLOps pipeline (A/B, shadow deploy)",
     openeye: true,
     competitors: {
-      "AWS Panorama": "Partial",
       "Google Vision AI": true,
       "Azure CV": true,
       "Viam": false,
@@ -184,7 +175,6 @@ export const competitorFeatures: CompetitorFeature[] = [
     label: "Robot integration (SDK / ROS)",
     openeye: true,
     competitors: {
-      "AWS Panorama": false,
       "Google Vision AI": false,
       "Azure CV": false,
       "Viam": true,
@@ -194,7 +184,6 @@ export const competitorFeatures: CompetitorFeature[] = [
     label: "Safety governance & audit",
     openeye: true,
     competitors: {
-      "AWS Panorama": false,
       "Google Vision AI": false,
       "Azure CV": false,
       "Viam": false,
@@ -204,7 +193,6 @@ export const competitorFeatures: CompetitorFeature[] = [
     label: "Custom model adapters",
     openeye: true,
     competitors: {
-      "AWS Panorama": true,
       "Google Vision AI": true,
       "Azure CV": true,
       "Viam": "Partial",
@@ -214,7 +202,6 @@ export const competitorFeatures: CompetitorFeature[] = [
     label: "No vendor lock-in",
     openeye: true,
     competitors: {
-      "AWS Panorama": false,
       "Google Vision AI": false,
       "Azure CV": false,
       "Viam": "Partial",
@@ -224,7 +211,6 @@ export const competitorFeatures: CompetitorFeature[] = [
     label: "Pricing",
     openeye: "$0 self-hosted",
     competitors: {
-      "AWS Panorama": "$$$",
       "Google Vision AI": "Pay-per-call",
       "Azure CV": "Pay-per-call",
       "Viam": "Free + paid",
@@ -241,7 +227,7 @@ export const pricingFaq: FaqItem[] = [
   {
     question: "Is the hosted Cloud tier available?",
     answer:
-      "Yes. The hosted API at https://openeye.sh/v1 serves YOLOv8 object detection today at 1 credit per call. Create an API key in the dashboard, buy credits, and send images to POST /v1/detect. POST /v1/describe adds Qwen2.5-VL scene description at 3 credits per call. Depth (2 credits), OCR (2), segmentation (4), embeddings (1 per input) and prompt-based open-vocabulary detection (3) run on the same API as each model comes online: GET /v1/models shows which are available, and an unavailable one answers 503 without charging. POST /v1/batch runs up to 32 images at 20% off. Streaming is self-hosted only.",
+      "Yes. The hosted API at https://openeye.sh/v1 serves RF-DETR Nano object detection today at 1 credit per call. Create an API key in the dashboard, buy credits, and send images to POST /v1/detect. POST /v1/describe adds Qwen2.5-VL scene description at 3 credits per call. Depth (2 credits), OCR (2), segmentation (4), embeddings (1 per input) and prompt-based open-vocabulary detection (3) run on the same API as each model comes online: GET /v1/models shows which are available, and an unavailable one answers 503 without charging. POST /v1/batch runs up to 32 images at 20% off. Streaming is self-hosted only.",
   },
   {
     question: "What models are supported?",

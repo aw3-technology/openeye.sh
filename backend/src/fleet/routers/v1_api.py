@@ -71,27 +71,16 @@ def _catalog_entry(id, name, task, endpoint, cost_key, description, avail_task, 
     }
 
 
-_YOLO_NAMES = {
-    "yolov8n": "YOLOv8 Nano",
-    "yolov8s": "YOLOv8 Small",
-    "yolov8m": "YOLOv8 Medium",
-    "yolo11n": "YOLO11 Nano",
-    "yolo11s": "YOLO11 Small",
-    "yolo11m": "YOLO11 Medium",
+_DETECTOR_NAMES = {
+    "rfdetr-nano": "RF-DETR Nano",
+    "rfdetr-small": "RF-DETR Small",
+    "rfdetr-medium": "RF-DETR Medium",
+    "rfdetr-base": "RF-DETR Base",
 }
 
-# Catalog, same ids as the hosted API (api/_lib/inference.ts). "yolov8" is the
-# original id, kept as an alias of yolov8n.
+# Catalog, same ids as the hosted API (api/_lib/catalog.ts). Every model is
+# permissively licensed (Apache 2.0 or MIT); YOLO stays local-only.
 _CATALOG = [
-    _catalog_entry(
-        "yolov8",
-        "YOLOv8 Nano",
-        "detection",
-        "/v1/detect",
-        "detect",
-        "Alias of yolov8n: real-time object detection with 80 COCO classes.",
-        "detect",
-    ),
     *[
         _catalog_entry(
             mid,
@@ -99,11 +88,11 @@ _CATALOG = [
             "detection",
             "/v1/detect",
             "detect",
-            "Object detection with 80 COCO classes.",
+            "Object detection with 80 COCO classes (RF-DETR, Apache 2.0).",
             "detect",
             default=mid == DEFAULT_DETECTION_MODEL,
         )
-        for mid, name in _YOLO_NAMES.items()
+        for mid, name in _DETECTOR_NAMES.items()
     ],
     _catalog_entry(
         "owlv2",
@@ -375,7 +364,7 @@ _PROMPT = {
 }
 _DETECT_OPTIONS = {
     **_CONFIDENCE,
-    "model": {"type": "string", "enum": list(DETECTION_MODELS) + ["yolov8"]},
+    "model": {"type": "string", "enum": list(DETECTION_MODELS)},
     "prompt": {
         "type": "string",
         "maxLength": _MAX_PROMPT_LENGTH,
@@ -422,7 +411,7 @@ async def detect(
     credits_svc: CreditsService = Depends(get_credits_service),
     inference_svc: InferenceService = Depends(get_inference_service),
 ):
-    """Object detection with a YOLO `model`, or open-vocabulary detection with a `prompt`."""
+    """Object detection with an RF-DETR `model`, or open-vocabulary detection with a `prompt`."""
 
     def plan(fields: dict, _has_image: bool) -> Plan:
         raw_model = _field(fields, request, "model")

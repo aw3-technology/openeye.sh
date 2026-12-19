@@ -15,7 +15,7 @@ import {
 
 const PNG = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 0]);
 const DETECT = {
-  model: "yolov8n",
+  model: "rfdetr-nano",
   objects: [{ label: "cat", confidence: 0.9, bbox: { x: 0.1, y: 0.2, w: 0.3, h: 0.4 } }],
   image: { width: 640, height: 480 },
   inference_ms: 12,
@@ -53,7 +53,7 @@ const body = (s: Sent) => JSON.parse(s.init.body as string);
 describe("request shapes", () => {
   it("detect with bytes sends multipart with options and auth", async () => {
     const { client, sent } = fake(json(200, DETECT));
-    const res = await client.detect({ image: PNG, confidence: 0.5, model: "yolo11n" });
+    const res = await client.detect({ image: PNG, confidence: 0.5, model: "rfdetr-small" });
     expect(res.objects[0].label).toBe("cat");
     const s = sent[0];
     expect(s.url).toBe("https://openeye.sh/v1/detect");
@@ -67,7 +67,7 @@ describe("request shapes", () => {
     expect(file.type).toBe("image/png");
     expect(new Uint8Array(await file.arrayBuffer())).toEqual(PNG);
     expect(form.get("confidence")).toBe("0.5");
-    expect(form.get("model")).toBe("yolo11n");
+    expect(form.get("model")).toBe("rfdetr-small");
     expect(form.has("prompt")).toBe(false);
   });
 
@@ -143,8 +143,8 @@ describe("request shapes", () => {
   });
 
   it("models and usage are GETs; usage passes days", async () => {
-    const { client, sent } = fake(json(200, [{ id: "yolov8n", default: true }]), json(200, { by_api_key: [], endpoints: {} }));
-    expect((await client.models())[0].id).toBe("yolov8n");
+    const { client, sent } = fake(json(200, [{ id: "rfdetr-nano", default: true }]), json(200, { by_api_key: [], endpoints: {} }));
+    expect((await client.models())[0].id).toBe("rfdetr-nano");
     await client.usage(7);
     expect(sent[0].init.method).toBe("GET");
     expect(sent[1].url).toBe("https://openeye.sh/v1/usage?days=7");

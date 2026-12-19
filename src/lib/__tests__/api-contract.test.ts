@@ -200,7 +200,7 @@ describe("API model schemas", () => {
 
   it("validates the hosted GET /v1/models array (api/v1.ts)", () => {
     const hosted = [
-      { id: "yolov8", name: "YOLOv8 Nano", task: "detection", credits_per_call: 1,
+      { id: "rfdetr-nano", name: "RF-DETR Nano", task: "detection", credits_per_call: 1,
         description: "Real-time object detection with 80 COCO classes.", available: true },
       { id: "qwen2.5-vl", name: "Qwen2.5-VL", task: "description", credits_per_call: 3,
         description: "Scene description and visual Q&A.", available: false },

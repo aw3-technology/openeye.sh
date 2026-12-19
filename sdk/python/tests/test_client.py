@@ -25,7 +25,7 @@ PNG = b"\x89PNG\r\n\x1a\n" + b"\x00" * 16
 JPEG = b"\xff\xd8\xff\xe0" + b"\x00" * 16
 
 DETECT = {
-    "model": "yolov8n",
+    "model": "rfdetr-nano",
     "objects": [{"label": "cat", "confidence": 0.9, "bbox": {"x": 0.1, "y": 0.2, "w": 0.3, "h": 0.4}}],
     "image": {"width": 640, "height": 480},
     "inference_ms": 12.5,
@@ -76,7 +76,7 @@ def body(req: httpx.Request):
 
 def test_detect_multipart_bytes_and_headers():
     rec = Recorder((200, DETECT))
-    res = client(rec).detect(PNG, confidence=0.5, model="yolo11n")
+    res = client(rec).detect(PNG, confidence=0.5, model="rfdetr-small")
     req = rec.requests[0]
     assert req.method == "POST" and req.url == "https://openeye.sh/v1/detect"
     assert req.headers["authorization"] == "Bearer oe_test"
@@ -84,10 +84,10 @@ def test_detect_multipart_bytes_and_headers():
     assert req.headers["content-type"].startswith("multipart/form-data")
     raw = req.content
     assert b'name="file"' in raw and b"image/png" in raw
-    assert b'name="confidence"\r\n\r\n0.5' in raw and b'name="model"\r\n\r\nyolo11n' in raw
+    assert b'name="confidence"\r\n\r\n0.5' in raw and b'name="model"\r\n\r\nrfdetr-small' in raw
     assert b"prompt" not in raw
     assert "idempotency-key" not in req.headers
-    assert res.model == "yolov8n" and res.objects[0].label == "cat"
+    assert res.model == "rfdetr-nano" and res.objects[0].label == "cat"
     assert res.objects[0].bbox.w == 0.3 and res.image.width == 640 and res.credits_used == 1
     assert res.raw is not None and res.raw["inference_ms"] == 12.5
 
@@ -224,7 +224,7 @@ def test_batch_items_and_parsing():
 
 def test_models_and_usage_get():
     rec = Recorder(
-        (200, [{"id": "yolov8n", "name": "YOLOv8n", "task": "detection", "endpoint": "/v1/detect", "credits_per_call": 1, "available": True, "default": True}]),
+        (200, [{"id": "rfdetr-nano", "name": "RF-DETR Nano", "task": "detection", "endpoint": "/v1/detect", "credits_per_call": 1, "available": True, "default": True}]),
         (
             200,
             {

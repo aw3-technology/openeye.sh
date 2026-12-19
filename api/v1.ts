@@ -32,6 +32,7 @@ import { requireApiKey, type ApiKeyContext } from "./_lib/api-key-auth.js";
 import { readMultipart } from "./_lib/multipart.js";
 import { loadImage, MAX_IMAGE_BYTES } from "./_lib/image-input.js";
 import {
+  DETECT_MODEL,
   enforceRateLimit,
   logUsage,
   models,
@@ -210,7 +211,7 @@ const ROUTES: Record<string, Route> = {
   },
   "/detect": {
     description: `Object detection: ${IMAGE_INPUT} (+ confidence, model; prompt for open-vocabulary detection)`,
-    metered: { model: "yolov8" },
+    metered: { model: DETECT_MODEL },
     methods: { POST: taskHandler(TASKS.detect) },
   },
   "/describe": {

@@ -146,7 +146,9 @@ export const publicMegaMenus: MegaMenu[] = [
         links: [
           { href: "/about", label: "About", description: "Mission & team", icon: Info },
           { href: "/community", label: "Community", description: "Join the conversation", icon: MessagesSquare },
-          { href: "/presentation", label: "Pitch Deck", description: "The OpenEye story", icon: PresentationIcon },
+          { href: "/pitch-deck", label: "Pitch Deck", description: "The case for OpenEye, with sources", icon: PresentationIcon },
+          { href: "/business-plan", label: "Business Plan", description: "Market, model, projections & risks", icon: ScrollText },
+          { href: "/presentation", label: "Product Slides", description: "Models, architecture & safety", icon: Boxes },
         ],
       },
     ],
@@ -192,7 +194,8 @@ export const publicNavItems: NavItem[] = [
     label: "Resources",
     items: [
       { href: "/demo", label: "Demo" },
-      { href: "/presentation", label: "Pitch Deck" },
+      { href: "/pitch-deck", label: "Pitch Deck" },
+      { href: "/business-plan", label: "Business Plan" },
       { href: "/blog", label: "Blog" },
     ],
   },

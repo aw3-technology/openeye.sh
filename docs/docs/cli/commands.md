@@ -589,7 +589,7 @@ openeye api usage --days 7
 
 | Subcommand | Description | Options |
 |------------|-------------|---------|
-| `detect <image>` | Object detection (YOLOv8n, 1 credit) | `--confidence, -c` (default `0.25`), `--pretty, -p` (print the raw JSON) |
+| `detect <image>` | Object detection (RF-DETR Nano by default, 1 credit) | `--confidence, -c` (default `0.25`), `--pretty, -p` (print the raw JSON) |
 | `describe <image>` | VLM scene description (3 credits) | `--prompt, -p` (default `Describe what you see in this image.`) |
 | `depth <image>` | Depth estimation (Depth Anything V2, 2 credits) | `--output, -o <path>` (save the returned depth map PNG) |
 | `models` | List hosted models and credit costs (public, no key needed) | `--json` (print the raw JSON response) |

@@ -7,6 +7,7 @@ import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useAuth } from "./useAuth";
 import { toastMutationError } from "@/lib/utils";
 import * as fleet from "@/lib/fleet-client";
+import { isCloudDeployment } from "@/lib/deployment-env";
 import type {
   DeploymentCreateRequest,
   DeviceGroupCreateRequest,
@@ -19,24 +20,34 @@ import type {
   FleetSummary,
 } from "@/types/fleet";
 
+/**
+ * On openeye.sh fleet data is owner-scoped (/api/data) and the demo user has no
+ * session, so its calls would answer 401. Locally the demo user is how you reach
+ * your own fleet server, which needs no session.
+ */
+function useCanQueryFleet() {
+  const { user, isDemo } = useAuth();
+  return !!user && !(isDemo && isCloudDeployment());
+}
+
 // ── Devices ────────────────────────────────────────────────────
 
 export function useFleetDevices(params?: { status?: string; device_type?: string }) {
-  const { user } = useAuth();
+  const canQuery = useCanQueryFleet();
   return useQuery({
     queryKey: ["fleet", "devices", params],
     queryFn: () => fleet.listDevices(params),
-    enabled: !!user,
+    enabled: canQuery,
     refetchInterval: 15_000,
   });
 }
 
 export function useFleetDevice(deviceId: string) {
-  const { user } = useAuth();
+  const canQuery = useCanQueryFleet();
   return useQuery({
     queryKey: ["fleet", "device", deviceId],
     queryFn: () => fleet.getDevice(deviceId),
-    enabled: !!user && !!deviceId,
+    enabled: canQuery && !!deviceId,
     refetchInterval: 10_000,
   });
 }
@@ -90,11 +101,11 @@ export function useSetDeviceConfig() {
 }
 
 export function useDeviceResourceHistory(deviceId: string, limit = 100) {
-  const { user } = useAuth();
+  const canQuery = useCanQueryFleet();
   return useQuery({
     queryKey: ["fleet", "resources", deviceId, limit],
     queryFn: () => fleet.getResourceHistory(deviceId, limit),
-    enabled: !!user && !!deviceId,
+    enabled: canQuery && !!deviceId,
     refetchInterval: 15_000,
   });
 }
@@ -127,31 +138,31 @@ export function useDecommissionDevice() {
 // ── Deployments ────────────────────────────────────────────────
 
 export function useFleetDeployments(status?: string) {
-  const { user } = useAuth();
+  const canQuery = useCanQueryFleet();
   return useQuery({
     queryKey: ["fleet", "deployments", status],
     queryFn: () => fleet.listDeployments(status),
-    enabled: !!user,
+    enabled: canQuery,
     refetchInterval: 10_000,
   });
 }
 
 export function useFleetDeployment(deploymentId: string) {
-  const { user } = useAuth();
+  const canQuery = useCanQueryFleet();
   return useQuery({
     queryKey: ["fleet", "deployment", deploymentId],
     queryFn: () => fleet.getDeployment(deploymentId),
-    enabled: !!user && !!deploymentId,
+    enabled: canQuery && !!deploymentId,
     refetchInterval: 5_000,
   });
 }
 
 export function useDeploymentDevices(deploymentId: string) {
-  const { user } = useAuth();
+  const canQuery = useCanQueryFleet();
   return useQuery({
     queryKey: ["fleet", "deployment", deploymentId, "devices"],
     queryFn: () => fleet.getDeploymentDevices(deploymentId),
-    enabled: !!user && !!deploymentId,
+    enabled: canQuery && !!deploymentId,
     refetchInterval: 5_000,
   });
 }
@@ -204,11 +215,11 @@ export function useRollbackDeployment() {
 // ── Groups ─────────────────────────────────────────────────────
 
 export function useFleetGroups() {
-  const { user } = useAuth();
+  const canQuery = useCanQueryFleet();
   return useQuery({
     queryKey: ["fleet", "groups"],
     queryFn: () => fleet.listGroups(),
-    enabled: !!user,
+    enabled: canQuery,
   });
 }
 
@@ -222,20 +233,20 @@ export function useCreateGroup() {
 }
 
 export function useFleetGroup(groupId: string) {
-  const { user } = useAuth();
+  const canQuery = useCanQueryFleet();
   return useQuery({
     queryKey: ["fleet", "group", groupId],
     queryFn: () => fleet.getGroup(groupId),
-    enabled: !!user && !!groupId,
+    enabled: canQuery && !!groupId,
   });
 }
 
 export function useGroupMembers(groupId: string) {
-  const { user } = useAuth();
+  const canQuery = useCanQueryFleet();
   return useQuery({
     queryKey: ["fleet", "group", groupId, "members"],
     queryFn: () => fleet.listGroupMembers(groupId),
-    enabled: !!user && !!groupId,
+    enabled: canQuery && !!groupId,
     refetchInterval: 15_000,
   });
 }
@@ -291,11 +302,11 @@ export function useSetScalingPolicy() {
 // ── Maintenance ────────────────────────────────────────────────
 
 export function useMaintenanceWindows(activeOnly = false) {
-  const { user } = useAuth();
+  const canQuery = useCanQueryFleet();
   return useQuery({
     queryKey: ["fleet", "maintenance", activeOnly],
     queryFn: () => fleet.listMaintenanceWindows(activeOnly),
-    enabled: !!user,
+    enabled: canQuery,
   });
 }
 
@@ -330,11 +341,11 @@ export function useDeleteMaintenanceWindow() {
 // ── Alerts ─────────────────────────────────────────────────────
 
 export function useFleetAlerts(resolved?: boolean) {
-  const { user } = useAuth();
+  const canQuery = useCanQueryFleet();
   return useQuery({
     queryKey: ["fleet", "alerts", resolved],
     queryFn: () => fleet.listAlerts(resolved),
-    enabled: !!user,
+    enabled: canQuery,
     refetchInterval: 15_000,
   });
 }
