@@ -15,7 +15,8 @@
  */
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { requireApiKey, type ApiKeyContext } from "./_lib/api-key-auth.js";
-import { enforceRateLimit, logUsage, models, runDescribe, runDetect, usage, VLM_MODEL, vlmConfigured } from "./_lib/inference.js";
+import { enforceRateLimit, logUsage, models, prepareTask, runTask, TASKS, taskAvailable, usage, VLM_MODEL, vlmConfigured } from "./_lib/inference.js";
+import type { Task } from "./_lib/catalog.js";
 import { loadImage } from "./_lib/image-input.js";
 import { applyCors, HttpError, readRawBody, sendJson } from "./_lib/http.js";
 import { isOneProfileToken, oneProfileContext } from "./_lib/oneprofile.js";
@@ -26,7 +27,7 @@ const PROTOCOL_VERSIONS = ["2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05
 const INSTRUCTIONS =
   "Hosted vision tools from OpenEye (https://openeye.sh). Pass images as a public http(s) image_url or as image_base64 (JPEG or PNG, under 4 MB). " +
   "openeye_api_models is free and needs no key; the other tools need an OpenEye API key sent as `Authorization: Bearer oe_...` " +
-  "(create one at https://openeye.sh/dashboard/settings/api-keys) and detection costs 1 credit per call. " +
+  "(create one at https://openeye.sh/dashboard/settings/api-keys). Detection costs 1 credit per call (3 with a prompt); each tool says its cost. " +
   "To run models locally instead, install the local server: uvx --from \"openeye-sh[mcp]\" openeye-mcp.";
 
 /** Vercel caps request bodies at 4.5 MB; base64 inflates an image by a third. */
@@ -42,12 +43,17 @@ const TOOLS = [
     name: "openeye_api_detect",
     title: "Detect objects",
     description:
-      "Detect objects in an image with YOLOv8 on the hosted API. Returns labels, confidences and pixel bounding boxes for the 80 COCO classes. Costs 1 credit.",
+      "Detect objects in an image with YOLO on the hosted API. Returns labels, confidences and normalized bounding boxes for the 80 COCO classes, or for anything you name in prompt. Costs 1 credit (3 with prompt).",
     inputSchema: {
       type: "object",
       properties: {
         ...imageProps,
         confidence: { type: "number", minimum: 0, maximum: 1, default: 0.25, description: "Minimum confidence to keep a detection." },
+        model: { type: "string", description: "Detection model from openeye_api_models (default yolov8n), e.g. yolov8s or yolo11n." },
+        prompt: {
+          type: "string",
+          description: "Open-vocabulary detection: the things to find, comma separated (e.g. \"red car, dog\"). Costs 3 credits instead of 1.",
+        },
       },
     },
     annotations: { readOnlyHint: true, openWorldHint: true },
@@ -62,6 +68,60 @@ const TOOLS = [
       properties: {
         ...imageProps,
         prompt: { type: "string", description: "Question or instruction about the image.", default: "Describe what you see in this image." },
+      },
+    },
+    annotations: { readOnlyHint: true, openWorldHint: true },
+  },
+  {
+    name: "openeye_api_depth",
+    title: "Estimate depth",
+    description:
+      "Estimate relative depth with Depth Anything V2 on the hosted API. Returns a base64 grayscale PNG depth map (brighter = closer) and depth statistics. Costs 2 credits.",
+    inputSchema: { type: "object", properties: { ...imageProps } },
+    annotations: { readOnlyHint: true, openWorldHint: true },
+  },
+  {
+    name: "openeye_api_segment",
+    title: "Segment objects",
+    description:
+      "Segment objects with SAM 2 on the hosted API, prompted by boxes or points (normalized 0-1, like openeye_api_detect bboxes), or everything when no prompt is given. Returns base64 PNG masks with bboxes and scores. Costs 4 credits.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        ...imageProps,
+        boxes: {
+          type: "array",
+          maxItems: 16,
+          description: "Boxes to segment, {x, y, w, h} normalized 0-1.",
+          items: { type: "object", properties: { x: { type: "number" }, y: { type: "number" }, w: { type: "number" }, h: { type: "number" } } },
+        },
+        points: {
+          type: "array",
+          maxItems: 16,
+          description: "Points {x, y, label}: normalized 0-1, label 1 = on the object, 0 = background.",
+          items: { type: "object", properties: { x: { type: "number" }, y: { type: "number" }, label: { type: "integer", enum: [0, 1] } } },
+        },
+      },
+    },
+    annotations: { readOnlyHint: true, openWorldHint: true },
+  },
+  {
+    name: "openeye_api_ocr",
+    title: "Read text",
+    description: "Read the text in an image (OCR) on the hosted API. Returns the full text and lines with boxes and confidences when available. Costs 2 credits.",
+    inputSchema: { type: "object", properties: { ...imageProps } },
+    annotations: { readOnlyHint: true, openWorldHint: true },
+  },
+  {
+    name: "openeye_api_embed",
+    title: "Embed images and text",
+    description:
+      "CLIP embeddings (512-d, one space for images and text) on the hosted API, for similarity search. Pass an image, texts, or both. Costs 1 credit per input.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        ...imageProps,
+        texts: { type: "array", maxItems: 32, items: { type: "string", maxLength: 1000 }, description: "Texts to embed." },
       },
     },
     annotations: { readOnlyHint: true, openWorldHint: true },
@@ -106,25 +166,43 @@ function bearerToken(req: IncomingMessage) {
   return scheme?.toLowerCase() === "bearer" ? token?.trim() || null : null;
 }
 
+/** Image tools and the /v1 task each runs (billed and logged as /mcp/<task>). */
+const TOOL_TASKS: Record<string, { task: string; catalog: Task; model: string }> = {
+  openeye_api_detect: { task: "detect", catalog: "detection", model: "yolov8" },
+  openeye_api_describe: { task: "describe", catalog: "description", model: VLM_MODEL },
+  openeye_api_depth: { task: "depth", catalog: "depth", model: "depth-anything-v2" },
+  openeye_api_segment: { task: "segment", catalog: "segmentation", model: "sam2" },
+  openeye_api_ocr: { task: "ocr", catalog: "ocr", model: "rapidocr" },
+  openeye_api_embed: { task: "embed", catalog: "embedding", model: "clip-vit-b-32" },
+};
+
+/** Tools whose model runs somewhere right now; agents aren't offered tools that can only answer 503. */
+const toolAvailable = (name: string) => {
+  const t = TOOL_TASKS[name];
+  if (!t) return true;
+  return t.task === "describe" ? vlmConfigured() : taskAvailable(t.catalog);
+};
+
 async function callTool(req: IncomingMessage, name: string, args: ToolArgs, auth: ApiKeyContext | null) {
   if (name === "openeye_api_models") return models();
-  const metered = name === "openeye_api_detect" ? "yolov8" : name === "openeye_api_describe" ? VLM_MODEL : null;
-  if (!metered && name !== "openeye_api_usage") throw new RpcError(-32602, `Unknown tool: ${name}`);
+  const mapping = TOOL_TASKS[name];
+  if (!mapping && name !== "openeye_api_usage") throw new RpcError(-32602, `Unknown tool: ${name}`);
 
   const ctx: ApiKeyContext = auth ?? (await requireApiKey(req));
   if (name === "openeye_api_usage") return usage(ctx, Number(args.days));
 
-  const endpoint = name === "openeye_api_detect" ? "/mcp/detect" : "/mcp/describe";
+  const task = TASKS[mapping.task];
+  const endpoint = `/mcp/${mapping.task}`;
   try {
     await enforceRateLimit(ctx);
-    const image = await loadImage(args);
-    return name === "openeye_api_detect"
-      ? await runDetect(ctx, image, args.confidence === undefined ? 0.25 : Number(args.confidence), endpoint)
-      : await runDescribe(ctx, image, typeof args.prompt === "string" ? args.prompt : undefined, endpoint);
+    const opts = prepareTask(task, args);
+    const hasImage = Boolean(args.image_url || args.image_base64);
+    const image = task.image === true || hasImage ? await loadImage(args) : null;
+    return await runTask(ctx, task, image, args, endpoint, opts);
   } catch (err) {
     // Failed calls are logged uncharged so they count toward the rate limit, as in /v1 (429s excepted).
     const status = err instanceof HttpError ? err.status : 500;
-    if (status !== 429) await logUsage(ctx, endpoint, metered, 0, null, status);
+    if (status !== 429) await logUsage(ctx, endpoint, mapping.model, 0, null, status);
     throw err;
   }
 }
@@ -147,7 +225,8 @@ async function dispatch(req: IncomingMessage, msg: JsonRpcMessage, auth: ApiKeyC
       // Describe is listed only while a vision-language model is configured, so
       // agents aren't offered a tool that can only answer 503. When it's switched
       // on, add it back to the remote entry in public/.well-known/mcp.json and llms.txt (scripts/prerender.mjs).
-      return { tools: vlmConfigured() ? TOOLS : TOOLS.filter((t) => t.name !== "openeye_api_describe") };
+      // The same goes for depth, segment, OCR and embeddings (GET /v1/models says what's available).
+      return { tools: TOOLS.filter((t) => toolAvailable(t.name)) };
     case "tools/call": {
       const name = typeof params.name === "string" ? params.name : "";
       const args = (params.arguments ?? {}) as ToolArgs;

@@ -14,7 +14,7 @@ export OPENEYE_API_KEY=oe_your_key_here
 |---------|-------------|---------------|
 | api detect IMAGE | Object detection (1 credit) | Live |
 | api describe IMAGE | VLM scene description (3 credits) | Live |
-| api depth IMAGE | Depth estimation (2 credits) | 501, self-hosted only |
+| api depth IMAGE | Depth estimation (2 credits) | When GET /v1/models lists depth-anything-v2 as available (503 and no charge until then) |
 | api models | List hosted models and credit costs | Live |
 | api usage | Show credit balance and usage stats | Live |
 

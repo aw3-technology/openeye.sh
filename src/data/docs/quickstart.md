@@ -150,7 +150,7 @@ openeye api usage
 
 openeye api usage (or GET /v1/usage) shows your remaining balance and recent calls. The dashboard's Settings → Credits page shows the same balance.
 
-> [!info] What's live on the hosted API: POST /v1/detect, POST /v1/describe, GET /v1/usage, and the public (no key) GET /v1 index and GET /v1/models. POST /v1/depth returns 501 (self-hosted only). There is no WebSocket streaming on the hosted API — use openeye serve for that.
+> [!info] What's live on the hosted API: POST /v1/detect, POST /v1/describe, POST /v1/batch, POST /v1/uploads, GET /v1/usage, and the public (no key) GET /v1 index and GET /v1/models. POST /v1/depth, /v1/segment, /v1/ocr, /v1/embed, other detection models and open-vocabulary detection (prompt) run when GET /v1/models lists their model as available; until then they answer 503 and charge nothing. There is no WebSocket streaming on the hosted API — use openeye serve for that.
 
 ### Interactive Demo
 

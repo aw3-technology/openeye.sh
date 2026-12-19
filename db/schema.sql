@@ -303,3 +303,19 @@ create table if not exists device_commands (
   completed_at timestamptz
 );
 create index if not exists idx_device_commands_device_status on device_commands (device_id, status, issued_at);
+
+-- Idempotency-Key replays for metered /v1 calls (api/_lib/idempotency.ts). A row is
+-- claimed (status_code null) when a keyed call starts and holds its response once it
+-- succeeds; rows older than 24 h are deleted lazily. Used only with OPENEYE_IDEMPOTENCY_ENABLED=true.
+create table if not exists api_idempotency_keys (
+  api_key_id uuid not null references api_keys (id) on delete cascade,
+  idem_key text not null,
+  user_id text not null references "user" ("id") on delete cascade,
+  endpoint text not null,
+  fingerprint text not null,
+  status_code integer,
+  response jsonb,
+  created_at timestamptz not null default now(),
+  primary key (api_key_id, idem_key)
+);
+create index if not exists idx_api_idempotency_keys_created on api_idempotency_keys (created_at);
