@@ -224,9 +224,23 @@ async def get_memory(limit: int = 20) -> JSONResponse:
 async def recall_memory(request: Request) -> JSONResponse:
     """Query observation memory."""
     body = await request.json()
+    semantic = bool(body.pop("semantic", False))
     query = RecallQuery(**body)
-    result = _memory_store.recall(query)
+    if semantic:
+        result = await asyncio.to_thread(_memory_store.semantic_recall, query)
+    else:
+        result = _memory_store.recall(query)
     return JSONResponse(result.model_dump())
+
+
+@router.post("/ask")
+async def ask_memory(request: Request) -> JSONResponse:
+    """Answer a question about memory, e.g. "when was the red mug last seen?"."""
+    body = await request.json()
+    question = str(body.get("question") or body.get("query") or "")
+    limit = int(body.get("limit", 5))
+    answer = await asyncio.to_thread(_memory_store.ask, question, limit=limit)
+    return JSONResponse(answer.to_dict())
 
 
 @router.get("/demo/stream")
