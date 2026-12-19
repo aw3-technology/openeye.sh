@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import os
+import signal
 import time
 
 import typer
@@ -120,7 +121,7 @@ def serve(
         None,
         "--config",
         help="YAML/JSON config file (runtime keys + optional 'server' section). "
-        "Re-read on SIGHUP or POST /config/reload.",
+        "Re-read on POST /config/reload (any OS) or SIGHUP (macOS/Linux).",
     ),
 ) -> None:
     """Start a FastAPI server with REST API, WebSocket, and browser dashboard."""
@@ -257,9 +258,12 @@ def serve(
     if api_key:
         banner += "\n  [dim]Auth[/dim]      -> API key required (except /health)"
     if config:
-        banner += (
-            f"\n  [dim]Config[/dim]    -> {config} (reload: kill -HUP {os.getpid()})"
+        reload_hint = (
+            f"kill -HUP {os.getpid()} or POST /config/reload"
+            if hasattr(signal, "SIGHUP")
+            else "POST /config/reload"  # Windows has no SIGHUP
         )
+        banner += f"\n  [dim]Config[/dim]    -> {config} (reload: {reload_hint})"
     if demo:
         banner += (
             "\n  [bold yellow]Demo mode[/bold yellow] -- model is warm, zero cold-start"
@@ -276,9 +280,8 @@ def serve(
 
 def _install_sighup(state) -> None:
     """Re-read --config on SIGHUP. Installed only with --config, so without it
-    SIGHUP keeps its default (terminate on terminal hang-up)."""
-    import signal
-
+    SIGHUP keeps its default (terminate on terminal hang-up). Windows has no
+    SIGHUP: there POST /config/reload is the way to reload."""
     if not hasattr(signal, "SIGHUP"):
         return
 

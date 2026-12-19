@@ -113,6 +113,10 @@ openeye serve yolov8
 openeye serve yolov8 --port 9000
 openeye serve yolov8 --demo
 openeye serve yolov8 --vlm-model qwen/qwen3.5-9b
+openeye serve yolov8,sam2,depth-anything --max-loaded 2   # several models, lazy-loaded
+openeye serve yolov8 --host 0.0.0.0 --api-key "$KEY"      # reachable from other machines
+openeye serve yolov8 --source rtsp://cam.local/stream1    # continuous stream ingest
+openeye serve yolov8 --max-batch 8 --grpc-port 50051 --config serve.yaml
 ```
 
 **Options:**
@@ -122,6 +126,15 @@ openeye serve yolov8 --vlm-model qwen/qwen3.5-9b
 - `--demo` — Demo mode: warm up model for zero cold-start, show live status bar with uptime/requests/connections
 - `--vlm-model <id>` — VLM model ID for the `/ws/vlm` perception endpoint (e.g., `qwen/qwen3.5-9b`)
 - `--cortex-llm <id>` — Cortex LLM model ID for agentic reasoning (e.g., `z-ai/glm-5-turbo`)
+- `MODEL` may be a comma-separated list: the first is the default and loads at startup, the others load on first request (pick one with `?model=`)
+- `--max-loaded <n>` — Max models resident at once; least recently used idle models are evicted (the default model stays)
+- `--max-batch <n>` / `--batch-window-ms <ms>` — Dynamic batching of concurrent requests per model (default 1 = off / 5 ms)
+- `--api-key <key>` — Require the key on every route except `/health` (env `OPENEYE_SERVER_API_KEY`)
+- `--job-workers <n>` — Concurrent async jobs (`POST /jobs`, default 2)
+- `--webhook-secret <s>` — HMAC-sign job webhooks (env `OPENEYE_WEBHOOK_SECRET`); `--webhook-allow-private` allows private webhook addresses
+- `--source <url|index>` — Ingest an RTSP/HTTP(S)/HLS URL, video file or camera index continuously (repeatable); `--source-fps` caps inference rate (default 5)
+- `--grpc-port <n>` — Also serve gRPC (needs `pip install 'openeye-sh[grpc]'`)
+- `--config <file>` — YAML/JSON config; re-read on `POST /config/reload` (all platforms) or SIGHUP (macOS/Linux)
 
 See [Server API](server-api.md) for the endpoints, and [Connect the openeye.sh dashboard](server-api.md#connect-the-openeyesh-dashboard) to drive a local server from the web dashboard.
 

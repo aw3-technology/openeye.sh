@@ -53,7 +53,7 @@ All app tables carry `user_id` referencing `"user"(id)`. Credits are not stored 
 ### CLI and local server
 
 - `cli/openeye_ai/cli.py` registers Typer commands from `commands/`; default URLs in `_cli_helpers.py` (`OPENEYE_SERVER_URL` :8000, `OPENEYE_API_URL` https://openeye.sh, `OPENEYE_FLEET_URL` :8001).
-- `openeye serve` → `server/app.py`: REST (`routes/rest.py`), hosted-compatible `/v1` (`routes/v1*.py`, accepts any `oe_` key unless `OPENEYE_SERVER_API_KEY` is set; in-memory credits), WebSockets (`/ws`, `/ws/perception`, `/ws/agentic`, `/ws/vlm`), `/agent`, `/mlops`, and `/governance` (imported from `backend/src/governance` when available).
+- `openeye serve` → `server/app.py`: REST (`routes/rest.py`), models/jobs/streams (`routes/serving.py` over `models.py`, `jobs.py`, `streams.py`), API-key auth (`auth.py`, all routes but `/health` when `--api-key`/`OPENEYE_SERVER_API_KEY` is set), optional gRPC (`grpc_server.py`), hosted-compatible `/v1` (`routes/v1*.py`, any `oe_` key when the server has no key; in-memory credits), WebSockets (`/ws`, `/ws/streams`, `/ws/perception`, `/ws/agentic`, `/ws/vlm`), `/agent`, `/mlops`, and `/governance` (imported from `backend/src/governance` when available).
 - MCP server `cli/openeye_ai/mcp/server.py` (FastMCP, stdio): local tools shell out to the `openeye` binary (`mcp/tools.py`); `openeye_api_*` tools call the hosted API with `OPENEYE_API_KEY`.
 
 ---

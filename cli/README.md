@@ -80,7 +80,7 @@ openeye serve yolov8,sam2,depth-anything --max-loaded 2
 openeye serve yolov8 --host 0.0.0.0 --api-key "$KEY"  # reachable from other machines
 openeye serve yolov8 --source rtsp://cam.local/stream1 --source 0
 openeye serve yolov8 --max-batch 8 --batch-window-ms 10 --grpc-port 50051
-openeye serve yolov8 --config serve.yaml              # re-read on SIGHUP
+openeye serve yolov8 --config serve.yaml              # re-read via POST /config/reload or SIGHUP
 ```
 
 Interactive API docs with request/response schemas are at `/docs` (OpenAPI at `/openapi.json`).
@@ -107,11 +107,13 @@ expected = (
 ok = hmac.compare_digest(expected, request.headers["X-OpenEye-Signature"])
 ```
 
-**Stream ingest.** `--source` (repeatable) or `POST /streams {"source", "model", "max_fps", "id"}` runs inference continuously on an RTSP/RTMP URL, an HTTP(S) MJPEG or HLS URL, a video file or a camera index (`"0"`), using OpenCV (`openeye-sh[camera]`). A dropped source is reopened with exponential backoff (0.5 s up to 30 s). Inference takes the newest frame, capped by `--source-fps`/`max_fps` (default 5). Results (`{"type": "stream_result", "stream_id", "frame", ...PredictionResult}`) go to `WS /ws/streams` (`?stream=id1,id2` to filter), and to `WS /ws` clients that opt in with `?subscribe=streams` or `?subscribe=<id>`, or send `{"action": "subscribe", "streams": [...]}`. Plain `/ws` clients such as the dashboard webcam view are not sent them. `GET /streams`, `GET|DELETE /streams/{id}` show and stop streams (credentials in RTSP URLs are hidden). WebRTC ingest is not implemented.
+**Stream ingest.** `--source` (repeatable) or `POST /streams {"source", "model", "max_fps", "id"}` runs inference continuously on an RTSP/RTMP URL, an HTTP(S) MJPEG or HLS URL, a video file or a camera index (`"0"`), using OpenCV (`openeye-sh[camera]`) with its default backend for the OS (no backend such as FFmpeg is forced, so camera indexes work with AVFoundation, V4L2 and MSMF/DirectShow). A dropped source is reopened with exponential backoff (0.5 s up to 30 s). Inference takes the newest frame, capped by `--source-fps`/`max_fps` (default 5). Results (`{"type": "stream_result", "stream_id", "frame", ...PredictionResult}`) go to `WS /ws/streams` (`?stream=id1,id2` to filter), and to `WS /ws` clients that opt in with `?subscribe=streams` or `?subscribe=<id>`, or send `{"action": "subscribe", "streams": [...]}`. Plain `/ws` clients such as the dashboard webcam view are not sent them. `GET /streams`, `GET|DELETE /streams/{id}` show and stop streams (credentials in RTSP URLs are hidden). WebRTC ingest is not implemented.
 
 **Auth.** With `--api-key` (or `OPENEYE_SERVER_API_KEY`), every route requires `Authorization: Bearer <key>` or `X-API-Key: <key>`. WebSockets also accept `?token=<key>`, since browsers can't set headers on them. Exempt routes: `/health`, CORS preflights, and the static pages `/`, `/docs`, `/redoc` and `/openapi.json` (Swagger's Authorize button takes the key). `/v1/*` then accepts that key too. Previously `OPENEYE_SERVER_API_KEY` only protected `/v1/*`. The openeye.sh dashboard doesn't send a key yet, so leave the key unset when you use the dashboard.
 
 **Prometheus.** `GET /metrics` (or `/metrics/prometheus`, or `?format=prometheus`) returns the text exposition format. `GET /metrics?format=json` returns a JSON summary. Series include `openeye_requests_total` (labelled by route template), `openeye_inference_duration_seconds{model}`, `openeye_models_loaded`, `openeye_model_loads_total`, `openeye_model_evictions_total`, `openeye_model_reloads_total`, `openeye_inference_queue_depth`, `openeye_batch_size`, `openeye_jobs_total{status}`, `openeye_webhook_deliveries_total`, `openeye_stream_frames_total{stream}`, `openeye_stream_reconnects_total` and `openeye_auth_failures_total`.
+
+**Platforms.** The server runs on macOS, Linux and Windows. It uses no POSIX-only calls, temporary files go through `tempfile`/`pathlib`, worker threads use `asyncio.to_thread` (which works with Windows' default Proactor loop), and gRPC and OpenCV are optional extras that are imported only when used.
 
 **Dynamic batching.** `--max-batch N` (default 1, which turns batching off) coalesces concurrent requests for the same model into one `predict_batch(images)` call of up to N images. A batch waits at most `--batch-window-ms` (default 5) to fill. `ModelAdapter.predict_batch` loops over `predict()` by default; override it in an adapter whose backend batches natively. Prompted requests are not batched. Inference now runs in a worker thread, so `/health` and WebSockets keep answering during a long prediction.
 
@@ -129,7 +131,7 @@ server:
   batch_window_ms: 10
 ```
 
-With `--config`, `kill -HUP <pid>` or `POST /config/reload` re-reads the file. The SIGHUP handler is only installed when `--config` is given. Model weights are reloaded with `POST /models/{name}/reload`.
+With `--config`, `POST /config/reload` re-reads the file on every OS. On macOS and Linux, `kill -HUP <pid>` does the same; Windows has no SIGHUP, so use the HTTP route there. The SIGHUP handler is only installed when `--config` is given. Model weights are reloaded with `POST /models/{name}/reload`.
 
 ## Features
 

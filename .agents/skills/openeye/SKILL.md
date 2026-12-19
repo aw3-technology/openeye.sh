@@ -44,7 +44,7 @@ cli/                          # Python CLI + local server (Typer + FastAPI)
     commands/                 # models_*, inference/, server_cli, api_cli, agent_cli, fleet/, mlops/, governance/, docs
     models.yaml               # Bundled model registry
     adapters/                 # ModelAdapter implementations
-    server/                   # app.py, routes/ (rest, v1, websockets), agent_router, middleware (CORS/PNA)
+    server/                   # app.py, routes/ (rest, serving, v1, websockets), models/jobs/streams/auth/grpc_server, queue (batching), agent_router, middleware (auth/CORS/PNA)
     mcp/                      # server.py (FastMCP tools), tools.py (runs the openeye binary)
   pyproject.toml              # scripts: openeye, openeye-mcp
 

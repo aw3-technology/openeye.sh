@@ -27,7 +27,8 @@ Install: `pipx install openeye-sh`
 ```bash
 openeye pull yolov8              # download a model
 openeye run yolov8 photo.jpg     # run inference on an image
-openeye serve yolov8             # start REST/WebSocket API server
+openeye serve yolov8             # start REST/WebSocket API server (127.0.0.1:8000)
+openeye serve yolov8,sam2 --api-key K --host 0.0.0.0   # several models, auth
 openeye bench yolov8             # benchmark latency & throughput
 ```
 
@@ -62,7 +63,10 @@ _OUTRO = r"""
 | `/streams` | POST | Ingest an RTSP/HTTP/camera source; results on `WS /ws/streams` |
 | `/health` | GET | Server health and queue status |
 | `/metrics` | GET | Prometheus metrics (`?format=json` for a summary) |
-| `/ws/predict` | WS | Streaming inference |
+| `/ws` | WS | Streaming inference (`?model=`, `?subscribe=streams`, `?token=` when keyed) |
+| `/ws/streams` | WS | Stream-ingest results |
+| `/docs` | GET | OpenAPI docs |
+| `/config/reload` | POST | Re-read `--config` (any OS; SIGHUP also works on macOS/Linux) |
 | `/ws/perception` | WS | Real-time perception loop |
 | `/ws/vlm` | WS | Vision Language Model reasoning |
 | `/ws/agentic` | WS | Agentic loop (perceive → reason → act) |

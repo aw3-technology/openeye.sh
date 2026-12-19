@@ -94,15 +94,23 @@ openeye watch -m yolov8 --video clip.mp4 --safety  # video file fallback + Safet
 
 ```bash
 openeye serve yolov8 --port 8000 --demo   # foreground; background it if you need the shell
+openeye serve yolov8,sam2,depth-anything --max-loaded 2   # several models, loaded on first use
+openeye serve yolov8 --host 0.0.0.0 --api-key "$KEY"      # default host is 127.0.0.1
+openeye serve yolov8 --source rtsp://cam.local/stream1    # continuous stream ingest
 openeye health                            # check it (uses OPENEYE_SERVER_URL, default http://localhost:8000)
 ```
 
 Endpoints:
 
-- `POST /predict` — multipart `file` → JSON detections
-- `GET /health`, `GET /metrics`, `GET /queue/status`, `GET|PUT /config`
-- `/v1/detect|depth|describe|models|usage` — same contract as the hosted API (any `oe_` key, or only `OPENEYE_SERVER_API_KEY` if set)
-- WebSockets: `ws://host:port/ws`, `/ws/perception`, `/ws/agentic`, `/ws/vlm`
+- `POST /predict` — multipart `file` → JSON detections (`?model=` picks a served model)
+- `GET /models`, `POST /models/{name}/reload` — served/loaded models, hot swap
+- `POST /jobs` → id, `GET /jobs/{id}` — async images/videos (uploads or URLs), optional `webhook_url` (HMAC-signed with `--webhook-secret`)
+- `POST /streams` — ingest RTSP/HTTP/camera; results on `ws://host:port/ws/streams`
+- `GET /health`, `GET /metrics` (`?format=json`), `GET /queue/status`, `GET|PUT /config`, `POST /config/reload`, `GET /docs`
+- `/v1/detect|depth|describe|models|usage` — same contract as the hosted API (any `oe_` key unless the server has a key)
+- WebSockets: `ws://host:port/ws`, `/ws/streams`, `/ws/perception`, `/ws/agentic`, `/ws/vlm`
+- With `--api-key`/`OPENEYE_SERVER_API_KEY` every route except `/health` needs `Authorization: Bearer <key>` (WebSockets: `?token=<key>`)
+- `--grpc-port 50051` adds gRPC (`pip install 'openeye-sh[grpc]'`)
 - `GET /` — built-in browser dashboard. The https://openeye.sh dashboard can also connect to this server (Server URL setting).
 
 ```bash

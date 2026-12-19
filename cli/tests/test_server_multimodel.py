@@ -556,3 +556,32 @@ def test_serve_passes_options_to_create_app(tmp_openeye_home, monkeypatch, tmp_p
     assert seen["sources"] == ["rtsp://cam/1", "0"]
     assert seen["webhook_secret"] == "w" and seen["job_workers"] == 3
     assert callable(seen["loader"])
+
+
+def test_no_sighup_platform_uses_http_reload(tmp_openeye_home, monkeypatch, tmp_path):
+    """Windows has no signal.SIGHUP: serve must still start with --config, skip
+    the handler, and point at POST /config/reload."""
+    import signal
+    import sys
+
+    import uvicorn
+    from openeye_ai.cli import app as cli_app
+    from typer.testing import CliRunner
+
+    serve_mod = sys.modules["openeye_ai.commands.inference.serve"]
+    monkeypatch.setattr(
+        serve_mod, "get_model_info", lambda m: {"name": m, "task": "detection"}
+    )
+    monkeypatch.setattr(serve_mod, "is_downloaded", lambda m: True)
+    monkeypatch.setattr(serve_mod, "get_adapter", lambda m: NamedAdapter(m))
+    monkeypatch.setattr(uvicorn, "run", lambda app, **kw: None)
+    if hasattr(signal, "SIGHUP"):
+        monkeypatch.delattr(signal, "SIGHUP")
+    cfg = tmp_path / "c.yaml"
+    cfg.write_text("vlm_model: x\n")
+    r = CliRunner(env={"COLUMNS": "200"}).invoke(
+        cli_app, ["serve", "yolov8", "--config", str(cfg)]
+    )
+    assert r.exit_code == 0, r.output
+    assert "POST /config/reload" in r.output
+    assert "kill -HUP" not in r.output

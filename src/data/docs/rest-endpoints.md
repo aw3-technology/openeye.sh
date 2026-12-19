@@ -65,9 +65,23 @@ Sends an uploaded image to the configured VLM (needs OPENROUTER_API_KEY or NEBIU
 
 Get or replace the runtime configuration. PUT takes a JSON object and replaces the whole config with it, so send every field you want to keep. From the CLI: `openeye server-config-get` and `openeye server-config-set <key> <value>`.
 
+An optional `server` object in the PUT body changes serving settings live: `models` (served set), `max_loaded`, `max_batch` and `batch_window_ms`. `POST /config/reload` re-reads the `--config` file. That works on every OS; on macOS and Linux, SIGHUP does the same.
+
+### GET /models
+
+Served and loaded models (`default`, `served`, `loaded`, and per-model status). `POST /models/{name}/load` loads one now, `POST /models/{name}/reload` hot-swaps it without dropping in-flight requests, and `DELETE /models/{name}` unloads it (not the default). Pass `model` to `/predict`, `/v1/*` or `/ws` to pick a model.
+
+### POST /jobs
+
+Async inference on images or videos: multipart `file` fields and/or `url`, or JSON `url`/`urls`/`image_base64`/`images_base64`, plus optional `model`, `webhook_url`, `frame_stride`, `max_frames` and `prompt`. Returns 202 with an `id`. Poll `GET /jobs/{id}`, list with `GET /jobs`, and cancel with `DELETE /jobs/{id}`. The webhook receives the job JSON; with `--webhook-secret` it carries `X-OpenEye-Timestamp` and `X-OpenEye-Signature: sha256=HMAC(secret, "<timestamp>.<body>")`.
+
+### POST /streams
+
+`{source, model?, max_fps?, id?}` starts continuous inference on an RTSP/HTTP(S)/HLS URL, a video file or a camera index. `GET /streams` and `GET`/`DELETE /streams/{id}` show and stop streams. Results go to `ws://host:port/ws/streams`.
+
 ### GET /metrics
 
-Prometheus-format metrics endpoint. Returns counters and histograms for request counts, latencies, and inference times.
+Prometheus-format metrics endpoint (also `/metrics/prometheus`). Returns counters and histograms for request counts, latencies, inference times per model, model loads and evictions, batch sizes, jobs and streams. `?format=json` returns a JSON summary.
 
 ### GET /queue/status
 
@@ -113,7 +127,7 @@ The server also mounts the hosted API's routes so `openeye api --server http://l
 
 Differences from the hosted API at https://openeye.sh/v1:
 
-- Auth is `Authorization: Bearer <key>`, or `X-API-Key: <key>` when no Bearer token is sent (same as the hosted API). Any key starting with oe_ is accepted; set OPENEYE_SERVER_API_KEY to accept only that exact key.
+- Auth is `Authorization: Bearer <key>`, or `X-API-Key: <key>` when no Bearer token is sent (same as the hosted API). Any key starting with oe_ is accepted unless the server has a key (`--api-key` or OPENEYE_SERVER_API_KEY); then only that key is, and it's required on every route except /health.
 - Credits are counted in memory (detect 1, depth 2, describe 3, from a notional 1,000) and reset on restart. Nothing is charged.
 - Uploads up to 20 MB (larger or empty files get 400). Auth and validation errors use FastAPI's `{"detail": "..."}` body; queue-full (503) and inference failures (500) use `{"error": "..."}`.
 
