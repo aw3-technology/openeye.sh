@@ -336,3 +336,11 @@
     opacity: 0.6;
   }
 }
+
+/* AngelSend's support chat (ChatWidget) stays out of printed pages. */
+@media print {
+  .angelsend-widget,
+  .angelsend-widget-container {
+    display: none !important;
+  }
+}
