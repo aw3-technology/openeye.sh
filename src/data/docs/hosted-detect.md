@@ -2,7 +2,7 @@
 title: POST /v1/detect
 ---
 
-Object detection with YOLOv8 Nano (80 COCO classes), run on CPU with ONNX Runtime. Costs 1 credit per call.
+Object detection with RF-DETR Nano (80 COCO classes), run on CPU with ONNX Runtime. Costs 1 credit per call.
 
 ### Request
 
@@ -45,7 +45,7 @@ for obj in resp.json()["objects"]:
 
 ```json
 {
-  "model": "yolov8",
+  "model": "rfdetr-nano",
   "objects": [
     {
       "label": "person",
@@ -54,10 +54,12 @@ for obj in resp.json()["objects"]:
     }
   ],
   "image": { "width": 1920, "height": 1080 },
-  "inference_ms": 14.23,
+  "inference_ms": 912.4,
   "credits_used": 1
 }
 ```
+
+RF-DETR Nano is licensed under Apache 2.0. Use a `confidence` of about 0.5 if you only want objects the model is sure of; the default of 0.25 keeps weaker matches too.
 
 `bbox` values are normalized to the image size: `x`, `y` are the top-left corner and `w`, `h` the box size, all between 0 and 1.
 

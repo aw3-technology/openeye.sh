@@ -8,7 +8,7 @@ Calls to the hosted API at https://openeye.sh/v1 are paid for with credits, hand
 
 | Endpoint | Model | Credits | Status |
 |----------|-------|---------|--------|
-| POST /v1/detect | YOLOv8 Nano | 1 | Live |
+| POST /v1/detect | RF-DETR Nano | 1 | Live |
 | POST /v1/describe | Qwen2.5-VL | 3 | Live |
 | POST /v1/depth | Depth Anything V2 | 2 | Not hosted (501) |
 | GET /v1/models | — | 0 | Live |

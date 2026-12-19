@@ -71,7 +71,7 @@ const OPERATIONS: Record<string, Record<string, unknown>> = {
   "/detect": {
     post: {
       operationId: "detect",
-      summary: "Object detection (YOLOv8n, 80 COCO classes)",
+      summary: "Object detection (RF-DETR Nano, 80 COCO classes)",
       description: "confidence may also be passed as a query parameter (needed for raw image bodies).",
       ...metered(CREDIT_COSTS.detect),
       parameters: [{ name: "confidence", in: "query", schema: { type: "number", minimum: 0, maximum: 1, default: 0.25 } }],

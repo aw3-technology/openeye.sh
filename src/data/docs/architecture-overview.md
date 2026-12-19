@@ -8,7 +8,7 @@ OpenEye has four parts. You can use any of them on its own.
 | Part | Where it runs | What it does |
 |------|---------------|--------------|
 | CLI and inference server (cli/) | Your machine | openeye pull, run, watch, bench, and serve; REST and WebSocket API on port 8000 |
-| Hosted API (api/v1.ts) | openeye.sh, on Vercel | https://openeye.sh/v1 — YOLOv8n detection on CPU, API keys, Cred credits |
+| Hosted API (api/v1.ts) | openeye.sh, on Vercel | https://openeye.sh/v1 — RF-DETR Nano detection on CPU, API keys, Cred credits |
 | Website and dashboard (src/, api/) | openeye.sh, on Vercel | Docs, sign-in, API keys, credits, history, fleet records; connects to your openeye serve for live work |
 | Backend (backend/) | Your machine or servers | Perception pipeline, mode-based cortex runtime, governance engine, and the self-hosted fleet control plane on port 8001 |
 

@@ -15,7 +15,7 @@
  */
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { requireApiKey, type ApiKeyContext } from "./_lib/api-key-auth.js";
-import { enforceRateLimit, logUsage, models, runDescribe, runDetect, usage, VLM_MODEL, vlmConfigured } from "./_lib/inference.js";
+import { DETECT_MODEL, enforceRateLimit, logUsage, models, runDescribe, runDetect, usage, VLM_MODEL, vlmConfigured } from "./_lib/inference.js";
 import { loadImage } from "./_lib/image-input.js";
 import { applyCors, HttpError, readRawBody, sendJson } from "./_lib/http.js";
 import { isOneProfileToken, oneProfileContext } from "./_lib/oneprofile.js";
@@ -42,7 +42,7 @@ const TOOLS = [
     name: "openeye_api_detect",
     title: "Detect objects",
     description:
-      "Detect objects in an image with YOLOv8 on the hosted API. Returns labels, confidences and pixel bounding boxes for the 80 COCO classes. Costs 1 credit.",
+      "Detect objects in an image with RF-DETR Nano on the hosted API. Returns labels, confidences and pixel bounding boxes for the 80 COCO classes. Costs 1 credit.",
     inputSchema: {
       type: "object",
       properties: {
@@ -108,7 +108,7 @@ function bearerToken(req: IncomingMessage) {
 
 async function callTool(req: IncomingMessage, name: string, args: ToolArgs, auth: ApiKeyContext | null) {
   if (name === "openeye_api_models") return models();
-  const metered = name === "openeye_api_detect" ? "yolov8" : name === "openeye_api_describe" ? VLM_MODEL : null;
+  const metered = name === "openeye_api_detect" ? DETECT_MODEL : name === "openeye_api_describe" ? VLM_MODEL : null;
   if (!metered && name !== "openeye_api_usage") throw new RpcError(-32602, `Unknown tool: ${name}`);
 
   const ctx: ApiKeyContext = auth ?? (await requireApiKey(req));

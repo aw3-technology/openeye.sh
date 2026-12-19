@@ -26,7 +26,7 @@ import type { IncomingMessage, ServerResponse } from "node:http";
 import { requireApiKey, type ApiKeyContext } from "./_lib/api-key-auth.js";
 import { readMultipart } from "./_lib/multipart.js";
 import { loadImage, MAX_IMAGE_BYTES } from "./_lib/image-input.js";
-import { enforceRateLimit, logUsage, models, runDescribe, runDetect, usage, VLM_MODEL, vlmConfigured } from "./_lib/inference.js";
+import { DETECT_MODEL, enforceRateLimit, logUsage, models, runDescribe, runDetect, usage, VLM_MODEL, vlmConfigured } from "./_lib/inference.js";
 import { buildOpenApi } from "./_lib/openapi.js";
 import { applyCors, HttpError, handleError, pathSegments, readRawBody, restoreRewrittenUrl, sendJson } from "./_lib/http.js";
 
@@ -121,7 +121,7 @@ const ROUTES: Record<string, Route> = {
   "/usage": { description: "Your usage and credit balance (?days=30)", methods: { GET: (_req, ctx, q) => usage(ctx, Number(q.get("days"))) } },
   "/detect": {
     description: "Object detection: multipart field file, JSON image_url/image_base64, or a raw JPEG/PNG body (+ confidence)",
-    metered: { model: "yolov8" },
+    metered: { model: DETECT_MODEL },
     methods: { POST: (req, ctx, q) => handleDetect(req, ctx, q) },
   },
   "/describe": {

@@ -305,7 +305,7 @@ $ openeye run rfdetr dock.jpg
           <thead><tr><th>Risk</th><th>Response</th></tr></thead>
           <tbody>
             <tr><th>Agents don't need it. Gartner expects over 40% of agentic projects to be cancelled by the end of 2027 <S id="gartner-cancel" /></th><td>Test demand with the benchmark and user interviews before hiring</td></tr>
-            <tr><th>The hosted detector runs a YOLO model that is AGPL or paid <S id="ul-license" /></th><td>Move to RF-DETR Nano, which is Apache 2.0, as the first milestone</td></tr>
+            <tr><th>YOLO models are AGPL-3.0 or need a paid license <S id="ul-license" /></th><td>The hosted API runs RF-DETR Nano, which is Apache 2.0. Show a notice when YOLO is installed locally</td></tr>
             <tr><th>Draft EU guidance treats vision that stops a robot as a safety component <S id="ai-draft" /></th><td>Only ever supplement certified protection, and say so everywhere</td></tr>
             <tr><th>Rivals add local, account-free agent tools</th><td>Support their models, stay neutral, win on setup time</td></tr>
           </tbody>
@@ -336,7 +336,7 @@ $ openeye run rfdetr dock.jpg
             <p>The rest of the round and gross profit carry the company into 2029.</p>
           </div>
           <div className="pitch-stack">
-            <Point head="By the end of 2027">Permissive hosted detector, published benchmark, Team plan, first paid deployment</Point>
+            <Point head="By the end of 2027">Published benchmark, Team plan, first paid deployment</Point>
             <Point head="By the end of 2028">{usd(base[1].arr)} of recurring revenue and {Math.round(base[1].contracts)} active contracts</Point>
             <Point head="Room for delay">Companies that reached Series A took a median of 22 months after seed <S id="carta-saastr" /></Point>
           </div>
