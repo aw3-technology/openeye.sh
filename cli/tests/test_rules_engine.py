@@ -237,3 +237,34 @@ def test_rules_cli_test_and_validate(tmp_path):
     bad = tmp_path / "bad.yaml"
     bad.write_text("rules: nope")
     assert runner.invoke(rules_app, ["validate", str(bad)]).exit_code == 1
+
+
+def test_split_command_posix_and_windows():
+    from openeye_ai.utils.cmdline import split_command
+
+    assert split_command("say 'hi there'", windows=False) == ["say", "hi there"]
+    assert split_command(r'C:\tools\notify.exe "a b" c:\x', windows=True) == [
+        r"C:\tools\notify.exe",
+        "a b",
+        r"c:\x",
+    ]
+    assert split_command(["a", 1]) == ["a", "1"]
+
+
+def test_shell_action_string_command_runs_without_shell(tmp_path):
+    import shlex
+
+    out = tmp_path / "o.txt"
+    script = tmp_path / "w.py"
+    script.write_text("import sys; open(sys.argv[1], 'w').write(sys.argv[2])")
+    if sys.platform == "win32":
+        cmd = f'"{sys.executable}" "{script}" "{out}" "{{labels}}"'
+    else:
+        cmd = (
+            " ".join(shlex.quote(str(a)) for a in (sys.executable, script, out))
+            + " {labels}"
+        )
+    assert run_action({"type": "shell", "command": cmd}, _firing(), allow_shell=True)[
+        "ok"
+    ]
+    assert out.read_text() == "person"

@@ -38,6 +38,18 @@ Every command except fleet agent sends OPENEYE_TOKEN as a Bearer token and exits
 | fleet rollback DEPLOYMENT_ID | Roll back to the previous model version |
 | fleet ota --url, -u URL --version, -v VER [--group, -g] [--devices, -d IDS] [--force] | Push a firmware/software update |
 
+### Canary rollouts with automatic rollback
+
+```bash
+openeye fleet rollout yolov8 --version 2.1.0 --canary 10 --step 25 --interval 30m \
+  --group <group-id> --gate latency_ms<=80 --max-regression fps=20% --watch
+openeye fleet rollout-status <deployment-id>
+```
+
+A rollout deploys to the canary share of devices first, then widens by --step every --interval (10, 25 gives 10, 25, 50, 75, 100%). Before each step it checks the devices already updated: deploy failure rate (--max-failure-rate, default 0.2), devices gone offline, CPU / memory increase, and metric gates. --gate name<=value or name>=value checks the metrics devices report after the update; --max-regression name=20% compares them to --baseline name=value (add :higher when higher is better). When a gate fails the rollout is rolled back to the previous version and an alert is raised, unless --no-auto-rollback. --watch polls until it finishes and exits 2 on rollback.
+
+The control plane evaluates in-progress rollouts every FLEET_ROLLOUT_SWEEP_INTERVAL seconds (default 60); POST /deployments/{id}/rollout/evaluate forces a check. Rollouts need the rollout_policy column from db/schema.sql (npm run db:migrate).
+
 ### Groups and Maintenance
 
 | Command | Description |

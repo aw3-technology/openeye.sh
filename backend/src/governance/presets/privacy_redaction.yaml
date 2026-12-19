@@ -1,0 +1,24 @@
+version: "1.0"
+name: "privacy_redaction"
+domain: "universal"
+
+# Blur faces and license plates in every frame or result that leaves the
+# device (hosted VLM calls, uploads, streams). Extend it from your own config:
+#   extends: [privacy_redaction]
+policies:
+  - name: "privacy_blur"
+    type: "visual_redaction"
+    enabled: true
+    severity: "high"
+    enforcement: "enforce"
+    config:
+      targets: ["faces", "license_plates"]
+      method: "blur"
+      face_detector: "auto"
+      plate_fallback: "vehicle_band"
+      fail_closed: true
+
+settings:
+  log_all_decisions: false
+  fail_open: false
+  evaluation_timeout_ms: 50

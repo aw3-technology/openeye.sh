@@ -21,14 +21,16 @@ Notation: `ARG` required, `ARG?` optional, `--opt=default`.
 | `openeye update-registry` | | Merge the remote registry |
 | `openeye run` | `MODEL IMAGE?` `-p/--prompt` `--pretty` `-o/--output` `--visualize` `-b/--backend` `--variant` `-c/--confidence` | Inference on an image or a directory → PredictionResult JSON |
 | `openeye bench` | `MODEL` `--variant` `--warmup=3` `--runs=10` `--width=640` `--height=480` | Latency benchmark |
-| `openeye serve` | `MODEL` `--host=0.0.0.0` `--port=8000` `--demo` `--vlm-model` `--cortex-llm` | Local FastAPI server (REST, `/v1`, WebSockets, browser dashboard at `/`) |
-| `openeye watch` | `-m/--models=yolov8` `-c/--camera=0` `-v/--video` `-s/--safety` `--danger-m=0.5` `--caution-m=1.5` `--demo` | Live camera/video feed in the terminal (needs `[camera]`) |
+| `openeye serve` | `MODEL` `--host=0.0.0.0` `--port=8000` `--demo` `--vlm-model` `--vlm-provider` (ollama, llamacpp, mlx) `--cortex-llm` | Local FastAPI server (REST, `/v1`, WebSockets, browser dashboard at `/`) |
+| `openeye watch` | `-m/--models=yolov8` `-c/--camera=0` `-v/--video` `-s/--safety` `--danger-m=0.5` `--caution-m=1.5` `--demo` `--rules` `--allow-shell` | Live camera/video feed in the terminal (needs `[camera]`); `--rules` fires YAML rule actions |
 | `openeye g1-demo` | `--transport=webcam` `--host=192.168.123.161` `-c/--camera=0` `--control-mode=dry_run` `-m/--model=yolov8` `--danger-m` `--caution-m` `--clear-duration=2.0` `--max-fps=15.0` `-v/--video` `--demo` | Unitree G1 safety guardian demo |
 | `openeye vlm-demo` | `--image` `-m/--model=nvidia/nemotron-3.5-super-vl:free` (also free: `google/gemma-4-31b-it:free`; paid: `qwen/qwen3-vl-235b-a22b-instruct`) `-p/--prompt` `--all-models` | VLM demo via OpenRouter (`OPENROUTER_API_KEY`) |
 | `openeye health` | `-s/--server` | Health + queue status of a running server |
 | `openeye nebius-stats` | `-s/--server` | Nebius VLM usage from a running server |
 | `openeye server-config-get` | `-s/--server` | Runtime config of a running server |
 | `openeye server-config-set` | `KEY VALUE` `-s/--server` | Update a runtime config value |
+| `openeye rules validate` | `FILE` | Check a rules YAML |
+| `openeye rules test` | `FILE` `-e/--events` `--execute` `--allow-shell` `--json` | Replay JSONL `{ts, objects}` events through the rules |
 | `openeye docs` | `-j/--json` | Full CLI reference for agents and humans |
 | `openeye --version` / `-v` | | Version |
 
@@ -74,6 +76,8 @@ Uses `OPENEYE_FLEET_URL` (default `http://localhost:8001`) and `OPENEYE_TOKEN` (
 | `deployments` | `-s/--status` |
 | `advance` / `pause-deployment` / `rollback` | `DEPLOYMENT_ID` |
 | `ota` | `-u/--url` `-v/--version` `-g/--group` `-d/--devices` `--force` |
+| `rollout` | `MODEL_ID` `-v/--version` `--canary` `--step` `--interval` `-g/--group` `-d/--devices` `--url` `--checksum` `-n/--name` `--max-failure-rate` `--max-offline-rate` `--max-cpu-increase` `--max-memory-increase` `--gate NAME<=V` `--max-regression NAME=20%[:higher]` `--baseline NAME=V` `--auto-rollback/--no-auto-rollback` `-w/--watch` `--poll` (gated canary; exit 2 on rollback) |
+| `rollout-status` | `DEPLOYMENT_ID` |
 | `group-create` | `NAME` `-d/--desc` |
 | `groups` | |
 | `group-add` / `group-remove` | `GROUP_ID DEVICE_ID` |
@@ -94,11 +98,11 @@ Devices registered in the openeye.sh dashboard get their `oek_` key once at regi
 
 | Command | Arguments / options |
 |---|---|
-| `run` | `-m/--model=yolov8` `-g/--goal="monitor the scene"` `--hz=1.0` `--video` `--max-ticks` `--vlm` (runs locally) |
+| `run` | `-m/--model=yolov8` `-g/--goal="monitor the scene"` `--hz=1.0` `--video` `--max-ticks` `--vlm` `--vlm-provider` (ollama, llamacpp, mlx; offline) `--vlm-model` (runs locally) |
 | `start` | `-g/--goal` `-s/--server` (starts the loop on a running server) |
 | `stop` / `status` | `-s/--server` |
 | `memory` | `-n/--limit=10` `-s/--server` |
-| `recall` | `QUERY` `-n/--limit=5` `-s/--server` |
+| `recall` | `QUESTION` `-n/--limit=5` `--db` `--json` `-s/--server` (local SQLite memory by default; semantic + "last seen" / time-window answers) |
 
 ## `openeye govern` — visual governance (safety policies)
 
@@ -111,6 +115,8 @@ Devices registered in the openeye.sh dashboard get their `oek_` key once at regi
 | `validate` | `FILE` |
 | `audit` / `violations` | `-s/--server` `-n/--limit=20` |
 | `init` | `-d/--domain=robotics` `-o/--output=governance.yaml` |
+| `redact` | `IMAGE` `-c/--config` `-o/--output` `--detections` (blur faces/plates per a `visual_redaction` policy; default preset `privacy_redaction`) |
+| `fetch-face-model` | | Download the YuNet face model for redaction |
 
 `--server` is optional here; without it, commands act on local files.
 
@@ -126,6 +132,8 @@ Devices registered in the openeye.sh dashboard get their `oek_` key once at regi
 | Feedback | `feedback --prediction-id --correct --label -m -v --annotator --notes` · `annotate MODEL_KEY VERSION IMAGE --label --type=misclassification --predicted --annotator --notes` · `annotations -m -l/--label --unfed` · `feedback-generate MODEL_KEY OUTPUT` · `feedback-batches -m` |
 | Export | `export MODEL_KEY -f/--format -v/--version=latest -o/--output --quantize` · `exports -m` |
 | Evaluation | `evaluate MODEL -d/--dataset -v/--version=latest --iou=0.5 -c/--confidence=0.25` · `benchmark MODEL --runs=100 --width=640 --height=480` · `lineage MODEL_KEY VERSION` |
+| Loop | `loop MODEL -w/--work-dir --base-dataset --eval-dataset --train-cmd --epochs=10 --metric=mAP --min-improvement --min-score --min-feedback --promote-to=staging --install --version --dry-run` (feedback → dataset → train → evaluate → promote-if-better) |
+| Auto-label | `autolabel IMAGES -p/--prompt -o/--out -t/--threshold=0.3 --val=0.2 --sam --seg --keep-empty/--drop-empty --review --force` (Grounding DINO → YOLO dataset + data.yaml) |
 | Validation | `validation-create -n/--name -m/--model -d/--dataset -c/--conditions --desc` · `validations -m` · `validation-runs -t/--test -m/--model` · `validate MODEL VERSION TEST_ID` |
 
 ## Install Extras
@@ -180,6 +188,8 @@ In this repo, `.mcp.json` launches `uv run --quiet --directory cli --extra mcp o
 |------|---------|
 | `~/.openeye/models/` | Downloaded weights |
 | `~/.openeye/config.yaml` | User configuration |
+| `~/.openeye/memory/observations.db` | Agent memory (SQLite; a legacy `observations.jsonl` is imported once and kept) |
+| `$OPENEYE_HOME` | Relocates all of `~/.openeye` (use a temp dir in tests) |
 | `cli/openeye_ai/models.yaml` | Bundled model registry |
 | `cli/openeye_ai/cli.py` | Command registration |
 | `cli/openeye_ai/commands/` | Command implementations (`api_cli.py`, `fleet/`, `mlops/`, `governance/`, `agent_cli.py`, ...) |

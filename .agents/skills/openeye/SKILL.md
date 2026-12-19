@@ -80,6 +80,15 @@ openeye fleet register my-cam --type camera
 openeye fleet ls --status online
 openeye fleet deploy --name v2 --model yolov8 --version 2.0 --strategy canary
 
+# Agent memory, local VLMs, rules, MLOps loop, rollouts, privacy
+openeye agent recall "when was the red mug last seen?"       # local SQLite memory
+openeye agent run -m yolov8 --vlm-provider ollama --vlm-model qwen2.5vl   # offline
+openeye rules test rules.yaml --events sample.jsonl          # watch --rules rules.yaml
+openeye mlops loop yolov8 --dry-run                          # feedback -> train -> promote-if-better
+openeye mlops autolabel ./imgs -p "mug, laptop" -o dataset/ --review
+openeye fleet rollout yolov8 -v 2.1.0 --canary 10 --step 25 --interval 30m --gate latency_ms<=80
+openeye govern redact photo.jpg                              # visual_redaction policy
+
 # Full reference, generated from the code
 openeye docs            # or: openeye docs --json
 ```
@@ -141,6 +150,10 @@ CLI (`cli/openeye_ai/_cli_helpers.py` and commands):
 | `OPENEYE_SERVER_API_KEY` | — | If set, the local server's `/v1/*` only accepts this key |
 | `CORS_ORIGINS` | openeye.sh + localhost:5173/3000/8080 | Local server CORS |
 | `OPENROUTER_API_KEY`, `NEBIUS_API_KEY`, `NEBIUS_MODEL` | — | VLM features of the local server |
+| `OPENEYE_HOME` | `~/.openeye` | Local state dir; point tests and sandboxes at a temp dir |
+| `OPENEYE_VLM_PROVIDER`, `OLLAMA_BASE_URL`, `LLAMACPP_BASE_URL` | — | Local VLM (`ollama`, `llamacpp`, `mlx`) |
+| `OPENEYE_MEMORY_EMBEDDER` | `auto` | Memory recall embedder (`hash`, `sentence-transformers`, `clip`) |
+| `OPENEYE_GOVERNANCE_CONFIG` | — | Governance YAML for `visual_redaction` of outgoing frames |
 
 Vercel functions (`api/`): `DATABASE_URL` (Neon), `BETTER_AUTH_SECRET`, `BETTER_AUTH_URL`, `ONEPROFILE_CLIENT_ID`/`ONEPROFILE_ISSUER` (optional overrides), `GOOGLE_CLIENT_ID`/`_SECRET` and `APPLE_CLIENT_ID`/`_SECRET` (providers are enabled only when set), `CRED_API_KEY`, `CRED_API_BASE`, `CRED_CREDIT_TYPE_ID`, `OPENEYE_CREDITS_DISABLED` (previews only), `OPENROUTER_API_KEY`, `OPENROUTER_VLM_MODEL`, `BLOB_READ_WRITE_TOKEN`.
 

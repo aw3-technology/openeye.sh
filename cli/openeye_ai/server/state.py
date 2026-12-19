@@ -100,6 +100,10 @@ class ServerState:
                 self.governance_engine = GovernanceEngine(config_path=gov_config)
                 if self._set_governance_engine is not None:
                     self._set_governance_engine(self.governance_engine)
+                # visual_redaction policies apply to frames leaving the device
+                from openeye_ai.utils.redaction import set_active_engine
+
+                set_active_engine(self.governance_engine)
                 logger.info("Governance engine loaded: %s", gov_config)
             except Exception as e:
                 logger.warning("Failed to init governance engine: %s", e)

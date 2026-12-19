@@ -64,7 +64,12 @@ def create_vlm_caller(
     ImportError
         If the ``mlx`` provider is selected and mlx-vlm is not installed.
     """
-    from openeye_ai.vlm.providers import HttpxChatClient, MLXChatClient, chat_sync
+    from openeye_ai.vlm.providers import (
+        HttpxChatClient,
+        MLXChatClient,
+        RedactingChatClient,
+        chat_sync,
+    )
 
     cfg = resolve_vlm_provider(provider, model)
 
@@ -82,9 +87,10 @@ def create_vlm_caller(
             raise ImportError(
                 "The mlx provider needs mlx-vlm (Apple silicon): pip install mlx-vlm"
             )
-        client = MLXChatClient(cfg.base_url[len(MLX_SCHEME) :])
+        inner = MLXChatClient(cfg.base_url[len(MLX_SCHEME) :])
     else:
-        client = HttpxChatClient(cfg.base_url, cfg.api_key)
+        inner = HttpxChatClient(cfg.base_url, cfg.api_key)
+    client = RedactingChatClient(inner, cfg.base_url)
 
     def vlm_call(prompt: str) -> str:
         return chat_sync(

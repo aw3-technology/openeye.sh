@@ -96,15 +96,15 @@ class GroundingDinoLabeler:
     """Grounding DINO via OpenEye's ``grounding-dino`` adapter."""
 
     def __init__(self, model_dir: Path | None = None) -> None:
-        from openeye_ai.config import MODELS_DIR
-        from openeye_ai.registry import get_adapter, is_downloaded
+        from openeye_ai import config
+        from openeye_ai.registry import get_adapter
 
         if model_dir is None:
-            if not is_downloaded("grounding-dino"):
+            model_dir = Path(config.MODELS_DIR) / "grounding-dino"
+            if not (model_dir / ".pulled").exists():
                 raise RuntimeError(
                     "Grounding DINO is not downloaded. Run: openeye pull grounding-dino"
                 )
-            model_dir = MODELS_DIR / "grounding-dino"
         self._adapter = get_adapter("grounding-dino")
         self._adapter.load(model_dir)
 

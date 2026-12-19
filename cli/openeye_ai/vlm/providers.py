@@ -293,16 +293,54 @@ class MLXChatClient:
         self.chat = SimpleNamespace(completions=_MLXCompletions(model_id))
 
 
-def create_async_chat_client(api_key: str, base_url: str) -> Any:
-    """Async chat client for any provider (openai > httpx; mlx:// in-process)."""
-    if base_url.startswith(MLX_SCHEME):
-        return MLXChatClient(base_url[len(MLX_SCHEME) :])
-    try:
-        from openai import AsyncOpenAI
+class _RedactingCompletions:
+    """Redact images in chat messages (governance ``visual_redaction``)
+    before they are sent to the provider."""
 
-        return AsyncOpenAI(base_url=base_url, api_key=api_key or "none")
-    except ImportError:
-        return HttpxChatClient(base_url, api_key)
+    def __init__(self, inner: Any, local: bool) -> None:
+        self._inner = inner
+        self._local = local
+
+    def _messages(self, messages: list) -> list:
+        from openeye_ai.utils.redaction import redact_outgoing
+
+        return redact_outgoing(messages, local=self._local)
+
+    async def create(self, *, messages: list, **kwargs: Any) -> Any:
+        return await self._inner.create(messages=self._messages(messages), **kwargs)
+
+    def create_sync(self, *, messages: list, **kwargs: Any) -> Any:
+        return self._inner.create_sync(messages=self._messages(messages), **kwargs)
+
+
+class RedactingChatClient:
+    def __init__(self, inner: Any, base_url: str) -> None:
+        from openeye_ai.utils.redaction import is_local_url
+
+        self.inner = inner
+        self.chat = SimpleNamespace(
+            completions=_RedactingCompletions(
+                inner.chat.completions, local=is_local_url(base_url)
+            )
+        )
+
+
+def create_async_chat_client(api_key: str, base_url: str) -> Any:
+    """Async chat client for any provider (openai > httpx; mlx:// in-process).
+
+    Wrapped so frames pass through governance redaction before they leave the
+    device (a no-op unless a ``visual_redaction`` policy is active).
+    """
+    if base_url.startswith(MLX_SCHEME):
+        inner: Any = MLXChatClient(base_url[len(MLX_SCHEME) :])
+    else:
+        try:
+            from openai import AsyncOpenAI
+
+            inner = AsyncOpenAI(base_url=base_url, api_key=api_key or "none")
+        except ImportError:
+            inner = HttpxChatClient(base_url, api_key)
+    return RedactingChatClient(inner, base_url)
 
 
 def chat_sync(
@@ -310,10 +348,11 @@ def chat_sync(
 ) -> str:
     """One blocking chat completion against ``cfg``."""
     if client is None:
-        client = (
+        client = RedactingChatClient(
             MLXChatClient(cfg.model)
             if cfg.provider == "mlx"
-            else HttpxChatClient(cfg.base_url, cfg.api_key)
+            else HttpxChatClient(cfg.base_url, cfg.api_key),
+            cfg.base_url,
         )
     resp = client.chat.completions.create_sync(
         model=cfg.model, messages=messages, max_tokens=max_tokens

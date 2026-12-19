@@ -41,6 +41,68 @@ See Governance API for the HTTP routes.
 
 Model lifecycle commands: registry and versions, promotion gates (promote, approve-promotion, reject-promotion), A/B tests and shadow mode, retraining pipelines, batch inference, feedback and annotations, export (ONNX, TensorRT, CoreML), lineage, evaluation, benchmarks, and validation tests. State is kept in YAML files under ~/.openeye/. Run openeye mlops --help or openeye docs for every subcommand and flag; MLOps API documents the matching HTTP routes on openeye serve.
 
+#### Feedback loop
+
+```bash
+openeye mlops loop yolov8 --dry-run
+openeye mlops loop yolov8 --epochs 20 --min-improvement 0.01 --min-score 0.5
+```
+
+Exports the feedback and annotations collected for a model to a YOLO dataset, trains a candidate (ultralytics, or your own --train-cmd with {data} {weights} {out} {epochs} {model} placeholders), evaluates it against the current model, and promotes it only if it beats the current score by --min-improvement and reaches --min-score. --dry-run prints the plan and writes nothing. A loop_report.json is written to the run directory.
+
+#### Auto-labeling
+
+```bash
+openeye pull grounding-dino
+openeye mlops autolabel ./images --prompt "mug, laptop" --out dataset/ --review
+```
+
+Labels a folder of images with Grounding DINO (optionally tightened with SAM 2 via --sam) and writes a YOLO dataset: images/ and labels/ train/val splits plus data.yaml. --review writes review.html, a contact sheet of every image with its boxes, to check before training.
+
+### openeye rules
+
+YAML rules that fire actions when detections match, for openeye watch.
+
+```yaml
+rules:
+  - name: person_at_door
+    when:
+      class: person
+      min_confidence: 0.5
+      zone: {x: 0.6, y: 0.0, w: 0.4, h: 1.0}
+      count: ">=1"
+      for: 2s
+    cooldown: 5m
+    actions:
+      - type: slack
+        webhook_url: https://hooks.slack.com/services/...
+        text: "{count} person at the door ({ts})"
+      - type: mqtt
+        host: localhost
+        topic: openeye/alerts
+```
+
+```bash
+openeye rules validate rules.yaml
+openeye rules test rules.yaml --events sample.jsonl
+openeye watch --models yolov8 --rules rules.yaml
+```
+
+Conditions: class (one or a list), min_confidence, zone (polygon or x/y/w/h, normalised), count (">=2", "<1", "2-4"), for (must hold this long), debounce, time (after, before, days). Actions: log, webhook, slack, mqtt (pip install "openeye-sh[mqtt]"), and shell. Shell actions run an argument list without a shell and only when you pass --allow-shell. cooldown limits how often a rule fires. rules test replays a JSONL file of {ts, objects} lines and prints what would fire; add --execute to really run the actions.
+
+### Connectors
+
+openeye_ai.connectors has an MQTT publisher (MQTTConnector, pip install "openeye-sh[mqtt]") and a ROS 2 bridge (ROS2DetectionBridge) that publishes vision_msgs/Detection2DArray. The ROS 2 bridge needs rclpy and vision_msgs from a sourced ROS 2 install; without them it raises a clear error, or runs in dry-run mode for testing.
+
+### Visual redaction
+
+```bash
+openeye govern redact photo.jpg -o photo.redacted.jpg
+openeye govern fetch-face-model
+```
+
+A visual_redaction governance policy blurs faces and license plates before frames leave the device. See Governance API for the YAML.
+
 ### Demos
 
 | Command | Description |

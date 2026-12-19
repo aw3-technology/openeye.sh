@@ -27,7 +27,6 @@ from __future__ import annotations
 
 import hashlib
 import json
-import shlex
 import shutil
 import subprocess
 from dataclasses import asdict, dataclass, field
@@ -248,7 +247,9 @@ def default_train(
             "epochs": str(cfg.epochs),
             "model": cfg.model,
         }
-        argv = [a.format(**ctx) for a in shlex.split(cfg.train_cmd)]
+        from openeye_ai.utils.cmdline import split_command
+
+        argv = [a.format(**ctx) for a in split_command(cfg.train_cmd)]
         proc = subprocess.run(argv, capture_output=True, text=True, timeout=3600 * 12)
         (out_dir / "train.log").write_text(proc.stdout + "\n" + proc.stderr)
         if proc.returncode != 0:

@@ -111,7 +111,7 @@ def test_async_client_httpx_fallback_without_openai():
         client, model = create_async_vlm_client(
             "ollama", "http://localhost:11434/v1", "m"
         )
-    assert isinstance(client, HttpxChatClient) and model == "m"
+    assert isinstance(client.inner, HttpxChatClient) and model == "m"
 
     class _AC:
         def __init__(self, **kw):
@@ -138,7 +138,7 @@ def test_async_client_httpx_fallback_without_openai():
 
 def test_mlx_async_client_shape():
     client, _ = create_async_vlm_client("mlx", "mlx://some/model", "some/model")
-    assert isinstance(client, providers.MLXChatClient)
+    assert isinstance(client.inner, providers.MLXChatClient)
 
 
 def test_split_messages_decodes_data_urls():

@@ -2,7 +2,7 @@
 
 Observations live in ``~/.openeye/memory/observations.db`` (stdlib
 ``sqlite3``). A legacy ``observations.jsonl`` next to it is imported once, on
-first use, and renamed to ``observations.jsonl.migrated``.
+first use; the JSONL file is left untouched.
 
 Two recall paths:
 
@@ -30,9 +30,25 @@ from openeye_ai.schema import Observation, RecallQuery, RecallResult
 
 logger = logging.getLogger(__name__)
 
-DEFAULT_MEMORY_DIR = OPENEYE_HOME / "memory"
+DEFAULT_MEMORY_DIR = OPENEYE_HOME / "memory"  # import-time value; see _default_db_path
 DEFAULT_MEMORY_PATH = DEFAULT_MEMORY_DIR / "observations.db"
 LEGACY_JSONL_NAME = "observations.jsonl"
+
+
+def _default_db_path() -> Path:
+    """``<OPENEYE_HOME>/memory/observations.db``, read at call time.
+
+    ``OPENEYE_MEMORY_DB`` overrides the full path.
+    """
+    import os
+
+    from openeye_ai import config
+
+    env = os.environ.get("OPENEYE_MEMORY_DB", "").strip()
+    if env:
+        return Path(env)
+    return Path(config.OPENEYE_HOME) / "memory" / "observations.db"
+
 
 _TIME_RANGES = {
     "last_5m": timedelta(minutes=5),
@@ -126,24 +142,39 @@ class ObservationMemoryStore:
     """
 
     def __init__(self, path: str | Path | None = None, embedder=None) -> None:
-        p = Path(path) if path else DEFAULT_MEMORY_PATH
+        # No explicit path: resolve ~/.openeye lazily (at first use) from
+        # openeye_ai.config.OPENEYE_HOME, so a test or OPENEYE_HOME override
+        # set after import is honoured and module-level stores never touch
+        # the real home directory at import time.
+        self._explicit = path is not None
+        self._set_paths(Path(path) if path is not None else _default_db_path())
+        self._embedder = embedder
+        self._conn: sqlite3.Connection | None = None
+        self._lock = threading.RLock()
+        self._vec_enabled: bool | None = None
+
+    def _set_paths(self, p: Path) -> None:
         if p.suffix == ".jsonl":
             self.legacy_path: Path | None = p
             p = p.with_suffix(".db")
         else:
             self.legacy_path = p.with_name(LEGACY_JSONL_NAME)
         self.path = p
-        self.path.parent.mkdir(parents=True, exist_ok=True)
-        self._embedder = embedder
-        self._conn: sqlite3.Connection | None = None
-        self._lock = threading.RLock()
-        self._vec_enabled: bool | None = None
 
     # ── connection / migration ─────────────────────────────────────
 
     def _db(self) -> sqlite3.Connection:
+        if not self._explicit:
+            current = _default_db_path()
+            if current != self.path:
+                if self._conn is not None:
+                    self._conn.close()
+                    self._conn = None
+                self._vec_enabled = None
+                self._set_paths(current)
         if self._conn is None:
-            conn = sqlite3.connect(self.path, check_same_thread=False)
+            self.path.parent.mkdir(parents=True, exist_ok=True)
+            conn = sqlite3.connect(str(self.path), check_same_thread=False)
             conn.row_factory = sqlite3.Row
             conn.execute("PRAGMA journal_mode=WAL")
             conn.executescript(_SCHEMA)
@@ -152,36 +183,54 @@ class ObservationMemoryStore:
         return self._conn
 
     def _migrate_jsonl(self) -> None:
+        """Import a legacy observations.jsonl once.
+
+        Non-destructive: the JSONL file is never moved or deleted. The import
+        runs in one transaction and is committed (and marked done in ``meta``)
+        only after the rows are verified in the database.
+        """
         legacy = self.legacy_path
         if legacy is None or not legacy.exists():
             return
         conn = self._conn
         assert conn is not None
-        done = conn.execute(
-            "SELECT value FROM meta WHERE key = ?", (f"migrated:{legacy.name}",)
-        ).fetchone()
-        if done:
+        key = f"migrated:{legacy.name}"
+        if conn.execute("SELECT value FROM meta WHERE key = ?", (key,)).fetchone():
             return
-        count = 0
-        for line in legacy.read_text(encoding="utf-8").splitlines():
-            line = line.strip()
-            if not line:
-                continue
-            try:
-                self._insert(Observation.model_validate_json(line), embed=False)
-                count += 1
-            except Exception as e:  # skip corrupt lines, keep the rest
-                logger.warning("Skipping unreadable memory line: %s", e)
-        conn.execute(
-            "INSERT OR REPLACE INTO meta(key, value) VALUES (?, ?)",
-            (f"migrated:{legacy.name}", str(count)),
-        )
-        conn.commit()
+        ids: list[str] = []
         try:
-            legacy.rename(legacy.with_name(legacy.name + ".migrated"))
-        except OSError:
-            pass
-        logger.info("Migrated %d observations from %s", count, legacy)
+            for line in legacy.read_text(encoding="utf-8").splitlines():
+                line = line.strip()
+                if not line:
+                    continue
+                try:
+                    obs = Observation.model_validate_json(line)
+                except Exception as e:  # skip corrupt lines, keep the rest
+                    logger.warning("Skipping unreadable memory line: %s", e)
+                    continue
+                self._insert(obs, embed=False)
+                ids.append(obs.id)
+            found = 0
+            for i in range(0, len(ids), 500):
+                chunk = ids[i : i + 500]
+                ph = ",".join("?" for _ in chunk)
+                found += conn.execute(
+                    f"SELECT COUNT(*) FROM observations WHERE id IN ({ph})", chunk
+                ).fetchone()[0]
+            if found != len(set(ids)):
+                raise RuntimeError(f"verified {found} of {len(set(ids))} rows")
+            conn.execute(
+                "INSERT OR REPLACE INTO meta(key, value) VALUES (?, ?)",
+                (key, str(len(ids))),
+            )
+            conn.commit()
+        except Exception:
+            conn.rollback()
+            logger.exception(
+                "Memory migration from %s failed; JSONL left as is", legacy
+            )
+            return
+        logger.info("Imported %d observations from %s (file kept)", len(ids), legacy)
 
     def close(self) -> None:
         with self._lock:

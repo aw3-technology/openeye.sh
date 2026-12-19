@@ -88,12 +88,16 @@ openeye run yolov8 photo.jpg | jq '.objects[] | select(.confidence > 0.8)'
 openeye watch -m yolov8 -c 0                       # terminal UI with detections (needs [camera])
 openeye watch -m yolov8,depth-anything -c 0 --demo # multi-model, pre-warmed
 openeye watch -m yolov8 --video clip.mp4 --safety  # video file fallback + Safety Guardian overlay
+openeye watch -m yolov8 --rules rules.yaml         # fire webhook / Slack / MQTT actions from YAML rules
 ```
+
+Rules (`rules.yaml`): each rule has `when` (`class`, `min_confidence`, `zone`, `count`, `for`, `debounce`, `time`), `cooldown`, and `actions` (`log`, `webhook`, `slack`, `mqtt`, `shell`). Shell actions only run with `--allow-shell`. Dry-run a file against recorded events with `openeye rules test rules.yaml --events sample.jsonl`.
 
 ## Serve over HTTP/WebSocket
 
 ```bash
 openeye serve yolov8 --port 8000 --demo   # foreground; background it if you need the shell
+openeye serve yolov8 --vlm-provider ollama --vlm-model qwen2.5vl   # VLM routes on a local model, no key
 openeye health                            # check it (uses OPENEYE_SERVER_URL, default http://localhost:8000)
 ```
 
@@ -140,6 +144,8 @@ openeye fleet agent --device-id <id> --api-key oek_...   # run on the device
 
 Deployment strategies: `canary`, `rolling`, `blue_green`, `all_at_once`.
 
+Gated canary with automatic rollback: `openeye fleet rollout yolov8 --version v2.1.0 --canary 10 --step 25 --interval 30m --gate latency_ms<=80 --watch` (see `references/fleet.md`).
+
 ## Perception Pipeline
 
 Multi-stage processing: detection -> depth -> tracking -> 3D -> scene graph -> safety -> change detection. See `references/perception-pipeline.md`.
@@ -148,7 +154,16 @@ Multi-stage processing: detection -> depth -> tracking -> 3D -> scene graph -> s
 - 3D position estimation from 2D detections + depth
 - Scene graphs with spatial relations (ON, UNDER, NEAR, LEFT_OF)
 - Safety guardian with zone-based awareness and emergency halt
-- Agent loop: `openeye agent run --goal "monitor the scene"`
+- Agent loop: `openeye agent run --goal "monitor the scene"` (`--vlm-provider ollama|llamacpp|mlx` keeps it offline)
+- Memory: `openeye agent recall "when was the red mug last seen?"` searches the local SQLite memory
+- Privacy: a `visual_redaction` governance policy (preset `privacy_redaction`) blurs faces and license plates before frames leave the device; try it with `openeye govern redact photo.jpg`
+
+## MLOps
+
+```bash
+openeye mlops loop yolov8 --dry-run          # feedback -> dataset -> train -> evaluate -> promote-if-better
+openeye mlops autolabel ./images --prompt "mug, laptop" --out dataset/ --review   # needs: openeye pull grounding-dino
+```
 
 ## MCP
 

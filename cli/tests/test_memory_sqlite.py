@@ -56,8 +56,8 @@ def test_migrates_legacy_jsonl(tmp_path):
         tmp_path / "observations.db", embedder=HashingEmbedder()
     )
     assert store.count() == 2
-    assert not legacy.exists()
-    assert (tmp_path / "observations.jsonl.migrated").exists()
+    # non-destructive: the JSONL is kept byte-for-byte
+    assert legacy.read_text().count("\n") == 4
     # second open does not duplicate
     store.close()
     again = ObservationMemoryStore(
@@ -133,3 +133,35 @@ def test_semantic_recall_query_compat(tmp_path):
     assert s.recall(RecallQuery(query="desk")).total_matches == 1
     s.clear()
     assert s.count() == 0 and s.known_labels() == []
+
+
+def test_default_path_follows_openeye_home(tmp_openeye_home, monkeypatch):
+    """Module-level stores resolve the home dir at use time, never at import."""
+    monkeypatch.delenv("OPENEYE_MEMORY_DB", raising=False)
+    store = ObservationMemoryStore(embedder=HashingEmbedder())
+    store.store(_obs(1, ["cup"], "cup"))
+    assert store.path == tmp_openeye_home / "memory" / "observations.db"
+    assert store.path.exists()
+    store.close()
+
+
+def test_failed_migration_rolls_back_and_keeps_jsonl(tmp_path, monkeypatch):
+    legacy = tmp_path / "observations.jsonl"
+    legacy.write_text(_obs(1, ["cup"], "cup").model_dump_json() + "\n")
+    original = legacy.read_bytes()
+
+    def boom(self, obs, embed=True):
+        raise RuntimeError("disk full")
+
+    monkeypatch.setattr(ObservationMemoryStore, "_insert", boom)
+    store = ObservationMemoryStore(
+        tmp_path / "observations.db", embedder=HashingEmbedder()
+    )
+    assert store.count() == 0
+    assert legacy.read_bytes() == original
+    monkeypatch.undo()
+    store.close()
+    again = ObservationMemoryStore(
+        tmp_path / "observations.db", embedder=HashingEmbedder()
+    )
+    assert again.count() == 1  # retried on next open since it never committed

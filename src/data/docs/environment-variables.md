@@ -14,6 +14,13 @@ Read by the openeye command. URLs have no trailing /v1; the CLI appends paths it
 | OPENEYE_FLEET_URL | http://localhost:8001 | openeye fleet ... and the fleet agent --server default |
 | OPENEYE_TOKEN | — | openeye fleet ... — Better Auth session token for the control plane |
 | OPENEYE_DEVICE_API_KEY | — | openeye fleet agent — the device's oek_ key |
+| OPENEYE_HOME | ~/.openeye | Where models, memory, MLOps state and config live; point it at a temp dir for tests or sandboxes |
+| OPENEYE_MEMORY_DB | $OPENEYE_HOME/memory/observations.db | Agent memory database |
+| OPENEYE_MEMORY_EMBEDDER | auto | Memory recall embedder: auto, hash, sentence-transformers or clip |
+| OPENEYE_VLM_PROVIDER | — | Force a VLM provider: ollama, llamacpp, mlx, nebius, openrouter (set by --vlm-provider) |
+| OLLAMA_BASE_URL / OLLAMA_HOST | http://localhost:11434 | Ollama server for --vlm-provider ollama |
+| LLAMACPP_BASE_URL | http://localhost:8080/v1 | llama.cpp server for --vlm-provider llamacpp |
+| OPENEYE_GOVERNANCE_CONFIG | — | Governance YAML whose visual_redaction policy applies to outgoing frames outside openeye serve |
 
 Every --server option overrides the matching URL for one command. The govern commands work on the local engine unless you pass --server.
 
@@ -39,6 +46,7 @@ The provider is picked from the model ID: a lowercase org (qwen/qwen3.5-9b) or a
 | CORS_ORIGINS | http://localhost:5173, http://localhost:3000, http://localhost:8080, https://openeye.sh, https://www.openeye.sh | Comma-separated allowed browser origins; replaces the default list |
 | FLEET_RATE_LIMIT | 120 | Requests per client IP per 60 s window on fleet endpoints (/health and /v1 exempt) |
 | FLEET_OFFLINE_SWEEP_INTERVAL | 30 | Seconds between sweeps that mark silent devices offline; 0 or less disables it |
+| FLEET_ROLLOUT_SWEEP_INTERVAL | 60 | Seconds between checks of in-progress canary rollouts (advance, finish or roll back); 0 or less disables it |
 | CRED_API_KEY | — | Enables Cred credit checks on the control plane's /v1 routes; unset disables credits |
 | CRED_API_BASE | Cred's hosted API | Cred API base URL |
 | CRED_CREDIT_TYPE_ID | — | Cred credit type to charge |

@@ -80,6 +80,23 @@ _OUTRO = r"""
 | `OPENEYE_FLEET_URL` | Fleet control plane URL (default: `http://localhost:8001`) |
 | `OPENEYE_TOKEN` | Auth token for `openeye fleet ...` |
 | `OPENEYE_SERVER_API_KEY` | When set on `openeye serve`, the only key `/v1/*` accepts |
+| `OPENEYE_HOME` | Local state directory (default `~/.openeye`): models, memory DB, MLOps state |
+| `OPENEYE_VLM_PROVIDER` | Local VLM for `serve` / `agent`: `ollama`, `llamacpp`, `mlx` (same as `--vlm-provider`) |
+| `OLLAMA_BASE_URL`, `LLAMACPP_BASE_URL` | Local VLM servers (defaults `http://localhost:11434/v1`, `http://localhost:8080/v1`) |
+| `OPENEYE_MEMORY_EMBEDDER` | `agent recall` embedder: `auto`, `hash`, `sentence-transformers`, `clip` |
+| `OPENEYE_GOVERNANCE_CONFIG` | Governance YAML whose `visual_redaction` policy blurs outgoing frames |
+
+## Workflows
+
+```bash
+openeye agent recall "when was the red mug last seen?"          # local SQLite memory
+openeye agent run -m yolov8 --vlm-provider ollama               # fully offline agent
+openeye rules test rules.yaml --events sample.jsonl             # then: openeye watch --rules rules.yaml
+openeye mlops loop yolov8 --dry-run                             # feedback -> train -> promote-if-better
+openeye mlops autolabel ./images -p "mug, laptop" -o dataset/   # Grounding DINO -> YOLO dataset
+openeye fleet rollout yolov8 -v 2.1.0 --canary 10 --step 25 --interval 30m --gate latency_ms<=80
+openeye govern redact photo.jpg                                 # privacy_redaction preset
+```
 
 ## Piping & composition
 ```bash

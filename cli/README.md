@@ -70,6 +70,37 @@ openeye api usage --days 7
 | `OPENEYE_SERVER_API_KEY` | — | `openeye serve`: if set, `/v1/*` only accepts this key |
 | `CORS_ORIGINS` | openeye.sh + localhost dev ports | `openeye serve` allowed origins |
 | `OPENROUTER_API_KEY` / `NEBIUS_API_KEY` | — | VLM features of `openeye serve` and `vlm-demo` |
+| `OPENEYE_HOME` | `~/.openeye` | Local state (models, memory DB, MLOps); point at a temp dir for tests |
+| `OPENEYE_VLM_PROVIDER` | — | `ollama`, `llamacpp` or `mlx` for a local VLM (same as `--vlm-provider`) |
+| `OPENEYE_MEMORY_EMBEDDER` | `auto` | Agent memory embedder: `auto`, `hash`, `sentence-transformers`, `clip` |
+| `OPENEYE_GOVERNANCE_CONFIG` | — | Governance YAML whose `visual_redaction` policy blurs outgoing frames |
+
+## More commands
+
+```bash
+# Agent memory (local SQLite, semantic + time-aware)
+openeye agent recall "when was the red mug last seen?"
+
+# Fully offline agent / server with a local VLM
+openeye agent run --model yolov8 --vlm-provider ollama --vlm-model qwen2.5vl
+openeye serve yolov8 --vlm-provider llamacpp
+
+# Rules: YAML conditions -> webhook / Slack / MQTT / shell (opt-in) actions
+openeye rules test rules.yaml --events sample.jsonl
+openeye watch --models yolov8 --rules rules.yaml
+
+# MLOps: feedback -> dataset -> train -> evaluate -> promote-if-better
+openeye mlops loop yolov8 --dry-run
+openeye mlops autolabel ./images --prompt "mug, laptop" --out dataset/ --review
+
+# Fleet: canary rollout with metric gates and automatic rollback
+openeye fleet rollout yolov8 --version 2.1.0 --canary 10 --step 25 --interval 30m --gate latency_ms<=80 --watch
+
+# Privacy: blur faces / plates before frames leave the device
+openeye govern redact photo.jpg
+```
+
+Optional extras: `openeye-sh[mqtt]` for MQTT actions and the MQTT connector. The ROS 2 bridge uses `rclpy` / `vision_msgs` from a sourced ROS 2 install. MLX needs `mlx-vlm`; semantic memory gets better with `sentence-transformers` or `sqlite-vec` installed, and works without them.
 
 ## Features
 
@@ -81,6 +112,9 @@ openeye api usage --days 7
 - **Fleet management** — `openeye fleet` client and device agent for the self-hosted fleet control plane
 - **Agentic loop** — continuous perception + reasoning + planning pipeline
 - **Safety guardian** — configurable safety zone monitoring for robotics
+- **Rules engine** — YAML triggers and actions for `openeye watch`
+- **Local VLMs** — Ollama, llama.cpp and MLX for fully offline reasoning
+- **Privacy redaction** — governance policy that blurs faces and license plates in outgoing frames
 
 ## Links
 

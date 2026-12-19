@@ -12,12 +12,13 @@ from __future__ import annotations
 import json
 import logging
 import os
-import shlex
 import string
 import subprocess
 from typing import Any
 
 from openeye_ai.rules.engine import Firing, RulesError
+from openeye_ai.utils.cmdline import split_command
+from openeye_ai.utils.redaction import redact_outgoing
 
 logger = logging.getLogger(__name__)
 
@@ -98,7 +99,7 @@ def run_action(action: dict, firing: Firing, *, allow_shell: bool = False) -> di
             return {"type": t, "ok": True, "detail": text}
 
         if t == "webhook":
-            body = firing.to_dict()
+            body = redact_outgoing(firing.to_dict())
             if action.get("body"):
                 body = json.loads(render(json.dumps(action["body"]), ctx))
             r = httpx.request(
@@ -129,7 +130,7 @@ def run_action(action: dict, firing: Firing, *, allow_shell: bool = False) -> di
             payload_s = (
                 render(action["payload"], ctx)
                 if action.get("payload")
-                else json.dumps(firing.to_dict())
+                else json.dumps(redact_outgoing(firing.to_dict()))
             )
             mqtt_publish(
                 render(action["topic"], ctx),
@@ -152,7 +153,7 @@ def run_action(action: dict, firing: Firing, *, allow_shell: bool = False) -> di
                     "detail": "shell actions are disabled (pass --allow-shell)",
                 }
             cmd = action["command"]
-            argv = cmd if isinstance(cmd, list) else shlex.split(str(cmd))
+            argv = split_command(cmd if isinstance(cmd, list) else str(cmd))
             argv = [render(a, ctx) for a in argv]
             env = {
                 **os.environ,

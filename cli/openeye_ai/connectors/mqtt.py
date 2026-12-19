@@ -107,7 +107,9 @@ class MQTTConnector:
         logger.info("MQTT connector -> %s:%d %s", self.host, self.port, self.topic)
 
     def _send(self, topic: str, payload: dict, retain: bool | None = None) -> None:
-        data = json.dumps(payload, default=str)
+        from openeye_ai.utils.redaction import redact_outgoing
+
+        data = json.dumps(redact_outgoing(payload), default=str)
         if self._client is not None:
             self._client.publish(
                 topic,
