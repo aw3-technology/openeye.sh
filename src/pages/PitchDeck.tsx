@@ -14,7 +14,7 @@ export default function PitchDeck() {
         path="/pitch-deck"
         noindex
       />
-      <DeckPlayer slides={pitchSlides} pdfHref="/downloads/openeye-pitch-deck.pdf" printable />
+      <DeckPlayer slides={pitchSlides} pdfHref="/downloads/openeye-pitch-deck.pdf" printable className="pd-stage" />
     </>
   );
 }

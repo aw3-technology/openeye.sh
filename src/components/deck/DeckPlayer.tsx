@@ -27,10 +27,11 @@ interface DeckPlayerProps {
   pdfHref?: string;
   /** Also lay out every slide for printing, one 1920x1080 page each. */
   printable?: boolean;
+  className?: string;
 }
 
 /** Full-screen slide player: arrows/space to move, G for the grid, F for fullscreen. */
-export function DeckPlayer({ slides, pdfHref, printable = false }: DeckPlayerProps) {
+export function DeckPlayer({ slides, pdfHref, printable = false, className = "" }: DeckPlayerProps) {
   const [current, setCurrent] = useState(0);
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [showGrid, setShowGrid] = useState(false);
@@ -126,7 +127,7 @@ export function DeckPlayer({ slides, pdfHref, printable = false }: DeckPlayerPro
     )}
     <div
       ref={containerRef}
-      className="fixed inset-0 bg-background flex flex-col select-none print:hidden"
+      className={`fixed inset-0 bg-background text-foreground flex flex-col select-none print:hidden ${className}`}
       style={{ cursor: isFullscreen && !showControls ? "none" : undefined }}
     >
       {/* Top bar */}

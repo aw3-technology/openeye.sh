@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import contextlib
+import sys
 import time
 from pathlib import Path
 from typing import Any
@@ -96,6 +98,11 @@ COCO_CLASSES = {
 }
 
 
+def _logs_to_stderr() -> contextlib.redirect_stdout:
+    """rfdetr logs to stdout, which would corrupt `openeye run` JSON and the MCP stdio stream."""
+    return contextlib.redirect_stdout(sys.stderr)
+
+
 class Adapter(ModelAdapter):
     def __init__(self) -> None:
         self._model = None
@@ -106,16 +113,19 @@ class Adapter(ModelAdapter):
 
         model_dir.mkdir(parents=True, exist_ok=True)
         # Trigger download
-        RFDETRBase()
+        with _logs_to_stderr():
+            RFDETRBase()
 
     def _do_load(self, model_dir: Path) -> None:
         from rfdetr import RFDETRBase
 
-        self._model = RFDETRBase()
+        with _logs_to_stderr():
+            self._model = RFDETRBase()
 
     def _do_predict(self, image: Image.Image) -> dict[str, Any]:
         start = time.perf_counter()
-        detections = self._model.predict(image)
+        with _logs_to_stderr():
+            detections = self._model.predict(image)
         elapsed = (time.perf_counter() - start) * 1000
 
         w_img, h_img = image.size

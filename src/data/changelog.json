@@ -1,11 +1,14 @@
 [
   {
-    "version": "unreleased",
-    "unreleased": true,
-    "date": "2026-12-01",
-    "title": "Email confirmation and password reset",
-    "description": "Live on openeye.sh; no CLI changes.",
+    "version": "0.3.2",
+    "date": "2026-12-19",
+    "title": "openeye serve works from a pip install, hosted detection on RF-DETR Nano, password reset",
+    "tag": "latest",
+    "description": "The CLI fixes below ship in openeye-sh 0.3.2 on PyPI; the other changes are live on openeye.sh.",
     "changes": [
+      { "type": "fixed", "text": "`openeye serve` works from a pip, pipx or uvx install. In 0.3.1 and earlier it stopped with \"Cannot find backend/src/perception\" outside a source checkout" },
+      { "type": "fixed", "text": "`openeye run rfdetr` returns class names such as `person` instead of numeric ids, and the library's log lines no longer end up in the JSON" },
+      { "type": "fixed", "text": "Installs skip opentelemetry-api 1.46.0, which made every `openeye serve` request fail" },
       { "type": "added", "text": "Forgot your password? Request a reset link from the sign-in page; it works for one hour and signs out your other sessions" },
       { "type": "changed", "text": "Hosted detection (`POST /v1/detect`, `openeye_api_detect`) now runs RF-DETR Nano, which is licensed under Apache 2.0, instead of YOLOv8 Nano. The response format is the same, but `model` is now `rfdetr-nano` and confidence scores differ, so recheck any threshold you tuned" },
       { "type": "changed", "text": "New email and password accounts confirm their address before signing in; an unconfirmed sign-in sends a fresh link" },
@@ -17,7 +20,6 @@
     "version": "0.3.1",
     "date": "2026-12-01",
     "title": "Remote MCP server, MCP registry listing, Windows support and hosted API fixes",
-    "tag": "latest",
     "description": "The CLI and MCP server changes below ship in openeye-sh 0.3.1 on PyPI; the hosted changes were already live on openeye.sh.",
     "changes": [
       { "type": "added", "text": "`openeye-mcp` is published to the official MCP registry as `io.github.aw3-technology/openeye`, and openeye.sh serves a `/.well-known/mcp.json` manifest" },

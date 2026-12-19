@@ -4,6 +4,7 @@ import { describe, expect, it } from "vitest";
 import { contentHash } from "../../../../scripts/plan-hash.mjs";
 import { deckSources } from "@/pages/pitch/slides";
 import { citedSources } from "../citations";
+import { edgeSoftware2026, visionMarket2026 } from "../facts";
 import { byYear, runScenario, scenarios, shared, type ScenarioId } from "../model";
 import { sources } from "../sources";
 
@@ -24,8 +25,8 @@ describe("plan sources", () => {
   it("lists on the deck's last slide exactly what the slides cite", () => {
     const read = (f: string) => fs.readFileSync(path.join(root, f), "utf8");
     const used = new Set([...read("src/pages/pitch/slides.tsx").matchAll(/<S id="([^"]+)"/g)].map((m) => m[1]));
-    // The market and price charts cite their own rows.
-    for (const m of read("src/data/plan/facts.ts").matchAll(/source: "([^"]+)"/g)) used.add(m[1]);
+    // The market chart cites its own rows.
+    for (const e of [...visionMarket2026, ...edgeSoftware2026]) used.add(e.source);
     expect([...deckSources].sort()).toEqual([...used].sort());
   });
 });
