@@ -138,3 +138,9 @@ app.command("server-config-set")(server_config_set)
 from openeye_ai.commands.docs import docs
 
 app.command("docs")(docs)
+
+# ── Rules (triggers & actions) ───────────────────────────────────
+
+from openeye_ai.commands.rules_cli import rules_app
+
+app.add_typer(rules_app, name="rules")

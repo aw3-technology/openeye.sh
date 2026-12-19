@@ -41,6 +41,12 @@ def watch(
     demo: bool = typer.Option(
         False, "--demo", help="Demo mode: warm up models for zero cold-start"
     ),
+    rules: str | None = typer.Option(
+        None, "--rules", help="Rules YAML: trigger webhooks/Slack/MQTT on detections"
+    ),
+    allow_shell: bool = typer.Option(
+        False, "--allow-shell", help="Allow shell actions in --rules"
+    ),
 ) -> None:
     """Live camera feed with real-time detections displayed in terminal."""
     if camera < 0:
@@ -71,6 +77,10 @@ def watch(
         raise KeyboardInterrupt
 
     signal.signal(signal.SIGTERM, _sigterm_handler)
+
+    from openeye_ai.rules.hook import make_rules_hook
+
+    rules_hook = make_rules_hook(rules, allow_shell=allow_shell)
 
     cam, source_label = open_input_source(camera, video)
 
@@ -116,6 +126,7 @@ def watch(
                     adapters, frame, rich_escape
                 )
                 total_detections += len(all_rows)
+                rules_hook(all_objects)
                 if total_inference_ms > 0:
                     latency_samples.append(total_inference_ms)
 
