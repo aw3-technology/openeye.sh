@@ -39,7 +39,9 @@ def validate_action(action: dict) -> None:
     if t == "webhook" and not action.get("url"):
         raise RulesError("webhook action needs 'url'")
     if t == "slack" and not (
-        action.get("webhook_url") or action.get("url") or os.environ.get("SLACK_WEBHOOK_URL")
+        action.get("webhook_url")
+        or action.get("url")
+        or os.environ.get("SLACK_WEBHOOK_URL")
     ):
         raise RulesError("slack action needs 'webhook_url' (or SLACK_WEBHOOK_URL)")
     if t == "mqtt" and not action.get("topic"):

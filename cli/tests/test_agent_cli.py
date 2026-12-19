@@ -177,9 +177,7 @@ def test_agent_recall_success():
     mock_response.raise_for_status = MagicMock()
 
     with patch("httpx.request", return_value=mock_response):
-        result = runner.invoke(
-            agent_app, ["recall", "person", "--server", "http://x"]
-        )
+        result = runner.invoke(agent_app, ["recall", "person", "--server", "http://x"])
     assert result.exit_code == 0
     assert "person holding tool" in result.output
 
@@ -191,9 +189,7 @@ def test_agent_recall_no_results():
     mock_response.raise_for_status = MagicMock()
 
     with patch("httpx.request", return_value=mock_response):
-        result = runner.invoke(
-            agent_app, ["recall", "nothing", "--server", "http://x"]
-        )
+        result = runner.invoke(agent_app, ["recall", "nothing", "--server", "http://x"])
     assert result.exit_code == 0
     assert "No matching" in result.output
 
@@ -210,7 +206,9 @@ def test_agent_recall_local_db(tmp_path):
             tick=7,
             scene_summary="red mug on desk",
             detections=[
-                DetectedObject(label="mug", confidence=0.9, bbox=BBox(x=0, y=0, w=1, h=1))
+                DetectedObject(
+                    label="mug", confidence=0.9, bbox=BBox(x=0, y=0, w=1, h=1)
+                )
             ],
         )
     )

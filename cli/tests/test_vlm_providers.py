@@ -44,7 +44,9 @@ def test_resolve_ollama_defaults():
 
 def test_resolve_ollama_host_env(monkeypatch):
     monkeypatch.setenv("OLLAMA_HOST", "0.0.0.0:11500")
-    assert resolve_vlm_provider("ollama", "llava").base_url == "http://localhost:11500/v1"
+    assert (
+        resolve_vlm_provider("ollama", "llava").base_url == "http://localhost:11500/v1"
+    )
 
 
 def test_resolve_llamacpp_and_mlx_and_aliases():
@@ -106,7 +108,9 @@ def test_mlx_caller_without_package():
 
 def test_async_client_httpx_fallback_without_openai():
     with patch.dict(sys.modules, {"openai": None}):
-        client, model = create_async_vlm_client("ollama", "http://localhost:11434/v1", "m")
+        client, model = create_async_vlm_client(
+            "ollama", "http://localhost:11434/v1", "m"
+        )
     assert isinstance(client, HttpxChatClient) and model == "m"
 
     class _AC:
@@ -125,7 +129,9 @@ def test_async_client_httpx_fallback_without_openai():
 
     with patch("httpx.AsyncClient", _AC):
         out = asyncio.run(
-            client.chat.completions.create(model="m", messages=[], max_tokens=5, timeout=3)
+            client.chat.completions.create(
+                model="m", messages=[], max_tokens=5, timeout=3
+            )
         )
     assert out.choices[0].message.content == "async ok"
 
@@ -143,7 +149,10 @@ def test_split_messages_decodes_data_urls():
                 "role": "user",
                 "content": [
                     {"type": "text", "text": "describe"},
-                    {"type": "image_url", "image_url": {"url": f"data:image/png;base64,{png}"}},
+                    {
+                        "type": "image_url",
+                        "image_url": {"url": f"data:image/png;base64,{png}"},
+                    },
                 ],
             }
         ]
@@ -163,7 +172,13 @@ def test_agent_loop_offline_with_ollama(tmp_path, fake_camera):
 
     adapter = MagicMock()
     adapter.predict.return_value = {
-        "objects": [{"label": "mug", "confidence": 0.9, "bbox": {"x": 0, "y": 0, "w": 0.1, "h": 0.1}}]
+        "objects": [
+            {
+                "label": "mug",
+                "confidence": 0.9,
+                "bbox": {"x": 0, "y": 0, "w": 0.1, "h": 0.1},
+            }
+        ]
     }
     reply = "THOUGHT: a mug\nACTION: continue monitoring\nPLAN:\n1. watch mug\nPLAN_CHANGED: yes"
     with patch("httpx.post", return_value=_resp(reply)):
@@ -173,7 +188,9 @@ def test_agent_loop_offline_with_ollama(tmp_path, fake_camera):
             camera=fake_camera,
             hz=50,
             llm_call=call,
-            memory_store=ObservationMemoryStore(tmp_path / "m.db", embedder=HashingEmbedder()),
+            memory_store=ObservationMemoryStore(
+                tmp_path / "m.db", embedder=HashingEmbedder()
+            ),
         )
         events = []
 

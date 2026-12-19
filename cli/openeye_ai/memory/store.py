@@ -207,7 +207,10 @@ class ObservationMemoryStore:
         if embed:
             try:
                 vec = self.embedder.embed([observation_text(observation)])[0]
-                emb_name, emb_blob = self.embedder.name, vec.astype(np.float32).tobytes()
+                emb_name, emb_blob = (
+                    self.embedder.name,
+                    vec.astype(np.float32).tobytes(),
+                )
             except Exception as e:  # embedding is best-effort; recall re-embeds
                 logger.warning("Embedding failed: %s", e)
         conn.execute(
@@ -228,7 +231,9 @@ class ObservationMemoryStore:
                 emb_blob,
             ),
         )
-        conn.execute("DELETE FROM observation_labels WHERE obs_id = ?", (observation.id,))
+        conn.execute(
+            "DELETE FROM observation_labels WHERE obs_id = ?", (observation.id,)
+        )
         best: dict[str, float] = {}
         for d in observation.detections:
             key = d.label.lower()
@@ -254,7 +259,11 @@ class ObservationMemoryStore:
 
     def _load_all(self) -> list[Observation]:
         with self._lock:
-            rows = self._db().execute("SELECT data FROM observations ORDER BY seq").fetchall()
+            rows = (
+                self._db()
+                .execute("SELECT data FROM observations ORDER BY seq")
+                .fetchall()
+            )
         return [self._row_obs(r) for r in rows]
 
     def count(self) -> int:
@@ -263,9 +272,11 @@ class ObservationMemoryStore:
 
     def known_labels(self) -> list[str]:
         with self._lock:
-            rows = self._db().execute(
-                "SELECT DISTINCT label FROM observation_labels"
-            ).fetchall()
+            rows = (
+                self._db()
+                .execute("SELECT DISTINCT label FROM observation_labels")
+                .fetchall()
+            )
         return [r[0] for r in rows]
 
     def recall(self, query: RecallQuery) -> RecallResult:
@@ -303,9 +314,13 @@ class ObservationMemoryStore:
     def recall_recent(self, n: int = 5) -> list[Observation]:
         """Return the last N observations, oldest first."""
         with self._lock:
-            rows = self._db().execute(
-                "SELECT data FROM observations ORDER BY seq DESC LIMIT ?", (n,)
-            ).fetchall()
+            rows = (
+                self._db()
+                .execute(
+                    "SELECT data FROM observations ORDER BY seq DESC LIMIT ?", (n,)
+                )
+                .fetchall()
+            )
         return [self._row_obs(r) for r in reversed(rows)]
 
     # ── semantic search ────────────────────────────────────────────
@@ -409,9 +424,7 @@ class ObservationMemoryStore:
                 order = np.argsort(-scores)[: limit * 4]
                 scored = [(float(scores[i]), rows[i]) for i in order]
 
-        hits = [
-            MemoryHit(self._row_obs(r), s) for s, r in scored if s >= min_score
-        ]
+        hits = [MemoryHit(self._row_obs(r), s) for s, r in scored if s >= min_score]
         return hits[:limit]
 
     def semantic_recall(self, query: RecallQuery) -> RecallResult:
@@ -419,7 +432,11 @@ class ObservationMemoryStore:
         hits = self.search(
             query.query, limit=max(query.limit, 1) * 4, time_range=query.time_range
         )
-        obs = [h.observation for h in hits if h.observation.significance >= query.significance_min]
+        obs = [
+            h.observation
+            for h in hits
+            if h.observation.significance >= query.significance_min
+        ]
         return RecallResult(
             observations=obs[: query.limit], query=query.query, total_matches=len(obs)
         )

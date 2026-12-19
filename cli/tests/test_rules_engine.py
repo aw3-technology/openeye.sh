@@ -22,7 +22,12 @@ from typer.testing import CliRunner
 
 
 def P(label="person", x=0.1, y=0.4, conf=0.9, **extra):
-    return {"label": label, "confidence": conf, "bbox": {"x": x, "y": y, "w": 0.1, "h": 0.2}, **extra}
+    return {
+        "label": label,
+        "confidence": conf,
+        "bbox": {"x": x, "y": y, "w": 0.1, "h": 0.2},
+        **extra,
+    }
 
 
 DOOR = {"door": [[0, 0], [0.3, 0], [0.3, 1], [0, 1]]}
@@ -30,7 +35,9 @@ LOG = [{"log": {}}]
 
 
 def eng(when, **rule):
-    return RulesEngine({"zones": DOOR, "rules": [{"name": "r", "when": when, "actions": LOG, **rule}]})
+    return RulesEngine(
+        {"zones": DOOR, "rules": [{"name": "r", "when": when, "actions": LOG, **rule}]}
+    )
 
 
 def test_parsers():
@@ -120,7 +127,10 @@ def _firing():
 
 
 def test_render_template():
-    assert render("{count} x {labels} in {zone} {missing}", _firing().context()) == "1 x person in door {missing}"
+    assert (
+        render("{count} x {labels} in {zone} {missing}", _firing().context())
+        == "1 x person in door {missing}"
+    )
 
 
 def test_webhook_and_slack_actions():
@@ -129,7 +139,9 @@ def test_webhook_and_slack_actions():
         r = run_action({"type": "webhook", "url": "http://h/x"}, _firing())
     assert r["ok"] and req.call_args.kwargs["json"]["rule"] == "r"
     with patch("httpx.post", return_value=resp) as post:
-        r = run_action({"type": "slack", "webhook_url": "http://s", "text": "{labels}!"}, _firing())
+        r = run_action(
+            {"type": "slack", "webhook_url": "http://s", "text": "{labels}!"}, _firing()
+        )
     assert r["ok"] and post.call_args.kwargs["json"] == {"text": "person!"}
 
 
@@ -143,8 +155,13 @@ def test_mqtt_action_uses_paho():
     fake_publish = MagicMock()
     paho = MagicMock()
     paho.mqtt.publish = fake_publish
-    with patch.dict(sys.modules, {"paho": paho, "paho.mqtt": paho.mqtt, "paho.mqtt.publish": fake_publish}):
-        r = run_action({"type": "mqtt", "topic": "oe/{rule}", "host": "broker"}, _firing())
+    with patch.dict(
+        sys.modules,
+        {"paho": paho, "paho.mqtt": paho.mqtt, "paho.mqtt.publish": fake_publish},
+    ):
+        r = run_action(
+            {"type": "mqtt", "topic": "oe/{rule}", "host": "broker"}, _firing()
+        )
     assert r["ok"]
     args, kw = fake_publish.single.call_args
     assert args[0] == "oe/r" and kw["hostname"] == "broker"
@@ -152,14 +169,24 @@ def test_mqtt_action_uses_paho():
 
 
 def test_mqtt_without_paho():
-    with patch.dict(sys.modules, {"paho": None, "paho.mqtt": None, "paho.mqtt.publish": None}):
+    with patch.dict(
+        sys.modules, {"paho": None, "paho.mqtt": None, "paho.mqtt.publish": None}
+    ):
         r = run_action({"type": "mqtt", "topic": "t"}, _firing())
     assert not r["ok"] and "paho-mqtt" in r["detail"]
 
 
 def test_shell_action_opt_in(tmp_path):
     out = tmp_path / "out.txt"
-    action = {"type": "shell", "command": [sys.executable, "-c", "import os,sys; open(sys.argv[1],'w').write(os.environ['OPENEYE_LABELS'])", str(out)]}
+    action = {
+        "type": "shell",
+        "command": [
+            sys.executable,
+            "-c",
+            "import os,sys; open(sys.argv[1],'w').write(os.environ['OPENEYE_LABELS'])",
+            str(out),
+        ],
+    }
     assert not run_action(action, _firing())["ok"]
     assert not out.exists()
     assert run_action(action, _firing(), allow_shell=True)["ok"]
@@ -168,7 +195,9 @@ def test_shell_action_opt_in(tmp_path):
 
 def test_hook_runs_actions(tmp_path):
     rules = tmp_path / "r.yaml"
-    rules.write_text("rules:\n  - name: any-person\n    when: {class: person}\n    actions: [{webhook: {url: 'http://h'}}]\n")
+    rules.write_text(
+        "rules:\n  - name: any-person\n    when: {class: person}\n    actions: [{webhook: {url: 'http://h'}}]\n"
+    )
     with patch("httpx.request", return_value=MagicMock(status_code=204)) as req:
         hook = make_rules_hook(str(rules), on_fire=lambda f: None)
         assert hook([P()], ts=1.0)
@@ -179,7 +208,9 @@ def test_hook_runs_actions(tmp_path):
 
 def test_load_events_formats(tmp_path):
     ev = tmp_path / "e.jsonl"
-    ev.write_text('{"ts": 5, "objects": []}\n\n{"timestamp": "2026-01-01T00:00:00Z", "objects": [{"label": "x"}]}\n{"objects": []}\n')
+    ev.write_text(
+        '{"ts": 5, "objects": []}\n\n{"timestamp": "2026-01-01T00:00:00Z", "objects": [{"label": "x"}]}\n{"objects": []}\n'
+    )
     frames = load_events(ev)
     assert frames[0][0] == 5 and frames[1][1][0]["label"] == "x"
     assert frames[2][0] == frames[1][0] + 1

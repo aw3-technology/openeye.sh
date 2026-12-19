@@ -121,7 +121,9 @@ def point_in_polygon(x: float, y: float, poly: list[tuple[float, float]]) -> boo
     for i in range(n):
         xi, yi = poly[i]
         xj, yj = poly[j]
-        if (yi > y) != (yj > y) and x < (xj - xi) * (y - yi) / ((yj - yi) or 1e-12) + xi:
+        if (yi > y) != (yj > y) and x < (xj - xi) * (y - yi) / (
+            (yj - yi) or 1e-12
+        ) + xi:
             inside = not inside
         j = i
     return inside
@@ -227,7 +229,7 @@ def _build_rule(i: int, spec: dict, zones: dict) -> Rule:
             a = {a: {}}
         if not isinstance(a, dict) or len(a) != 1:
             raise RulesError(f"Rule {name!r}: each action is {{type: {{...}}}}")
-        (atype, cfg), = a.items()
+        ((atype, cfg),) = a.items()
         if atype not in ACTION_TYPES:
             raise RulesError(
                 f"Rule {name!r}: unknown action {atype!r} ({', '.join(ACTION_TYPES)})"

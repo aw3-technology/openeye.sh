@@ -19,8 +19,16 @@ RESULT = {
     "model": "yolov8",
     "image": {"width": 640, "height": 480},
     "objects": [
-        {"label": "person", "confidence": 0.9, "bbox": {"x": 0.25, "y": 0.5, "w": 0.5, "h": 0.25}},
-        {"label": "mug", "confidence": 0.6, "bbox": {"x": 0.0, "y": 0.0, "w": 0.1, "h": 0.1}},
+        {
+            "label": "person",
+            "confidence": 0.9,
+            "bbox": {"x": 0.25, "y": 0.5, "w": 0.5, "h": 0.25},
+        },
+        {
+            "label": "mug",
+            "confidence": 0.6,
+            "bbox": {"x": 0.0, "y": 0.0, "w": 0.1, "h": 0.1},
+        },
     ],
 }
 
@@ -47,7 +55,11 @@ def _fake_ros(humble: bool):
 
     class Det:
         def __init__(self):
-            center = _NS(position=_NS(x=0.0, y=0.0), theta=0.0) if humble else _NS(x=0.0, y=0.0, theta=0.0)
+            center = (
+                _NS(position=_NS(x=0.0, y=0.0), theta=0.0)
+                if humble
+                else _NS(x=0.0, y=0.0, theta=0.0)
+            )
             self.header = None
             self.bbox = _NS(center=center, size_x=0.0, size_y=0.0)
             self.results = []
@@ -70,7 +82,11 @@ def _fake_ros(humble: bool):
     std = types.ModuleType("std_msgs.msg")
     std.Header = Header
     vm = types.ModuleType("vision_msgs.msg")
-    vm.Detection2D, vm.Detection2DArray, vm.ObjectHypothesisWithPose = Det, DetArray, Hyp
+    vm.Detection2D, vm.Detection2DArray, vm.ObjectHypothesisWithPose = (
+        Det,
+        DetArray,
+        Hyp,
+    )
     mods = {
         "rclpy": rclpy,
         "std_msgs": types.ModuleType("std_msgs"),
@@ -92,10 +108,18 @@ def test_ros2_dry_run_converts_to_pixels():
     status = b.process_detections(RESULT, stamp=10.5)
     assert status["count"] == 2 and status["pixel_coords"]
     msg = b.last_message
-    assert msg["header"] == {"frame_id": "cam0", "stamp": {"sec": 10, "nanosec": 500000000}}
+    assert msg["header"] == {
+        "frame_id": "cam0",
+        "stamp": {"sec": 10, "nanosec": 500000000},
+    }
     d0 = msg["detections"][0]
-    assert d0["bbox"]["center"]["x"] == pytest.approx(320) and d0["bbox"]["center"]["y"] == pytest.approx(300)
-    assert d0["bbox"]["size_x"] == pytest.approx(320) and d0["results"][0]["class_id"] == "person"
+    assert d0["bbox"]["center"]["x"] == pytest.approx(320) and d0["bbox"]["center"][
+        "y"
+    ] == pytest.approx(300)
+    assert (
+        d0["bbox"]["size_x"] == pytest.approx(320)
+        and d0["results"][0]["class_id"] == "person"
+    )
 
 
 @pytest.mark.parametrize("humble", [True, False])
@@ -141,7 +165,10 @@ def test_mqtt_paho_client():
     paho_mqtt = types.ModuleType("paho.mqtt")
     paho_mqtt.client = mqtt_mod
     paho.mqtt = paho_mqtt
-    with patch.dict(sys.modules, {"paho": paho, "paho.mqtt": paho_mqtt, "paho.mqtt.client": mqtt_mod}):
+    with patch.dict(
+        sys.modules,
+        {"paho": paho, "paho.mqtt": paho_mqtt, "paho.mqtt.client": mqtt_mod},
+    ):
         c = MQTTConnector(host="broker", topic="oe/dets/", username="u", password="p")
         c.process_detections(RESULT, stamp=1)
         c.publish_event("alert", {"x": 1})
@@ -155,6 +182,8 @@ def test_mqtt_paho_client():
 
 
 def test_mqtt_without_paho():
-    with patch.dict(sys.modules, {"paho": None, "paho.mqtt": None, "paho.mqtt.client": None}):
+    with patch.dict(
+        sys.modules, {"paho": None, "paho.mqtt": None, "paho.mqtt.client": None}
+    ):
         with pytest.raises(ImportError, match="paho-mqtt"):
             MQTTConnector()

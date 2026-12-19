@@ -52,13 +52,17 @@ def test_migrates_legacy_jsonl(tmp_path):
         + _obs(2, ["person"], "person enters").model_dump_json()
         + "\n"
     )
-    store = ObservationMemoryStore(tmp_path / "observations.db", embedder=HashingEmbedder())
+    store = ObservationMemoryStore(
+        tmp_path / "observations.db", embedder=HashingEmbedder()
+    )
     assert store.count() == 2
     assert not legacy.exists()
     assert (tmp_path / "observations.jsonl.migrated").exists()
     # second open does not duplicate
     store.close()
-    again = ObservationMemoryStore(tmp_path / "observations.db", embedder=HashingEmbedder())
+    again = ObservationMemoryStore(
+        tmp_path / "observations.db", embedder=HashingEmbedder()
+    )
     assert again.count() == 2
     # unembedded migrated rows are embedded lazily on search
     hits = again.search("cup", limit=1)

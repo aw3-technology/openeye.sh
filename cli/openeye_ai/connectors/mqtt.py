@@ -110,7 +110,10 @@ class MQTTConnector:
         data = json.dumps(payload, default=str)
         if self._client is not None:
             self._client.publish(
-                topic, data, qos=self.qos, retain=self.retain if retain is None else retain
+                topic,
+                data,
+                qos=self.qos,
+                retain=self.retain if retain is None else retain,
             )
         else:
             logger.info("[DRY RUN] MQTT %s %s", topic, data[:200])
