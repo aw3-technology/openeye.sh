@@ -30,11 +30,11 @@ Perception pipeline with scene graph. Runs YOLO detection through the full `Perc
 
 ### ws://host:port/ws/vlm
 
-VLM reasoning endpoint. Sends frames to a vision-language model (Nebius Token Factory or OpenRouter) for high-level scene analysis and safety reasoning.
+VLM reasoning endpoint. Sends frames to a vision-language model (Nebius Token Factory, OpenRouter, or a local Ollama / llama.cpp / MLX model) for high-level scene analysis and safety reasoning.
 
 - Send: Base64-encoded image as text frame
 - Receive: `{"description": "...", "reasoning": "...", "latency_ms": 500.0}`
-- Requires `NEBIUS_API_KEY` or `OPENROUTER_API_KEY` environment variable
+- Requires `NEBIUS_API_KEY` or `OPENROUTER_API_KEY`, or a local provider (`--vlm-provider ollama`, `llamacpp` or `mlx`)
 
 ### ws://host:port/ws/agentic
 

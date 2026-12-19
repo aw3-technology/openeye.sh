@@ -2,7 +2,7 @@
 title: REST Endpoints
 ---
 
-The self-hosted server (`openeye serve <model>`) runs on port 8000 by default and exposes the following REST endpoints. The Agent, Governance, and MLOps sections document the /agent, /governance, and /mlops routes on the same server.
+The self-hosted server (`openeye serve <model>[,<model>...]`) binds 127.0.0.1 on port 8000 by default and exposes the following REST endpoints. The Agent, Governance, and MLOps sections document the /agent, /governance, and /mlops routes on the same server.
 
 ### CORS
 
@@ -35,6 +35,7 @@ Run inference on an uploaded image. Request: multipart form with a `file` field 
 | Parameter | In | Default | Description |
 |-----------|----|---------|-------------|
 | prompt | query | null | Text prompt for open-vocabulary models (e.g. grounding-dino) |
+| model | query | primary model | Served model to use (see GET /models); an unknown model gets 404 |
 
 ```json
 {
@@ -122,7 +123,7 @@ The server also mounts the hosted API's routes so `openeye api --server http://l
 | POST | /v1/detect | Runs the served model; `confidence` from the multipart form field, else the query string (default 0.25) |
 | POST | /v1/depth | Runs the served model; use `openeye serve depth-anything` |
 | POST | /v1/describe | Uses the served model's prompt support; `prompt` from the multipart form field, else the query string |
-| GET | /v1/models | Lists the one model being served |
+| GET | /v1/models | Lists the default (first) served model |
 | GET | /v1/usage | Calls and credits counted for your key since the server started |
 
 Differences from the hosted API at https://openeye.sh/v1:
@@ -137,8 +138,9 @@ Differences from the hosted API at https://openeye.sh/v1:
 | Status | Description |
 |--------|-------------|
 | 400 | Cannot decode image (on /v1 routes, also empty or oversized files) |
-| 401 | Missing or invalid API key (/v1 routes) |
+| 401 | Missing or invalid API key (/v1 routes, or any route when the server has --api-key) |
+| 404 | Unknown model in ?model= |
 | 413 | File too large (over 20 MB) |
 | 429 | Rate limit exceeded (30 requests/minute on /predict) |
 | 500 | Inference failed |
-| 503 | Server busy (queue full; /predict adds Retry-After: 5), or VLM / perception pipeline not configured |
+| 503 | Server busy (queue full; /predict adds Retry-After: 5), a model failed to load, or VLM / perception pipeline not configured |

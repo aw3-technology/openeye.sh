@@ -25,6 +25,7 @@ openeye serve yolov8 --max-batch 8 --grpc-port 50051 --config serve.yaml
 | --port <num> | Port number (default: 8000) |
 | --demo | Demo mode: warm up the model for zero cold-start, show a live status bar |
 | --vlm-model <id> | VLM model ID for perception (e.g. qwen/qwen3.5-9b) |
+| --vlm-provider <name> | nebius, openrouter, or a local ollama / llamacpp / mlx (env OPENEYE_VLM_PROVIDER) |
 | --cortex-llm <id> | Cortex LLM model ID for reasoning (e.g. z-ai/glm-5-turbo) |
 | --max-loaded <n> | Max models resident at once (LRU eviction; the default model stays) |
 | --max-batch <n> | Coalesce up to n concurrent requests per model into one batch (default 1 = off) |
@@ -38,7 +39,7 @@ openeye serve yolov8 --max-batch 8 --grpc-port 50051 --config serve.yaml
 | --grpc-port <n> | Also serve gRPC (pip install 'openeye-sh[grpc]') |
 | --config <file> | YAML/JSON config, re-read on POST /config/reload (any OS) or SIGHUP (macOS/Linux) |
 
-VLM features need OPENROUTER_API_KEY or NEBIUS_API_KEY in the environment.
+VLM features need OPENROUTER_API_KEY or NEBIUS_API_KEY in the environment, or a local provider: --vlm-provider ollama (http://localhost:11434), llamacpp (http://localhost:8080) or mlx (in-process, pip install mlx-vlm) needs no key. gRPC serves Predict, Health and StreamPredict.
 
 ### Endpoints
 

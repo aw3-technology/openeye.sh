@@ -17,10 +17,10 @@ pipx install "openeye-sh[yolo]"        # YOLO object detection
 pipx install "openeye-sh[depth]"       # Monocular depth estimation
 pipx install "openeye-sh[camera]"      # OpenCV camera support
 pipx install "openeye-sh[mcp]"         # MCP server (openeye-mcp)
-pipx install "openeye-sh[all]"         # YOLO + depth + grounding + VLM + camera
+pipx install "openeye-sh[all]"         # YOLO + depth + grounding + VLM + gRPC + camera
 ```
 
-Other extras: `sam`, `rfdetr`, `smolvla`, `ocr`, `face`, `embedding`, `grounded-sam`, `onnx`, `onnx-gpu`, `tensorrt`, `onnx-directml` (Windows), `quantize`, `coreml` (macOS), `vlm`, `cloud`, `screen` (mss, for the MCP screenshot tool). Requires Python 3.12+. Quote the brackets in zsh/fish. Run `openeye doctor` to check the install; it prints a fix for each problem.
+Other extras: `sam`, `rfdetr`, `smolvla`, `ocr`, `face`, `embedding`, `grounded-sam`, `onnx`, `onnx-gpu`, `tensorrt`, `onnx-directml` (Windows), `quantize`, `coreml` (macOS), `vlm`, `cloud`, `screen` (mss, for the MCP screenshot tool), `grpc` (`serve --grpc-port`), `mqtt` (MQTT connector and rule actions). Requires Python 3.12+. Quote the brackets in zsh/fish. Run `openeye doctor` to check the install; it prints a fix for each problem.
 
 ## Models
 
@@ -71,6 +71,7 @@ openeye run grounding-dino+sam2 img.jpg -p "red mug"       # SAM2 mask per detec
 openeye run yolov8+depth-anything img.jpg                  # median depth per detection
 openeye run yolov8 aerial.jpg --tile 640 --overlap 0.2     # sliced inference + NMS merge
 openeye run yolov8 img.jpg --classes person,car --max-det 10 --min-area 400
+openeye run yolov8 clip.mp4 --track --zone A:0.1,0.1,0.5,0.1,0.5,0.9 --events ev.jsonl  # video: tracks, zones, lines
 
 # Start the API server
 openeye serve yolov8
@@ -158,11 +159,13 @@ The `openeye api` commands call the hosted API at `https://openeye.sh/v1` (overr
 ```bash
 export OPENEYE_API_KEY=oe_your_key_here
 openeye api detect photo.jpg            # 1 credit
-openeye api models
+openeye api describe photo.jpg -p "What's on the desk?"   # 3 credits
+openeye api depth photo.jpg -o depth.png                 # 2 credits
+openeye api models                      # credit costs and which models are available
 openeye api usage --days 7
 ```
 
-`openeye api describe` is live on the hosted API (3 credits). `openeye api depth` returns 501 (depth is self-hosted only via `openeye serve depth-anything`).
+`detect` and `describe` are live. Depth and the other hosted tasks (segment, OCR, embed) answer `503` without charging until the deployment has a provider configured for them; `openeye api models` shows `available` per model. The CLI covers detect, describe, depth, models and usage; call `/v1/segment`, `/v1/ocr`, `/v1/embed`, `/v1/batch` and `/v1/uploads` over HTTP or with the SDKs in `sdk/`. Pointing `--server` at `http://localhost:8000` runs the same commands against your own `openeye serve` (nothing is charged).
 
 ## Environment Variables
 
@@ -278,7 +281,7 @@ With `--config`, `POST /config/reload` re-reads the file on every OS. On macOS a
 - **Model management** — pull, list, and run vision models (detection, depth, segmentation, pose, OCR, faces, classification, embeddings)
 - **REST & WebSocket API** — FastAPI server with `/predict`, `/v1/*`, and streaming WebSocket endpoints; the [openeye.sh dashboard](https://openeye.sh/dashboard) can connect to it
 - **Hosted API client** — `openeye api` for `https://openeye.sh/v1`
-- **MCP server** — `openeye-mcp` (stdio) for MCP-capable agents: run models on image paths, URLs or base64 (optionally returning an annotated PNG), screenshots and camera frames, recall agent memory, and start/list/stop servers; run it without installing via `uvx --from "openeye-sh[mcp]" openeye-mcp`
+- **MCP server** — `openeye-mcp` (stdio) for MCP-capable agents, 22 tools: run models on image paths, URLs or base64 (optionally returning an annotated PNG), screenshots and camera frames, recall agent memory, start/list/stop servers, and the hosted `openeye_api_*` tools (detect, describe, depth, segment, OCR, embed, models, usage); run it without installing via `uvx --from "openeye-sh[mcp]" openeye-mcp`
 - **Live perception** — real-time camera inference with VLM reasoning
 - **Fleet management** — `openeye fleet` client and device agent for the self-hosted fleet control plane
 - **Agentic loop** — continuous perception + reasoning + planning pipeline

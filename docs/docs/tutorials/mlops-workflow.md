@@ -322,6 +322,18 @@ openeye mlops runs --model warehouse-detector
 openeye mlops run-status <run-id>
 ```
 
+## Closed Loop: Feedback to Promotion
+
+`openeye mlops loop` runs the whole cycle locally: it exports a model's feedback and annotations to a YOLO dataset, trains a candidate, evaluates it against the current model and promotes it only if it improves. `openeye mlops autolabel` bootstraps a dataset from unlabeled images with Grounding DINO (optionally SAM 2):
+
+```bash
+openeye mlops loop yolov8 --dry-run                       # plan only
+openeye mlops loop yolov8 --epochs 20 --min-improvement 0.01 --install
+openeye mlops autolabel ./images --prompt "mug, laptop" --out dataset/ --review
+```
+
+See [Feedback loop and auto-labeling](../cli/commands.md#feedback-loop-and-auto-labeling) for every option.
+
 ## Putting It All Together
 
 A typical production workflow:

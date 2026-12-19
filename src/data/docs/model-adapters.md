@@ -55,6 +55,11 @@ class ModelAdapter(ABC):
 | yunet | openeye_ai.adapters.yunet | YuNet face detection |
 | clip | openeye_ai.adapters.clip | CLIP ViT-B/32 |
 | grounded_sam2 | openeye_ai.adapters.grounded_sam2 | Grounding DINO + SAM 2.1 |
+| ultralytics | openeye_ai.adapters.ultralytics_generic | Imported Ultralytics .pt weights (openeye pull ./best.pt --as NAME) |
+| onnx_yolo | openeye_ai.adapters.onnx_custom | Imported YOLO-style ONNX detectors |
+| onnx_classify | openeye_ai.adapters.onnx_classify | Imported ONNX classifiers |
+
+Imported weights (openeye pull ./file or hf:org/repo[:file]) get one of the last three adapters automatically.
 
 ### Lifecycle
 

@@ -41,7 +41,7 @@ The demo is interactive — press **Enter** to advance between steps. Each step 
 
 | Step | Command | What it demonstrates |
 |------|---------|----------------------|
-| 1 | `openeye list` | Browse the model registry (7 vision models) |
+| 1 | `openeye list` | Browse the model registry (13 vision models) |
 | 2 | `openeye pull yolov8` | Download a model — like `ollama pull` |
 | 3 | `openeye run yolov8 scene-warehouse.jpg --pretty` | Object detection with structured JSON output |
 | 4 | `openeye run yolov8 scene-kitchen.jpg --pretty` | Detection on a different scene (apple, cup, donut) |

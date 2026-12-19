@@ -40,19 +40,38 @@ Normalized bounding box (0-1 range).
 | bbox | BBox | Bounding box of mask |
 | stability_score | float | Mask stability score |
 
+### Keypoint, Pose, Classification, TextBlock, Face
+
+| Model | Fields |
+|-------|--------|
+| Keypoint | name (str or null, e.g. nose), x, y (normalized 0-1), confidence |
+| Pose | label ("person"), confidence, bbox, keypoints (list[Keypoint]; 17 COCO keypoints for yolo26-pose) |
+| Classification | label, confidence, class_id (int or null) |
+| TextBlock | text, confidence, bbox, polygon (corner points [[x, y], ...], normalized) |
+| Face | confidence, bbox, landmarks (list[Keypoint]; 5 for yunet) |
+
 ### PredictionResult
 
 | Field | Type | Description |
 |-------|------|-------------|
 | model | str | Model name |
-| task | str | Task type (detection, depth, segmentation, vla) |
+| task | str | Task type (detection, pose, classification, segmentation, depth, ocr, face, embedding, vla; a chain joins them with +) |
 | timestamp | str | ISO 8601 timestamp |
 | image | ImageInfo | Input image info |
 | objects | list[DetectedObject] | Detected objects |
 | depth_map | str or null | Base64 depth map PNG |
 | segmentation_masks | list[SegmentationMask] or null | Segmentation masks from SAM2 |
 | vla_action | list[float] or null | VLA action vector for robotic control |
+| poses | list[Pose] or null | Per-person keypoints (pose models) |
+| classifications | list[Classification] or null | Top-k labels (classification, CLIP zero-shot) |
+| text | str or null | All recognized text in reading order (OCR) |
+| text_blocks | list[TextBlock] or null | Recognized text lines with boxes (OCR) |
+| faces | list[Face] or null | Detected faces with landmarks |
+| blurred_image | str or null | Base64 PNG with faces blurred, when requested |
+| embedding | list[float] or null | L2-normalized image embedding (CLIP) |
 | inference_ms | float | Inference time in milliseconds |
+
+Fields that don't apply to a model are null.
 
 ### Observation
 

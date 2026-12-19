@@ -2,21 +2,24 @@
 title: openeye pull
 ---
 
-Download model weights from Hugging Face Hub to ~/.openeye/models/<model>/.
+Download model weights from Hugging Face Hub to ~/.openeye/models/<model>/ (or $OPENEYE_HOME/models), or import your own weights.
 
 ```bash
 openeye pull yolov8
 openeye pull depth-anything
 openeye pull grounding-dino
 openeye pull yolov8 --quantized
+openeye pull my-onnx-model --variant int8     # build an int8/fp16 variant locally from ONNX weights
 openeye pull --all
+openeye pull ./best.pt --as helmets           # bring your own weights (.pt or .onnx)
+openeye pull hf:org/repo:model.onnx --as mymodel --task detection
 ```
 
 ### Arguments
 
 | Argument | Description |
 |----------|-------------|
-| MODEL | Registry key to pull (see openeye list). Optional when --all is given |
+| MODEL | Registry key to pull (see openeye list), a local .pt/.onnx file, or hf:org/repo[:file]. Optional when --all is given |
 
 ### Options
 
@@ -26,6 +29,15 @@ openeye pull --all
 | --variant <name> | Pull a specific variant (yolov8 has a quantized variant, yolov8n_int8.onnx) |
 | --quantized | Shortcut for --variant quantized |
 | --force | Re-download even if already present |
+| --as <name> | Name to register imported weights under (file and hf: sources only) |
+| --task <task> | Task of imported weights (detection, segmentation, classification, pose, ...). Auto-detected for Ultralytics .pt files |
+| --offline | Never touch the network (same as the global --offline or OPENEYE_OFFLINE=1) |
+
+int8 and fp16 variants of ONNX models are built locally from the base weights (needs the quantize extra), so they need no download.
+
+### Bring your own weights
+
+openeye pull with a file path or hf: source imports the weights, records a sha256, and adds the model to ~/.openeye/custom_models.yaml. Ultralytics .pt files get their task and class names read from the checkpoint. Then use it like any other model: openeye run helmets photo.jpg.
 
 ### Registry
 

@@ -45,6 +45,8 @@ openeye api detect prints the number of objects and credits used, then one line 
 
 Note that -p means --pretty on detect but --prompt on describe.
 
+The CLI covers detect, describe, depth, models and usage. The hosted API also has /v1/segment, /v1/ocr, /v1/embed, /v1/batch and /v1/uploads, and detect accepts model and prompt fields; use those through the REST API, the SDKs, or the MCP tools (openeye_api_segment, openeye_api_ocr, openeye_api_embed).
+
 ### Errors
 
 HTTP errors are printed as Error <status>: <body> and the command exits with code 1. Common ones: 401 (bad or missing key), 402 (not enough credits — buy more in Settings → Credits), 429 (rate limit; wait and retry). If OPENEYE_API_KEY isn't set, every command except `api models` exits before sending anything.

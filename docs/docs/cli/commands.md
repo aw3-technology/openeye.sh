@@ -1,6 +1,17 @@
 # CLI Commands
 
-OpenEye provides model management, inference, demo, and server-utility commands, plus subcommand groups for `config`, `fleet`, `mlops`, `govern`, `agent`, and `api` (the hosted API). Run `openeye --help`, `openeye <command> --help`, or `openeye docs` (add `--json` for machine-readable output) for the built-in reference. `openeye --version` / `-v` prints the installed version.
+OpenEye provides model management, inference, demo, and server-utility commands, plus subcommand groups for `models`, `config`, `fleet`, `mlops`, `govern`, `agent`, `rules`, and `api` (the hosted API). Run `openeye --help`, `openeye <command> --help`, or `openeye docs` (add `--json` for machine-readable output) for the built-in reference. `openeye --version` / `-v` prints the installed version. The global `openeye --offline <command>` never uses the network (same as `OPENEYE_OFFLINE=1`), and `OPENEYE_HOME` moves all local state (default `~/.openeye`).
+
+### `openeye doctor`
+
+Checks Python, installed extras, GPU, camera, downloaded models (sha256), port 8000, your API key and the MCP setup, and prints the command that fixes each problem.
+
+```bash
+openeye doctor
+openeye doctor --online --json   # also verify OPENEYE_API_KEY and check PyPI for updates
+```
+
+Options: `--json`, `--online`, `--quick` (skip checksum verification), `--camera` (open camera 0; turns its light on), `--port <n>` (default 8000).
 
 ## Model Management
 
@@ -25,7 +36,7 @@ openeye pull yolov8 --quantized
 openeye pull --all
 ```
 
-Registered models: `yolov8`, `depth-anything`, `grounding-dino`, `yolo26`, `sam2`, `rfdetr`, `smolvla` (see `cli/openeye_ai/models.yaml`).
+Registered models: `yolov8`, `yolo26`, `yolo26-pose`, `yolo26-cls`, `rfdetr`, `grounding-dino`, `depth-anything`, `sam2`, `grounded-sam2`, `rapidocr`, `yunet`, `clip`, `smolvla` (see `cli/openeye_ai/models.yaml`).
 
 **Options:**
 
@@ -127,6 +138,7 @@ openeye run yolov8 photo.jpg --variant quantized
 # Video, batches, remote and inline input
 openeye run yolov8 clip.mp4 --stride 5 --start 10 --end 30 -f jsonl
 openeye run yolov8 clip.mp4 --visualize            # writes clip_annotated.mp4
+openeye run yolov8 clip.mp4 --track --line door:0.5,0,0.5,1 --events events.jsonl
 openeye run yolov8 'photos/**/*.jpg' -o out.jsonl --resume
 openeye run yolov8 https://example.com/street.jpg
 openeye run yolov8 "data:image/png;base64,iVBORw0..."
@@ -156,6 +168,7 @@ openeye run yolov8 photo.jpg --classes person,car --iou 0.5 --max-det 20 --min-a
 - `--resume` — With `--output file.jsonl`: skip images (or video frames) already in the file and append the rest
 - `--stride <n>`, `--start <s>`, `--end <s>` — Video input: run on every Nth frame within a time window. Each record gets `frame: {index, timestamp_s}`. Needs OpenCV (`openeye-sh[camera]`)
 - `--tile <px>`, `--overlap <ratio>` — Sliced inference for large images (detection models): run per tile plus once on the full image, then merge with NMS (`--iou`, default 0.5)
+- `--track`, `--zone NAME:x1,y1,...`, `--line NAME:x1,y1,x2,y2`, `--zones-file <yaml>`, `--events <file.jsonl>` — Video input: ByteTrack track IDs across frames, polygon zones and counting lines (normalized coordinates, repeatable), with enter/exit/cross events appended to a JSONL file. Same format as [`openeye watch`](#openeye-watch)
 - `--classes a,b` / `--iou <t>` / `--max-det <n>` / `--min-area <px>` — Post-processing filters (label allow-list, class-aware NMS, top-N, minimum box/mask area; `--min-area` below 1 is a fraction of the image area). Adapters whose `predict()` accepts `classes`, `iou`, `max_det` or `conf` also get the values directly
 
 **Input forms:** a file (image or video by extension), a directory, a quoted glob (`'photos/*.jpg'`, `**` recurses), an `http(s)://` URL, a `data:` URI or `base64:<payload>`, or `-` for stdin. Visualizations for remote/inline input are written to the current directory.
@@ -223,6 +236,8 @@ openeye watch --models yolov8
 openeye watch --models yolov8,depth-anything
 openeye watch --models yolov8 --safety
 openeye watch --models yolov8 --video demo.mp4
+openeye watch --models yolov8 --track --zone A:0.1,0.1,0.5,0.1,0.5,0.9 --line door:0.5,0,0.5,1 --events events.jsonl
+openeye watch --zones-file zones.yaml --json     # one JSON object per frame instead of the TUI
 ```
 
 **Options:**
@@ -234,6 +249,11 @@ openeye watch --models yolov8 --video demo.mp4
 - `--danger-m <meters>` — Danger zone threshold in metres (default: `0.5`, requires `--safety`)
 - `--caution-m <meters>` — Caution zone threshold in metres (default: `1.5`, requires `--safety`)
 - `--demo` — Demo mode: warm up models for zero cold-start
+- `--track` — Track objects across frames (ByteTrack) and show track IDs
+- `--zone NAME:x1,y1,x2,y2,x3,y3,...` / `--line NAME:x1,y1,x2,y2` — Polygon zones and counting lines in 0-1 coordinates (repeatable; imply `--track`)
+- `--zones-file <yaml>` — Zones and lines from YAML (implies `--track`)
+- `--events <file.jsonl>` — Append enter/exit/cross events to a JSONL file
+- `--json` — Print one JSON object per frame to stdout instead of the live TUI
 - `--rules <file>` — Evaluate a rules YAML on every frame (see [`openeye rules`](#openeye-rules))
 - `--allow-shell` — Allow `shell` actions in the rules file
 
@@ -565,16 +585,39 @@ openeye api usage --days 7
 
 | Subcommand | Description | Options |
 |------------|-------------|---------|
-| `detect <image>` | Object detection (YOLOv8, 1 credit) | `--confidence, -c` (default `0.25`), `--pretty, -p` (print the raw JSON) |
+| `detect <image>` | Object detection (YOLOv8n, 1 credit) | `--confidence, -c` (default `0.25`), `--pretty, -p` (print the raw JSON) |
 | `describe <image>` | VLM scene description (3 credits) | `--prompt, -p` (default `Describe what you see in this image.`) |
-| `depth <image>` | Depth estimation (501 on the hosted API; works against `openeye serve depth-anything`) | `--output, -o <path>` (save the returned depth map PNG) |
+| `depth <image>` | Depth estimation (Depth Anything V2, 2 credits) | `--output, -o <path>` (save the returned depth map PNG) |
 | `models` | List hosted models and credit costs (public, no key needed) | `--json` (print the raw JSON response) |
 | `usage` | Credit balance and usage | `--days, -d` (default `30`) |
 
 Every subcommand takes `--server, -s <url>` (default `$OPENEYE_API_URL`, or `https://openeye.sh`). The key is read from `OPENEYE_API_KEY` and sent as `Authorization: Bearer`; `models` works without one.
 
 !!! note "Hosted availability"
-    `detect`, `describe`, `models`, and `usage` are live. `depth` returns `501` on the hosted API; point `--server` at a local `openeye serve depth-anything` to use it.
+    `detect` and `describe` are live. Depth (and the hosted segment, OCR and embed endpoints) answer `503` without charging until the deployment has a provider configured for that model; `openeye api models` shows `available` for each. You can also point `--server` at a local `openeye serve depth-anything`, where nothing is charged. The CLI has no subcommands for `/v1/segment`, `/v1/ocr`, `/v1/embed`, `/v1/batch` or `/v1/uploads`, and `detect` has no `--model`/`--prompt`; use HTTP or the SDKs in `sdk/` for those.
+
+## MCP Server
+
+### `openeye-mcp`
+
+`pip install "openeye-sh[mcp]"` installs `openeye-mcp`, a stdio MCP server for Claude, Cursor and other MCP clients (or run it without installing: `uvx --from "openeye-sh[mcp]" openeye-mcp`).
+
+```bash
+claude mcp add openeye -- openeye-mcp
+```
+
+It has 22 tools:
+
+| Tools | What they do |
+|-------|--------------|
+| `openeye_list`, `openeye_pull`, `openeye_remove`, `openeye_bench` | Manage and benchmark local models (`pull` and `bench` report progress) |
+| `openeye_run` | Run a local model on `image_path`, `image_url` or `image_base64`; `prompt`, `confidence`, `annotate` (also return a PNG with boxes/masks drawn) |
+| `openeye_screenshot_detect`, `openeye_camera_snapshot` | Capture the screen (or a region) or one camera frame and optionally run a model on it (`model: "api"` uses the hosted detector). Extras `[screen]` / `[camera]`; macOS needs Screen Recording / Camera permission |
+| `openeye_serve`, `openeye_servers`, `openeye_stop`, `openeye_health`, `openeye_nebius_stats` | Start servers in the background, list them with health, stop one by port or PID (only servers `openeye_serve` started), and query a server |
+| `openeye_recall`, `openeye_memory_stats` | Search the agent's local observation memory |
+| `openeye_api_detect` (1 credit, 3 with `prompt`), `openeye_api_describe` (3), `openeye_api_depth` (2), `openeye_api_segment` (4), `openeye_api_ocr` (2), `openeye_api_embed` (1 per input), `openeye_api_models` (free), `openeye_api_usage` | Hosted API at `https://openeye.sh/v1`; need `OPENEYE_API_KEY` in the server's environment. Hosted tasks whose model isn't configured answer `503` without charging |
+
+The hosted tools also run without any install at `https://openeye.sh/mcp` (Streamable HTTP, `Authorization: Bearer oe_...`); that server takes images as `image_url` or `image_base64` and lists only the tools whose model is currently available.
 
 ## Server Utilities
 
@@ -673,7 +716,10 @@ Faces: YuNet (`openeye govern fetch-face-model`), then a Haar cascade when the O
 | `OPENEYE_FLEET_URL` | `http://localhost:8001` | `openeye fleet ...` (including the `fleet agent --server` default) |
 | `OPENEYE_TOKEN` | — | `openeye fleet ...` (Better Auth session token) |
 | `OPENEYE_DEVICE_API_KEY` | — | `openeye fleet agent` (device key, `oek_...`) |
-| `OPENEYE_SERVER_API_KEY` | — | `openeye serve`: if set, `/v1/*` accepts only this key |
+| `OPENEYE_SERVER_API_KEY` | — | `openeye serve --api-key`: required on every route except `/health` (and the only key `/v1/*` accepts) |
+| `OPENEYE_WEBHOOK_SECRET` | — | `openeye serve --webhook-secret`: HMAC key for job webhooks |
+| `OPENEYE_DEVICE` | `auto` (cuda > mps > cpu) | Model inference (`run --device` sets it) |
+| `OPENEYE_OFFLINE` | — | `1`: never use the network for models (`openeye --offline`) |
 | `CORS_ORIGINS` | `https://openeye.sh,https://www.openeye.sh,http://localhost:5173,http://localhost:3000,http://localhost:8080` | `openeye serve` allowed browser origins |
 | `NEBIUS_API_KEY` | — | Nebius VLM provider |
 | `NEBIUS_BASE_URL` | `https://api.studio.nebius.com/v1` | Nebius API endpoint |

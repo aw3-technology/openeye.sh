@@ -26,11 +26,13 @@ The OpenEye CLI (`openeye-sh`) is an open-source computer vision CLI that runs Y
 - **Agentic Loop** — Continuous perception → reasoning → planning pipeline
 - **Safety Monitoring** — Zone-based awareness with real-time human detection and robot halt
 - **CLI-Native** — Every capability accessible from the terminal
-- **REST + WebSocket API** — Serve models over HTTP with a single command
+- **REST + WebSocket + gRPC** — Serve one or several models over HTTP with a single command: async jobs, RTSP/HTTP stream ingest, API-key auth, dynamic batching, Prometheus metrics, hot config reload
+- **Video and batch input** — `openeye run` takes images, directories, globs, URLs or video, with tracking, zones/lines, tiling and exports to COCO, YOLO, VOC, CSV, GeoJSON
+- **Bring your own weights and air-gapped installs** — `openeye pull ./best.pt --as mymodel`, `hf:` sources, `openeye pack` / `unpack`, `--offline`
 - **Fleet Management** — Register, deploy, and monitor edge devices at scale
 - **MLOps** — Model registry, versioning, A/B testing, batch inference
 - **Governance** — Policy enforcement, audit logging, safety rule management
-- **Hosted API** — `https://openeye.sh/v1` for object detection without running anything locally (pay per call in credits)
+- **Hosted API** — `https://openeye.sh/v1` for detection and scene description without running anything locally, plus depth, segmentation, OCR, embeddings and batch calls where the deployment has them configured (pay per call in credits)
 - **Web Dashboard** — [openeye.sh/dashboard](https://openeye.sh/dashboard): API keys, credits, history, fleet management, and — connected to your own `openeye serve` — inference, live streams, and more
 
 ## Quick Install
@@ -53,6 +55,12 @@ openeye pull yolov8
 
 # Run inference on an image
 openeye run yolov8 photo.jpg
+
+# A video, with tracking and an annotated MP4
+openeye run yolov8 clip.mp4 --track --visualize
+
+# Chain models: text prompt -> boxes -> masks
+openeye run grounding-dino+sam2 photo.jpg -p "cup"
 
 # Start the server with REST API, WebSocket, and browser dashboard
 openeye serve yolov8
@@ -77,7 +85,8 @@ Then ask: *"Run yolov8 on ~/Pictures/desk.jpg and tell me what's on my desk."* S
 
 What the local server can do:
 
-- **Images in and out.** `openeye_run`, `openeye_api_detect` and `openeye_api_describe` take `image_path`, `image_url` (public http/https only) or `image_base64`. Pass `annotate: true` and the tool also returns a PNG with the boxes or masks drawn, so the agent can see what the model saw.
+- **22 tools.** Local: `openeye_list`, `openeye_pull`, `openeye_run`, `openeye_bench`, `openeye_remove`, `openeye_serve`, `openeye_servers`, `openeye_stop`, `openeye_health`, `openeye_nebius_stats`, `openeye_screenshot_detect`, `openeye_camera_snapshot`, `openeye_recall`, `openeye_memory_stats`. Hosted (need `OPENEYE_API_KEY`, cost credits): `openeye_api_detect`, `openeye_api_describe`, `openeye_api_depth`, `openeye_api_segment`, `openeye_api_ocr`, `openeye_api_embed`, `openeye_api_models` (free), `openeye_api_usage`.
+- **Images in and out.** `openeye_run` and the `openeye_api_*` image tools take `image_path`, `image_url` (public http/https only) or `image_base64`. Pass `annotate: true` and the tool also returns a PNG with the boxes or masks drawn, so the agent can see what the model saw.
 - **Look at the screen or a camera.** `openeye_screenshot_detect` captures the screen or a region and runs a model on it (`pip install "openeye-sh[screen]"` for the fastest capture; macOS needs Screen Recording permission). `openeye_camera_snapshot` grabs one frame from a webcam index or an RTSP/HTTP stream (`[camera]` extra).
 - **Recall.** `openeye_recall` and `openeye_memory_stats` search what `openeye agent` has stored in its observation memory.
 - **Servers.** `openeye_serve` starts a server, `openeye_servers` lists the ones it started with their health, and `openeye_stop` stops one by port. Only servers that `openeye_serve` started are ever stopped.
@@ -85,7 +94,7 @@ What the local server can do:
 
 Something not working? `openeye doctor` checks Python, extras, GPU, camera access, downloaded models, port 8000, your API key (`--online`) and the MCP config, and prints the command that fixes each problem.
 
-No install needed for the hosted tools: connect any remote-capable MCP client to `https://openeye.sh/mcp` with your API key.
+No install needed for the hosted tools: connect any remote-capable MCP client to `https://openeye.sh/mcp` with your API key. It serves the eight `openeye_api_*` tools (images as `image_url` or `image_base64`) and lists only those whose model is available on the deployment.
 
 ```bash
 claude mcp add --transport http openeye https://openeye.sh/mcp --header "Authorization: Bearer oe_your_key_here"
@@ -101,7 +110,7 @@ On [Glama](https://glama.ai/mcp/servers/aw3-technology/openeye.sh) you can brows
 
 No GPU or local install needed for detection:
 
-1. Sign in at [openeye.sh](https://openeye.sh/login) (email/password or 1Profile).
+1. Sign in at [openeye.sh](https://openeye.sh/login) (email/password, Google, Microsoft, Apple, GitHub or 1Profile).
 2. Create a key in **Dashboard → Settings → API Keys** (keys start with `oe_` and are shown once).
 3. Buy credits in **Dashboard → Settings → Credits**.
 4. Call the API:
@@ -146,7 +155,7 @@ The hosted API has no WebSocket streaming; for streaming, run `openeye serve`. S
 openeye serve yolov8          # http://localhost:8000
 ```
 
-Open [openeye.sh/dashboard](https://openeye.sh/dashboard), click **Server** on the Overview page (the "OpenEye Server URL" dialog), and enter `http://localhost:8000`. Inference, Live, Scene Graph, Metrics, Benchmark, Config, Governance, MLOps, and the live agent loop then run against your server. If your browser blocks the connection from an HTTPS page to `localhost`, serve OpenEye over HTTPS instead.
+Open [openeye.sh/dashboard](https://openeye.sh/dashboard), click **Server** on the Overview page (the "OpenEye Server URL" dialog), and enter `http://localhost:8000`. If you started the server with `--api-key`, enter the same key in the dialog's API key field (it is stored only in that browser). Inference, Live, Scene Graph, Metrics, Benchmark, Config, Governance, MLOps, and the live agent loop then run against your server. If your browser blocks the connection from an HTTPS page to `localhost`, serve OpenEye over HTTPS instead.
 
 ## Interactive CLI Demo
 
@@ -191,7 +200,7 @@ The demo is interactive — press **Enter** to advance between steps. Each step 
 
 | Step | Command | What it demonstrates |
 |------|---------|----------------------|
-| 1 | `openeye list` | Browse the model registry (7 vision models) |
+| 1 | `openeye list` | Browse the model registry (13 vision models) |
 | 2 | `openeye pull yolov8` | Download a model — like `ollama pull` |
 | 3 | `openeye run yolov8 scene-warehouse.jpg --pretty` | Object detection with structured JSON output |
 | 4 | `openeye run yolov8 scene-kitchen.jpg --pretty` | Detection on a different scene (apple, cup, donut) |
@@ -292,7 +301,7 @@ npm run db:migrate           # apply db/schema.sql to that database
 vercel dev
 ```
 
-Without the server functions you can still use **Continue as Demo User** on the login page.
+Without the server functions you can still use **Explore the demo dashboard** on the login page.
 
 ### CLI
 

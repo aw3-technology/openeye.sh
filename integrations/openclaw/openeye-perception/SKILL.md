@@ -1,6 +1,6 @@
 ---
 name: openeye-perception
-description: Call the OpenEye hosted inference API (https://openeye.sh/v1) for object detection, check credits and list models, or query a self-hosted OpenEye fleet. Use when the user asks about detecting objects in images, describing scenes, checking API credits, listing vision models, or querying a device fleet. Triggers on phrases like "detect objects", "what's in this image", "describe scene", "check credits", "list models", "fleet devices", "device alerts", "perception API", "vision API".
+description: Call the OpenEye hosted inference API (https://openeye.sh/v1) for object detection, scene description and depth, check credits and list models, or query a self-hosted OpenEye fleet. Use when the user asks about detecting objects in images, describing scenes, checking API credits, listing vision models, or querying a device fleet. Triggers on phrases like "detect objects", "what's in this image", "describe scene", "check credits", "list models", "fleet devices", "device alerts", "perception API", "vision API".
 version: 0.2.0
 env:
   OPENEYE_API_KEY:
@@ -57,13 +57,17 @@ python3 scripts/describe.py <image> [--prompt "How many people are visible?"]
 
 Vision-language model (Qwen2.5-VL via OpenRouter). Returns JSON with `model`, `description`, `image` dimensions, `inference_ms`, `credits_used`. Also works against a local `openeye serve` (set `OPENEYE_API_URL=http://localhost:8000`) when that server has a VLM key configured.
 
-### Estimate Depth (self-hosted only)
+### Estimate Depth (2 credits, when available)
 
 ```bash
 python3 scripts/depth.py <image> [--save-depth-map out.png]
 ```
 
-The hosted API returns **501** for depth. To get depth, run `openeye serve depth-anything` locally and set `OPENEYE_API_URL=http://localhost:8000`.
+Depth Anything V2: `depth_map` (base64 grayscale PNG, brighter = closer, relative) plus statistics. The hosted depth model runs only where it is configured: if `usage.py models` shows `depth-anything-v2` with `"available": false`, the call answers **503** and charges nothing. Then run `openeye serve depth-anything` locally and set `OPENEYE_API_URL=http://localhost:8000`.
+
+### Other hosted endpoints (curl only)
+
+The API also has `POST /v1/segment` (SAM 2, 4 credits), `/v1/ocr` (2), `/v1/embed` (CLIP, 1 per input), `/v1/batch` (up to 32 images of one task, 20% off) and `/v1/uploads` (images over 4 MB), and `/v1/detect` takes `model` (e.g. `yolo11n`) or `prompt` (open-vocabulary, 3 credits). These scripts don't wrap them; see `references/api-reference.md`.
 
 ### Check Usage & Models
 
@@ -86,10 +90,13 @@ python3 scripts/fleet_query.py alerts [--severity critical] [--unresolved]
 
 | Endpoint | Credits | Hosted status |
 |---|---|---|
-| `POST /v1/detect` | 1 | live |
+| `POST /v1/detect` | 1 (3 with `prompt`) | live (YOLOv8n; `prompt` needs OWLv2 available) |
 | `POST /v1/describe` | 3 | live |
-| `POST /v1/depth` | 2 | 501 (self-hosted only) |
+| `POST /v1/depth` | 2 | when listed available |
+| `POST /v1/segment`, `/v1/ocr`, `/v1/embed` | 4, 2, 1 per input | when listed available |
 | `GET /v1/models`, `GET /v1/usage` | 0 | live |
+
+"When listed available" means `GET /v1/models` shows the model with `"available": true`; otherwise the endpoint returns 503 without charging.
 
 - Images: JPEG or PNG, under 4 MB.
 - Rate limit: 60 requests/minute per key by default.
@@ -106,7 +113,7 @@ Scripts print JSON to stdout on success and `{"error": "..."}` to stderr on fail
 | 2 | Auth error (401 — invalid API key) |
 | 3 | Payment error (402 — not enough credits) |
 | 4 | Rate limit (429 — wait and retry) |
-| 5 | Server error (5xx, including 501 depth on hosted and 502 if the describe model call fails) |
+| 5 | Server error (5xx, including 503 when the hosted model isn't configured and 502 if the describe model call fails) |
 
 ## Guardrails
 

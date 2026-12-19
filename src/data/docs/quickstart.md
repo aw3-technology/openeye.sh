@@ -45,6 +45,8 @@ Output is one line of JSON on stdout (add --pretty for a human-readable summary 
 }
 ```
 
+The input can also be a directory, a glob, an http(s) URL or a video file (one JSON line per frame). Other models work the same way: openeye run yolo26-pose, rapidocr, yunet, clip, or grounding-dino with --prompt "cup, laptop".
+
 Save an annotated image with bounding boxes:
 
 ```bash
@@ -59,7 +61,7 @@ Serve the model over HTTP:
 openeye serve yolov8
 ```
 
-The server listens on http://localhost:8000 with REST, WebSocket streaming, and a built-in browser page at /.
+The server listens on http://localhost:8000 (bound to 127.0.0.1; use --host 0.0.0.0 --api-key KEY for other machines) with REST, WebSocket streaming, and a built-in browser page at /. A comma-separated list serves several models: openeye serve yolov8,sam2.
 
 ### 4. Query the API
 
@@ -74,8 +76,8 @@ The same server also exposes the hosted API's routes under /v1 (detect, depth, d
 
 The dashboard at https://openeye.sh/dashboard can drive your local server. openeye serve allows the https://openeye.sh origin by default (plus Chrome's Private Network Access preflight), so no extra setup is needed:
 
-- Sign in at https://openeye.sh/login (or use Continue as Demo User)
-- On the dashboard Overview page, click Server and enter http://localhost:8000
+- Sign in at https://openeye.sh/login (or use Explore the demo dashboard)
+- On the dashboard Overview page, click Server and enter http://localhost:8000 (and, if you started the server with --api-key, the key; it stays in that browser)
 - Inference, Live, Scene Graph, Metrics, Benchmark, the Config editor, Governance, MLOps, and the live agent loop now run against your server
 
 If your browser still blocks an HTTPS page from calling localhost, serve OpenEye over HTTPS (for example behind a reverse proxy) and enter that URL instead. To allow other origins, set CORS_ORIGINS (comma-separated) before starting the server; it replaces the default list.
@@ -106,7 +108,7 @@ Shows all registered models with task, description, size, hardware support, vari
 
 ### 1. Get an API Key
 
-Sign in at https://openeye.sh/login (email and password, or Continue with 1Profile). In the dashboard open Settings → API Keys and create a key. Keys start with oe_ and are shown once; copy it somewhere safe.
+Sign in at https://openeye.sh/login (email and password, or Continue with Google, Microsoft, Apple, GitHub or 1Profile). In the dashboard open Settings → API Keys and create a key. Keys start with oe_ and are shown once; copy it somewhere safe.
 
 ### 2. Buy Credits
 

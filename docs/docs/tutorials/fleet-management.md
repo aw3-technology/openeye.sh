@@ -188,6 +188,18 @@ openeye fleet rollback <deployment-id>
 | `--name`, `-n` | Deployment name (optional, auto-generated if omitted) |
 | `--url` | Direct URL to model weights file |
 
+### Gated Canary Rollout
+
+`openeye fleet rollout` drives the staged plan for you and rolls back automatically when the updated devices look worse:
+
+```bash
+openeye fleet rollout yolov8 --version 2.1.0 --group <group-id> \
+  --canary 10 --step 25 --interval 30m --gate latency_ms<=80 --watch
+openeye fleet rollout-status <deployment-id>
+```
+
+Before each step the control plane checks deploy failures, devices gone offline, CPU and memory increase and your metric gates (`--gate`, `--max-regression` with `--baseline`). See [Gated canary rollouts](../cli/commands.md#gated-canary-rollouts) for every option.
+
 ## 5. Monitor & Maintain
 
 ### Alerts

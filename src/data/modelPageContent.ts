@@ -67,7 +67,7 @@ export const modelPageContent: Record<string, ModelPageContent> = {
     faq: [
       { q: "Which YOLOv8 size does OpenEye use?", a: "The nano model, yolov8n.pt (about 6 MB). A quantized int8 ONNX variant is available with openeye pull yolov8 --variant quantized." },
       { q: "What classes can YOLOv8 detect?", a: "The 80 COCO classes, such as person, car, dog, chair, laptop and cup. For anything else, use Grounding DINO with a text prompt." },
-      { q: "Is the hosted API the same model?", a: "Yes. POST https://openeye.sh/v1/detect runs YOLOv8n and returns the same objects format, for 1 credit per call." },
+      { q: "Is the hosted API the same model?", a: "Yes. POST https://openeye.sh/v1/detect runs YOLOv8n by default and returns the same objects format, for 1 credit per call; pass model to pick yolov8s, yolov8m or a YOLO11 size when GET /v1/models lists it available." },
       { q: "Do I need a GPU?", a: "No. YOLOv8n runs on a CPU; CUDA and Apple Silicon are used automatically when available." },
     ],
   },
@@ -275,7 +275,7 @@ export const modelPageContent: Record<string, ModelPageContent> = {
     hardwareNotes:
       "Runs on CPU, NVIDIA CUDA and Apple Silicon (MPS). Automatic mask generation evaluates many candidate regions per image, so it's much slower than a detector, especially on CPU.",
     faq: [
-      { q: "Can I prompt SAM 2 with a point or box?", a: "Not from the CLI yet. OpenEye uses SAM 2's automatic mask generator, which segments everything in the image." },
+      { q: "Can I prompt SAM 2 with a point or box?", a: "With boxes, yes: chain it after a detector (openeye run yolov8+sam2 photo.jpg, or grounding-dino+sam2 with --prompt) and each detection box becomes a SAM 2 prompt, one mask per object. On its own, openeye run sam2 uses the automatic mask generator, which segments everything. The hosted POST /v1/segment also takes boxes and points." },
       { q: "Do the masks have labels?", a: "No. SAM 2 finds regions, not classes. Run a detector on the same image to name them." },
       { q: "Which extra do I install?", a: "openeye-sh[sam], which installs the sam2 package and PyTorch." },
     ],

@@ -17,13 +17,13 @@ The table has one row per model:
 | Column | Shows |
 |--------|-------|
 | Model | Registry key to pass to pull, run, serve, and bench |
-| Task | detection, depth, segmentation, or vla |
+| Task | detection, pose, classification, segmentation, depth, ocr, face, embedding, or vla |
 | Description | Short description from the registry |
 | Size | Download size in MB |
 | Hardware | Supported hardware (CPU, CUDA, MPS, ...) |
 | Variants | Extra variants (e.g. quantized for yolov8); green when downloaded |
 | Status | downloaded, or available to pull |
 
-The built-in registry ships with the CLI (models.yaml in the package): yolov8, depth-anything, grounding-dino, yolo26, sam2, rfdetr, and smolvla. Use openeye update-registry to merge in models added upstream, and add-model or register-adapter to add your own; both are saved to ~/.openeye/custom_models.yaml and listed alongside the built-ins (see Model Management).
+The built-in registry ships with the CLI (models.yaml in the package): yolov8, yolo26, yolo26-pose, yolo26-cls, rfdetr, grounding-dino, sam2, grounded-sam2, depth-anything, rapidocr, yunet, clip, and smolvla. openeye models info <model> shows one model's license, classes, size and hardware hints. Use openeye update-registry to merge in models added upstream, and openeye pull ./weights.pt --as NAME, add-model or register-adapter to add your own; both are saved to ~/.openeye/custom_models.yaml and listed alongside the built-ins (see Model Management).
 
 For the models on the hosted API, run openeye api models instead.

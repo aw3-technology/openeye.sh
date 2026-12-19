@@ -42,10 +42,12 @@ The self-hosted server returns errors as JSON with an `error` field on its own r
 | Status | Description |
 |--------|-------------|
 | 400 | Cannot decode image |
+| 401 | Missing or wrong key when the server was started with --api-key (or OPENEYE_SERVER_API_KEY) |
+| 404 | Unknown model in ?model= |
 | 413 | File too large (max 20 MB) |
 | 429 | Rate limit exceeded (30 requests/minute on /predict) |
 | 500 | Inference failed |
-| 503 | Server busy (inference queue full), or VLM / perception pipeline not configured |
+| 503 | Server busy (inference queue full), a model failed to load, or VLM / perception pipeline not configured |
 
 Its /v1 routes use FastAPI's format instead, `{"detail": "..."}`: 401 for a missing or invalid Bearer key, 400 for empty, oversized, or undecodable uploads.
 

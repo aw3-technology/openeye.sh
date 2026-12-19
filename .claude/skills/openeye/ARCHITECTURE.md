@@ -10,7 +10,8 @@
  │ api/auth.ts   /api/auth/*   Better Auth (email/password, 1Profile OIDC, opt. Google/Apple)
  │ api/data.ts   /api/data/*   owner-scoped CRUD over api/_lib/resources.ts + avatar → Vercel Blob
  │ api/cred.ts   /api/cred/*   proxy to Cred (cred.diy) credits API with server CRED_API_KEY
- │ api/v1.ts     /v1/*         hosted inference: oe_ key → rate limit → Cred deduct → YOLOv8n ONNX / OpenRouter VLM
+ │ api/v1.ts     /v1/*         hosted inference: oe_ key → rate limit → Cred deduct → ONNX in-function / GPU host / OpenRouter VLM
+ │ api/mcp.ts    /mcp          hosted MCP (Streamable HTTP): the openeye_api_* tools, metered like /v1
  └──────────────────────────────┬────────────────────────────────────────────────────────┘
                                 │ pg Pool (DATABASE_URL)
                         Neon Postgres  (db/schema.sql, `npm run db:migrate`)
@@ -28,7 +29,7 @@
 Key points:
 
 - **No Supabase, no Lovable.** Auth is Better Auth on Neon, access control is explicit `user_id` filtering in `api/data.ts`, and the website's server code is the `api/*.ts` functions. User ids are UUIDs.
-- **Routing** is `vercel.json`: rewrites for the four functions plus an SPA fallback. `api/v1.ts` gets 2 GB memory, 60 s max duration, and bundles `models/yolov8n.onnx` and the onnxruntime-web WASM.
+- **Routing** is `vercel.json`: rewrites for the functions (`auth`, `data`, `cred`, `v1`, `mcp`, `signin`) plus an SPA fallback. Which hosted model runs where (ONNX file, `GPU_*` host, OpenRouter) is `api/_lib/catalog.ts`; a model with no provider answers 503 and shows `available: false` in `GET /v1/models`. `api/v1.ts` gets 2 GB memory, 60 s max duration, and bundles `models/yolov8n.onnx` and the onnxruntime-web WASM.
 - **Cloud vs local mode** in the SPA (`src/lib/deployment-env.ts`): on `openeye.sh`/`*.vercel.app`, fleet pages use `/api/data`; locally they talk to the fleet server directly. Inference/live pages always talk to the user's `openeye serve` via the Server URL setting.
 - **Demo mode** (`useAuth().isDemo`): a local, account-less session that shows sample data.
 
@@ -367,6 +368,15 @@ Adapter keys use underscores; model keys in `models.yaml` use hyphens (`depth-an
 "onnx_generic"      → openeye_ai.adapters.onnx_runtime
 "yolov8:tensorrt"   → openeye_ai.adapters.tensorrt_runtime
 "tensorrt_generic"  → openeye_ai.adapters.tensorrt_runtime
+"yolo_pose"         → openeye_ai.adapters.yolo_pose        # yolo26-pose
+"yolo_cls"          → openeye_ai.adapters.yolo_cls         # yolo26-cls
+"rapidocr"          → openeye_ai.adapters.rapid_ocr
+"yunet"             → openeye_ai.adapters.yunet
+"clip"              → openeye_ai.adapters.clip
+"grounded_sam2"     → openeye_ai.adapters.grounded_sam2
+"ultralytics"       → openeye_ai.adapters.ultralytics_generic  # imported .pt (pull ./file --as)
+"onnx_yolo"         → openeye_ai.adapters.onnx_custom          # imported detection .onnx
+"onnx_classify"     → openeye_ai.adapters.onnx_classify        # imported classification .onnx
 ```
 
 ### Custom Adapter Resolution

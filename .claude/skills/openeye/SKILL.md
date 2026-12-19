@@ -10,7 +10,7 @@ allowed-tools: Bash, Read, Glob, Grep, WebSearch, WebFetch, Agent
 OpenEye has four parts that share one repo (`aw3-technology/openeye.sh`):
 
 1. **CLI + local server** (`cli/`, PyPI `openeye-sh`, command `openeye`): pull, run, benchmark and serve vision models; `openeye serve` is a FastAPI server on :8000. Also ships the MCP server `openeye-mcp`.
-2. **Website + dashboard + hosted API** (`src/` + `api/`): a Vite/React SPA on Vercel at https://openeye.sh. Server code is four Vercel functions in `api/`, backed by **Neon Postgres** (`db/schema.sql`) and Vercel Blob. The hosted inference API is `https://openeye.sh/v1`.
+2. **Website + dashboard + hosted API** (`src/` + `api/`): a Vite/React SPA on Vercel at https://openeye.sh. Server code is Vercel functions in `api/`, backed by **Neon Postgres** (`db/schema.sql`) and Vercel Blob. The hosted inference API is `https://openeye.sh/v1`.
 3. **Fleet control plane** (`backend/src/fleet/`): self-hosted FastAPI on :8001 using the same Postgres schema. Not deployed by us; users run it.
 4. **Perception runtime** (`backend/src/`): OM1-derived pipeline, mode/cortex runtime, plugins, gRPC on :50051.
 
@@ -23,9 +23,10 @@ api/                          # Vercel functions (Node, TypeScript)
   auth.ts                     # Better Auth at /api/auth/*
   data.ts                     # Owner-scoped CRUD at /api/data/:resource (+ POST /api/data/avatar → Vercel Blob)
   cred.ts                     # Cred credits proxy at /api/cred/*
-  v1.ts                       # Hosted inference API at /v1/* (YOLOv8n ONNX on CPU, OpenRouter VLM)
+  v1.ts                       # Hosted inference API at /v1/* (detect, describe, depth, segment, ocr, embed, batch, uploads)
+  mcp.ts                      # Hosted MCP server at /mcp (the openeye_api_* tools over Streamable HTTP)
   _lib/                       # auth.ts (Better Auth config), resources.ts (table allow-list), db.ts (pg Pool),
-                              # api-key-auth.ts, credits.ts, yolo.ts, multipart.ts, http.ts
+                              # api-key-auth.ts, credits.ts, catalog.ts (hosted models + where they run), inference.ts, gpu.ts, yolo.ts, http.ts
 db/schema.sql                 # Neon schema (Better Auth tables + app + fleet tables); `npm run db:migrate`
 vercel.json                   # Rewrites /api/auth|data|cred/* and /v1/* to the functions; SPA fallback
 models/yolov8n.onnx           # Bundled into api/v1.ts
@@ -66,8 +67,13 @@ openeye list                                   # available/downloaded models
 openeye pull yolov8                            # download weights (--variant, --quantized, --all, --force)
 openeye run yolov8 photo.jpg --pretty          # PredictionResult JSON (-c confidence, -o file, --visualize)
 openeye run grounding-dino img.png -p "red car" # open-vocab detection
+openeye run grounding-dino+sam2 img.png -p cup  # chain: boxes -> masks (or grounded-sam2)
+openeye run yolov8 ./frames/ -f coco -o out.json # dirs, globs, URLs, video; formats json/jsonl/coco/yolo/voc/csv/geojson
+openeye run yolov8 clip.mp4 --track --line door:0.5,0,0.5,1 --events ev.jsonl  # video tracking + counting
+openeye run yolov8 big.jpg --tile 640 --classes person,car --max-det 50
+openeye watch -m yolov8 --track --zone dock:0.1,0.1,0.5,0.1,0.5,0.6 --rules rules.yaml
 openeye bench yolov8 --runs 20
-openeye serve yolov8                           # REST + WS on :8000
+openeye serve yolov8,sam2                      # REST + WS + dashboard on 127.0.0.1:8000 (--api-key, --host 0.0.0.0, --grpc-port, --source rtsp://...)
 openeye remove yolov8                          # deletes weights — ask first
 openeye pull ./best.pt --as my-detector        # import own weights (.pt auto-detects task; .onnx needs --task; hf:org/repo:file)
 openeye pull my-onnx-model --variant int8      # int8/fp16 built locally from ONNX weights
@@ -78,7 +84,9 @@ openeye pack yolov8 -o bundle.tar              # air-gapped: then `openeye --off
 # Hosted API (needs OPENEYE_API_KEY=oe_...; default base https://openeye.sh)
 openeye api models
 openeye api detect photo.jpg --pretty
+openeye api describe photo.jpg -p "Is the door open?"
 openeye api usage --days 7
+# (segment/ocr/embed/batch and detect model/prompt: use MCP tools, SDKs or curl; the CLI has no subcommands for them)
 
 # Fleet (self-hosted control plane; OPENEYE_FLEET_URL + OPENEYE_TOKEN)
 openeye fleet register my-cam --type camera
@@ -96,25 +104,29 @@ openeye govern redact photo.jpg                              # visual_redaction 
 
 # Full reference, generated from the code
 openeye docs            # or: openeye docs --json
+openeye doctor          # setup check: Python, extras, GPU, camera, models, port, API key, MCP
 ```
 
-Model keys (`cli/openeye_ai/models.yaml`): `yolov8`, `depth-anything`, `grounding-dino`, `yolo26`, `sam2`, `rfdetr`, `smolvla`. Keys use hyphens.
+Model keys (`cli/openeye_ai/models.yaml`): `yolov8`, `yolo26` (real YOLO26n weights), `yolo26-pose`, `yolo26-cls`, `rfdetr`, `grounding-dino`, `sam2`, `grounded-sam2`, `depth-anything`, `rapidocr`, `yunet`, `clip`, `smolvla`. Keys use hyphens.
 
 ## Hosted API in one screen
 
 Base `https://openeye.sh/v1` (`/api/v1` is an alias), `Authorization: Bearer oe_...` (`X-API-Key` is accepted only when no `Authorization` header is sent). Keys come from Dashboard → Settings → API Keys and are stored as SHA-256 hashes in `api_keys`. `GET /v1` (endpoint index) and `GET /v1/models` are public; unknown paths return 404 and wrong methods 405 (with `Allow`) without a key.
 
-| Endpoint | Credits | Status |
+| Endpoint | Credits | Model |
 |---|---|---|
-| `GET /v1` | 0 | live, public JSON index |
-| `GET /v1/models` | 0 | live, public, includes `available` flags |
-| `GET /v1/openapi.json` (also `/openapi.json`) | 0 | live, public OpenAPI 3.1 |
-| `POST /v1/detect` (multipart `file`, JSON `image_url`/`image_base64`, or raw image; `confidence`, default 0.25) | 1 | live, YOLOv8n COCO-80 on CPU |
-| `POST /v1/describe` (same image input, `prompt`) | 3 | live, Qwen2.5-VL via OpenRouter (`qwen/qwen2.5-vl-72b-instruct`) |
-| `POST /v1/depth` | 2 | returns 501 on hosted; self-host with `openeye serve depth-anything` |
-| `GET /v1/usage?days=30` | 0 | live |
+| `GET /v1`, `GET /v1/openapi.json` (also `/openapi.json`), `GET /v1/models` | 0 | public; `/v1/models` lists each model's `credits_per_call` and `available` |
+| `POST /v1/detect` (`confidence`, `model`, or `prompt`) | 1 (3 with `prompt`) | YOLOv8n default; `yolov8s/m`, `yolo11n/s/m`; OWLv2 for `prompt` |
+| `POST /v1/describe` (`prompt`) | 3 | Qwen2.5-VL via OpenRouter |
+| `POST /v1/depth` | 2 | Depth Anything V2 Small |
+| `POST /v1/segment` (`boxes`/`points`) | 4 | SAM 2.1 |
+| `POST /v1/ocr` | 2 | RapidOCR |
+| `POST /v1/embed` (`texts`) | 1 per input | CLIP ViT-B/32 |
+| `POST /v1/batch` (JSON `{task, items}`, ≤ 32) | 20% off | per item |
+| `POST /v1/uploads` | 0 | presigned upload for images > 4 MB (`upload_id`) |
+| `GET /v1/usage?days=30` | 0 | balance + usage by endpoint and key |
 
-JPEG/PNG under 4 MB. Rate limit defaults to 60/min per key (`api_keys.rate_limit`). Credits come from Cred via `api/_lib/credits.ts`; failures are refunded. No WebSocket streaming on hosted. Details: `API_REFERENCE.md`.
+Image input: multipart `file`, JSON `image_url`/`image_base64`/`upload_id`, or a raw JPEG/PNG body (< 4 MB; `image_url` up to 20 MB). A model with no configured provider (ONNX file, GPU host or OpenRouter key) answers 503 before charging, so check `GET /v1/models` (`available`) rather than assuming an endpoint is live. Metered POSTs honor `Idempotency-Key` (24 h replay, no double charge). Rate limit defaults to 60/min per key (`api_keys.rate_limit`). Credits come from Cred via `api/_lib/credits.ts`; failures are refunded. No WebSocket streaming on hosted. Hosted MCP: `https://openeye.sh/mcp` (the `openeye_api_*` tools, `Authorization: Bearer oe_...`). Details: `API_REFERENCE.md`.
 
 ## MCP Server
 
@@ -122,9 +134,9 @@ JPEG/PNG under 4 MB. Rate limit defaults to 60/min per key (`api_keys.rate_limit
 
 - Local tools (shell out to the `openeye` binary): `openeye_list`, `openeye_pull`, `openeye_run`, `openeye_serve`, `openeye_servers`, `openeye_stop`, `openeye_health`, `openeye_bench`, `openeye_remove`, `openeye_nebius_stats`
 - Capture: `openeye_screenshot_detect` (screen or region → model, `[screen]` extra optional) and `openeye_camera_snapshot` (camera index or rtsp/http URL, `[camera]` extra)
-- Agent memory: `openeye_recall(query, time_range, significance_min, limit)` and `openeye_memory_stats()` read `~/.openeye/memory/observations.jsonl`
-- Hosted-API tools: `openeye_api_detect(image_path|image_url|image_base64, confidence)`, `openeye_api_describe(image_path|image_url|image_base64, prompt)`, `openeye_api_usage(days)` (need `OPENEYE_API_KEY` in the MCP server's environment) and `openeye_api_models()` (public, no key)
-- Images in: `openeye_run` and `openeye_api_detect`/`_describe` take exactly one of `image_path`, `image_url` (public http/https only) or `image_base64`. Images out: `annotate=true` on run/detect/capture tools returns a PNG with boxes drawn next to the JSON. `openeye_pull`/`openeye_bench` send MCP progress notifications.
+- Agent memory: `openeye_recall(query, time_range, significance_min, limit, summarize)` and `openeye_memory_stats()` read `~/.openeye/memory/observations.db` (SQLite; `OPENEYE_MEMORY_PATH` overrides)
+- Hosted-API tools: `openeye_api_detect(..., confidence, model, prompt)` (1 credit, 3 with prompt), `openeye_api_describe(..., prompt)` (3), `openeye_api_depth` (2), `openeye_api_segment(..., boxes, points)` (4), `openeye_api_ocr` (2), `openeye_api_embed(..., texts)` (1 per input), `openeye_api_usage(days)` (need `OPENEYE_API_KEY` in the MCP server's environment) and `openeye_api_models()` (public, no key). 22 tools in all
+- Images in: `openeye_run` and the image `openeye_api_*` tools take exactly one of `image_path`, `image_url` (public http/https only) or `image_base64`. Images out: `annotate=true` on run/detect/capture tools returns a PNG with boxes drawn next to the JSON. `openeye_pull`/`openeye_bench` send MCP progress notifications.
 - Setup problems: run `openeye doctor` (add `--online` to verify the API key).
 
 Client config (Claude Desktop, Cursor, or a user-level Claude Code config):
@@ -156,11 +168,13 @@ CLI (`cli/openeye_ai/_cli_helpers.py` and commands):
 | `OPENEYE_FLEET_URL` | `http://localhost:8001` | Fleet control plane |
 | `OPENEYE_TOKEN` | — | Better Auth session token for `openeye fleet` |
 | `OPENEYE_DEVICE_API_KEY` | — | Device key (`oek_...`) for `openeye fleet agent` |
-| `OPENEYE_SERVER_API_KEY` | — | If set, the local server's `/v1/*` only accepts this key |
+| `OPENEYE_SERVER_API_KEY` | — | Same as `openeye serve --api-key`: required on every local-server route except `/health` |
 | `CORS_ORIGINS` | openeye.sh + localhost:5173/3000/8080 | Local server CORS |
 | `OPENROUTER_API_KEY`, `NEBIUS_API_KEY`, `NEBIUS_MODEL` | — | VLM features of the local server |
 | `OPENEYE_HOME` | `~/.openeye` | Local state dir; point tests and sandboxes at a temp dir |
-| `OPENEYE_VLM_PROVIDER`, `OLLAMA_BASE_URL`, `LLAMACPP_BASE_URL` | — | Local VLM (`ollama`, `llamacpp`, `mlx`) |
+| `OPENEYE_OFFLINE` | — | `1` = never use the network (same as `openeye --offline`) |
+| `OPENEYE_DEVICE` | `auto` | Compute device for `run` (`cpu`, `cuda`, `cuda:N`, `mps`) |
+| `OPENEYE_VLM_PROVIDER`, `OLLAMA_BASE_URL`, `LLAMACPP_BASE_URL`, `OPENEYE_MLX_MODEL` | — | VLM provider (`nebius`, `openrouter`, or local `ollama`, `llamacpp`, `mlx`) |
 | `OPENEYE_MEMORY_EMBEDDER` | `auto` | Memory recall embedder (`hash`, `sentence-transformers`, `clip`) |
 | `OPENEYE_GOVERNANCE_CONFIG` | — | Governance YAML for `visual_redaction` of outgoing frames |
 
@@ -194,7 +208,7 @@ cd backend && python src/run.py openeye_vlm
 
 - Sign-in: Better Auth — email/password, "Continue with 1Profile" (always on), Google/Apple only when configured; plus a local demo mode with no account.
 - Works without a local server (reads/writes `/api/data` and `/api/cred`): Overview, History, Export, API Keys, Credits, Profile, fleet CRUD, Observation Memory.
-- Needs a connected `openeye serve` (Server URL dialog, default `http://localhost:8000`): Inference, Live, Scene Graph live, Metrics, Benchmark, Config editor, Governance, MLOps, Agent loop live mode.
+- Needs a connected `openeye serve` (Server dialog: URL, default `http://localhost:8000`, plus an API key field for servers started with `--api-key`): Inference, Live, Scene Graph live, Metrics, Benchmark, Config editor, Governance, MLOps, Agent loop live mode.
 - Cloud vs local mode: `src/lib/deployment-env.ts` (`openeye.sh` and `*.vercel.app` are cloud; override with `VITE_DEPLOY_ENV`). In cloud mode fleet pages use `/api/data`; in local mode they call the fleet server directly.
 
 ## Troubleshooting
@@ -208,6 +222,8 @@ cd backend && python src/run.py openeye_vlm
 | `401` from `openeye fleet` | Set `OPENEYE_TOKEN` to a Better Auth session token |
 | `401` from `/v1` | Key must start with `oe_` and exist in Dashboard → API Keys |
 | `402` from `/v1` | Buy credits in Dashboard → Settings → Credits |
+| `503` from `/v1/<task>` | That hosted model isn't configured; `GET /v1/models` shows `available: false`. Run it locally instead |
+| `401` from a local server | It was started with `--api-key`: send `Authorization: Bearer <key>` (dashboard: Server dialog key field) |
 | Dashboard can't reach local server | Check the Server URL dialog; the server allows `https://openeye.sh` via CORS + Private Network Access |
 
 ## Safety Guidelines

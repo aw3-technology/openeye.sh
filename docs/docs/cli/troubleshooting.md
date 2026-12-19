@@ -2,6 +2,8 @@
 
 Common issues and fixes when working with the OpenEye CLI.
 
+Start with `openeye doctor`: it checks Python, installed extras, GPU, camera, downloaded models (sha256), port 8000, your API key (`--online`) and the MCP setup, and prints the command that fixes each problem.
+
 ---
 
 ## Missing Dependencies
@@ -17,7 +19,13 @@ pip install "openeye-sh[grounding]"  # Grounding DINO
 pip install "openeye-sh[sam]"        # SAM 2
 pip install "openeye-sh[rfdetr]"     # RF-DETR
 pip install "openeye-sh[smolvla]"    # SmolVLA
+pip install "openeye-sh[grounded-sam]"  # Grounded SAM 2
+pip install "openeye-sh[ocr]"        # RapidOCR
+pip install "openeye-sh[face]"       # YuNet faces
+pip install "openeye-sh[embedding]"  # CLIP
 ```
+
+YOLO26 pose (`yolo26-pose`) and classification (`yolo26-cls`) use `[yolo]`.
 
 With pipx:
 
@@ -131,10 +139,11 @@ OpenEye auto-detects hardware in this order: **CUDA > Apple MPS > CPU**.
 ### Check what the CLI sees
 
 ```bash
+openeye doctor
 openeye bench yolov8
 ```
 
-The benchmark table includes a `Device` row showing the detected hardware.
+`openeye doctor` reports the GPU it finds; the benchmark table includes a `Device` row showing the hardware used.
 
 ### CUDA not available
 
@@ -162,7 +171,7 @@ pip install --upgrade torch torchvision
 
 ### Forcing CPU
 
-The CLI has no `--device` flag. If GPU inference is unstable, set the device in your adapter, or hide the GPU from PyTorch (for example `CUDA_VISIBLE_DEVICES=""`).
+Pass `--device cpu` to `openeye run` (or set `OPENEYE_DEVICE=cpu` for every command, including `serve` and `watch`). `--device` also accepts `cuda`, `cuda:N` and `mps`.
 
 ---
 
@@ -191,8 +200,10 @@ The hosted dashboard calls your local server straight from the browser. The serv
 
 ### Firewall / network
 
+- `openeye serve` binds `127.0.0.1` by default, so other machines can't reach it. Start it with `--host 0.0.0.0` (and `--api-key`) to accept them.
 - Ensure the server port is open in your firewall.
 - When connecting from a different machine, use the server's IP, not `localhost`.
+- A server started with `--api-key` answers `401` without the key: send `Authorization: Bearer <key>` (WebSockets: `?token=<key>`), or enter the key in the dashboard's **Server** dialog.
 
 ### URL format
 

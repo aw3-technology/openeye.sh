@@ -8,7 +8,7 @@ The web dashboard at [openeye.sh/dashboard](https://openeye.sh/dashboard) can dr
 
 1. Start a server: `openeye serve yolov8` (listens on `http://localhost:8000`).
 2. Sign in at openeye.sh, open the dashboard **Overview**, and click **Server**.
-3. In the **OpenEye Server URL** dialog enter `http://localhost:8000` (or the HTTPS URL of a server you host) and save.
+3. In the **OpenEye Server URL** dialog enter `http://localhost:8000` (or the HTTPS URL of a server you host) and save. If the server was started with `--api-key`, enter the same key in the dialog's API key field; it is stored only in that browser and sent with every request (as `?token=` on WebSockets and event streams).
 
 The browser talks to your server directly; images never pass through openeye.sh. Pages such as Inference, Live, Scene Graph, Metrics, Benchmark, Config, Governance, MLOps, and the live Agent loop need this connection. Overview, History, API Keys, Credits, and fleet records work without it.
 
@@ -173,7 +173,7 @@ The server also mounts the same routes as the hosted API at `https://openeye.sh/
 | POST | /v1/detect | Image as multipart `file`, JSON `image_url`/`image_base64`, or a raw `image/jpeg`/`image/png` body; `confidence` form/JSON field, or query parameter as a fallback (default `0.25`) |
 | POST | /v1/depth | Same image input; use with `openeye serve depth-anything` |
 | POST | /v1/describe | Same image input; `prompt` form/JSON field, or query parameter as a fallback |
-| GET | /v1/models | Model list with credit costs |
+| GET | /v1/models | The default served model and its nominal credit cost |
 | GET | /v1/usage | Usage recorded by this server process |
 
 Auth is `Authorization: Bearer <key>` (or `X-API-Key: <key>` when no Bearer token is sent). Any key starting with `oe_` is accepted unless the server has a key (`--api-key` or `OPENEYE_SERVER_API_KEY`), in which case only that exact key is. Pass `model` as a form/JSON field to pick a served model. Credits are tallied in memory for the life of the process (detect 1, depth 2, describe 3); nothing is charged. Max upload is 20 MB.

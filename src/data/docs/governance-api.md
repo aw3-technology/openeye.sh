@@ -2,7 +2,7 @@
 title: Governance API
 ---
 
-The governance API provides endpoints for managing safety policies, presets, and audit logs. All endpoints are prefixed with `/governance` and are served by `openeye serve`. The routes and engine come from the backend's `governance` package, so they are only mounted when the server runs from a repo checkout (the openeye-sh wheel doesn't include it); endpoints return 503 if the engine is not initialized.
+The governance API provides endpoints for managing safety policies, presets, and audit logs. All endpoints are prefixed with `/governance` and are served by `openeye serve`. The routes and engine come from the backend's `governance` package, which the openeye-sh wheel bundles (a repo checkout uses backend/src instead); endpoints return 503 if the engine is not initialized.
 
 ### Visual redaction policy
 

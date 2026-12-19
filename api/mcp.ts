@@ -43,7 +43,7 @@ const TOOLS = [
     name: "openeye_api_detect",
     title: "Detect objects",
     description:
-      "Detect objects in an image with YOLO on the hosted API. Returns labels, confidences and normalized bounding boxes for the 80 COCO classes, or for anything you name in prompt. Costs 1 credit (3 with prompt).",
+      "Detect objects in an image on the hosted API: YOLO for the 80 COCO classes, or OWLv2 open-vocabulary detection for anything you name in prompt. Returns labels, confidences and normalized bounding boxes. Costs 1 credit (3 with prompt).",
     inputSchema: {
       type: "object",
       properties: {

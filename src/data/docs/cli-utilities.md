@@ -18,6 +18,23 @@ openeye health
 openeye server-config-set vlm_model qwen/qwen3.5-9b
 ```
 
+### openeye doctor
+
+Checks the local setup: Python version, installed extras, GPU (CUDA / MPS / DirectML), camera, downloaded models (sha256), whether the serve port is free, OPENEYE_API_KEY, and the MCP setup.
+
+```bash
+openeye doctor
+openeye doctor --online --json
+```
+
+| Flag | Description |
+|------|-------------|
+| --json | Print results as JSON |
+| --online | Also verify OPENEYE_API_KEY against the hosted API and check PyPI for updates |
+| --quick | Skip model checksum verification |
+| --camera | Open camera 0 to test access (turns its light on) |
+| --port <n> | Port to check for openeye serve (default 8000) |
+
 ### openeye govern
 
 Visual governance: policies, presets, and the audit trail. With --server they act on a running server's /governance API. Without --server they use the governance package bundled in the PyPI wheel (backend/src in a repo checkout); load only validates a preset or file, and enable/disable have no loaded policies to act on, so use --server for those. Policy names are the instance names from the loaded config.
@@ -98,10 +115,11 @@ openeye_ai.connectors has an MQTT publisher (MQTTConnector, pip install "openeye
 
 ```bash
 openeye govern redact photo.jpg -o photo.redacted.jpg
+openeye govern redact photo.jpg --config governance.yaml --detections dets.json
 openeye govern fetch-face-model
 ```
 
-A visual_redaction governance policy blurs faces and license plates before frames leave the device. See Governance API for the YAML.
+A visual_redaction governance policy blurs faces and license plates before frames leave the device. Without --config, govern redact uses the privacy_redaction preset; --detections supplies a JSON file of detections for the person-head and vehicle-plate rules. fetch-face-model downloads the OpenCV YuNet face model (~230 KB). See Governance API for the YAML.
 
 ### Demos
 

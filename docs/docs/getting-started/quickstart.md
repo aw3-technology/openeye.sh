@@ -7,7 +7,7 @@ There are two ways to use OpenEye:
 
 ## Hosted API Quickstart
 
-1. **Get a key.** Sign in at [openeye.sh](https://openeye.sh) (email and password or 1Profile), open **Dashboard → Settings → API Keys**, and create a key. It starts with `oe_` and is shown once.
+1. **Get a key.** Sign in at [openeye.sh](https://openeye.sh) (email and password, Google, Microsoft, Apple, GitHub or 1Profile), open **Dashboard → Settings → API Keys**, and create a key. It starts with `oe_` and is shown once.
 2. **Buy credits** under **Dashboard → Settings → Credits**. Detection costs 1 credit per call; calls without enough credits return `402`.
 3. **Call the API.**
 
@@ -55,17 +55,27 @@ There are two ways to use OpenEye:
 
 4. **Check usage** with `openeye api usage` or `GET https://openeye.sh/v1/usage`.
 
-What's live on the hosted API:
+What the hosted API offers:
 
 | Endpoint | Status | Credits |
 |----------|--------|---------|
-| `POST /v1/detect` | Live: YOLOv8 Nano (80 COCO classes), JPEG/PNG under 4 MB | 1 |
-| `GET /v1`, `GET /v1/models`, `GET /openapi.json` | Live, public (no key): endpoint index, model catalog, OpenAPI 3.1 spec | — |
-| `GET /v1/usage` | Live | — |
+| `POST /v1/detect` | Live: YOLOv8 Nano (80 COCO classes) by default; `model` picks another YOLOv8/YOLO11 size when listed available | 1 |
+| `POST /v1/detect` with `prompt` | Open-vocabulary detection (OWLv2), when listed available | 3 |
 | `POST /v1/describe` | Live: Qwen2.5-VL scene description, optional `prompt` | 3 |
-| `POST /v1/depth` | Returns `501`; run it self-hosted with `openeye serve depth-anything` | 2 (self-hosted tally) |
+| `POST /v1/depth` | Depth Anything V2: statistics + PNG depth map, when listed available | 2 |
+| `POST /v1/segment` | SAM 2 masks from box/point prompts or everything, when listed available | 4 |
+| `POST /v1/ocr` | RapidOCR text lines with boxes, when listed available | 2 |
+| `POST /v1/embed` | CLIP ViT-B/32 image/text embeddings, when listed available | 1 per input |
+| `POST /v1/batch` | One task over up to 32 images, per-item results | 20% off, rounded up |
+| `POST /v1/uploads` | Presigned upload for images over 4 MB (pass the `upload_id` to any image endpoint) | — |
+| `GET /v1`, `GET /v1/models`, `GET /openapi.json` | Live, public (no key): endpoint index, model catalog, OpenAPI 3.1 spec | — |
+| `GET /v1/usage` | Live: usage by endpoint and API key, and your credit balance | — |
 
-Each key allows 60 requests per minute by default (`429` with `Retry-After` past that). The hosted API has no WebSocket streaming; for real-time streams, run `openeye serve`. Credits are refunded if inference fails. The API sends no CORS headers, so call it from a server, script or the CLI rather than browser JavaScript. `https://openeye.sh/api/v1` is an alias of `/v1`. Full reference: [openeye.sh/docs](https://openeye.sh/docs).
+"When listed available" means `GET /v1/models` shows the model with `"available": true`. Until the deployment has a provider configured for it (ONNX weights, a GPU host or OpenRouter), the endpoint answers `503` and charges nothing.
+
+Images go in as multipart `file`, a JSON body with `image_url`, `image_base64` or `upload_id`, or a raw `image/jpeg` / `image/png` body (JPEG/PNG under 4 MB unless uploaded). Send an `Idempotency-Key` header on a billed call to retry it safely: within 24 hours the first response is replayed and you're charged once.
+
+Each key allows 60 requests per minute by default (`429` with `Retry-After` past that). The hosted API has no WebSocket streaming; for real-time streams, run `openeye serve`. Credits are refunded if inference fails. `https://openeye.sh/api/v1` is an alias of `/v1`. Full reference: [openeye.sh/docs](https://openeye.sh/docs).
 
 ## Self-Hosted Quickstart
 
@@ -129,9 +139,10 @@ The server starts at `http://localhost:8000` with:
 - `WebSocket /ws/perception` — Full perception pipeline with scene graph
 - `WebSocket /ws/vlm` — VLM reasoning (requires `NEBIUS_API_KEY`, or `OPENROUTER_API_KEY` with an OpenRouter `--vlm-model`)
 - `WebSocket /ws/agentic` — Continuous agentic loop
-- `GET /metrics` — Prometheus metrics
+- `GET /metrics` — Prometheus metrics (`?format=json` for a summary)
 - `GET /nebius/stats` — VLM usage statistics
-- `POST /v1/detect`, `/v1/depth`, `/v1/describe`, `GET /v1/models`, `/v1/usage` — the hosted API's routes, served locally (any `oe_` Bearer key; no credits charged)
+- `POST /v1/detect`, `/v1/depth`, `/v1/describe`, `GET /v1/models`, `/v1/usage` — the hosted API's routes, served locally (any `oe_` Bearer key, or the `--api-key` key when set; no credits charged)
+- `POST /jobs`, `POST /streams`, `GET /models` — async jobs, stream ingest and multi-model management (see [Server API](../cli/server-api.md))
 
 To enable VLM reasoning:
 
@@ -152,7 +163,7 @@ curl -X POST http://localhost:8000/predict \
   -F "file=@photo.jpg"
 ```
 
-Or use the dashboard: open [openeye.sh/dashboard](https://openeye.sh/dashboard), click **Server** on the Overview page, and enter `http://localhost:8000`. See [Connect the openeye.sh dashboard](../cli/server-api.md#connect-the-openeyesh-dashboard).
+Or use the dashboard: open [openeye.sh/dashboard](https://openeye.sh/dashboard), click **Server** on the Overview page, and enter `http://localhost:8000` (plus the key in the API key field if you started the server with `--api-key`). See [Connect the openeye.sh dashboard](../cli/server-api.md#connect-the-openeyesh-dashboard).
 
 ### 5. Live Camera Feed
 

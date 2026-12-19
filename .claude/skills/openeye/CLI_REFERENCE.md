@@ -22,9 +22,9 @@ Notation: `ARG` required, `ARG?` optional, `--opt=default`.
 | `openeye add-model` | `KEY` `--name` `--task` `--adapter` `--hf-repo` `--filename` `--size-mb` `--description` | Add a registry entry |
 | `openeye register-adapter` | `KEY ADAPTER_PATH` `--name` `--task` `--description` | Register a custom adapter file and add it to the registry |
 | `openeye update-registry` | | Merge the remote registry |
-| `openeye run` | `MODEL IMAGE?` `-p/--prompt` `--pretty` `-o/--output` `--visualize` `-b/--backend` (`onnx`, `tensorrt`, `coreml`) `--variant` `-c/--confidence` `--device` (auto/cpu/cuda/mps; env `OPENEYE_DEVICE`) | Inference on an image or a directory → PredictionResult JSON |
+| `openeye run` | `MODEL IMAGE?` `-p/--prompt` `--pretty` `-o/--output` `--visualize` `-b/--backend` (`onnx`, `tensorrt`, `coreml`) `--variant` `-c/--confidence` `-f/--format` (`json`, `jsonl`, `coco`, `yolo`, `voc`, `csv`, `geojson`) `--resume` `--tile` `--overlap=0.2` `--classes` `--iou` `--max-det` `--min-area` `--device` (auto/cpu/cuda/cuda:N/mps; env `OPENEYE_DEVICE`); video only: `--stride=1` `--start` `--end` `--track` `--zone NAME:x1,y1,...` (repeatable) `--line NAME:x1,y1,x2,y2` (repeatable) `--zones-file` `--events` | Inference on an image, directory, glob, URL, base64, stdin (`-`) or video → PredictionResult JSON. `MODEL` may chain, e.g. `grounding-dino+sam2` |
 | `openeye bench` | `MODEL` `--variant` `--warmup=3` `--runs=10` `--width=640` `--height=480` | Latency benchmark |
-| `openeye serve` | `MODEL[,MODEL...]` `--host=127.0.0.1` `--port=8000` `--demo` `--vlm-model` `--vlm-provider` (ollama, llamacpp, mlx) `--cortex-llm` `--max-loaded` `--max-batch=1` `--batch-window-ms=5` `--api-key` (env `OPENEYE_SERVER_API_KEY`) `--job-workers=2` `--webhook-secret` `--webhook-allow-private` `--source` (repeatable) `--source-fps` `--grpc-port` `--config` | Local FastAPI server (REST, `/v1`, `/models`, `/jobs`, `/streams`, WebSockets, gRPC, browser dashboard at `/`) |
+| `openeye serve` | `MODEL[,MODEL...]` `--host=127.0.0.1` `--port=8000` `--demo` `--vlm-model` `--vlm-provider` (nebius, openrouter, or local ollama / llamacpp / mlx) `--cortex-llm` `--max-loaded` `--max-batch=1` `--batch-window-ms=5` `--api-key` (env `OPENEYE_SERVER_API_KEY`) `--job-workers=2` `--webhook-secret` `--webhook-allow-private` `--source` (repeatable) `--source-fps` `--grpc-port` `--config` | Local FastAPI server (REST, `/v1`, `/models`, `/jobs`, `/streams`, WebSockets, gRPC, browser dashboard at `/`) |
 | `openeye watch` | `-m/--models=yolov8` `-c/--camera=0` `-v/--video` `-s/--safety` `--danger-m=0.5` `--caution-m=1.5` `--demo` `--track` `--zone` (repeatable) `--line` (repeatable) `--zones-file` `--events` `--json` `--rules` `--allow-shell` | Live camera/video feed in the terminal (needs `[camera]`) |
 | `openeye g1-demo` | `--transport=webcam` `--host=192.168.123.161` `-c/--camera=0` `--control-mode=dry_run` `-m/--model=yolov8` `--danger-m` `--caution-m` `--clear-duration=2.0` `--max-fps=15.0` `-v/--video` `--demo` | Unitree G1 safety guardian demo |
 | `openeye vlm-demo` | `--image` `-m/--model=nvidia/nemotron-3.5-super-vl:free` (also free: `google/gemma-4-31b-it:free`; paid: `qwen/qwen3-vl-235b-a22b-instruct`) `-p/--prompt` `--all-models` | VLM demo via OpenRouter (`OPENROUTER_API_KEY`) |
@@ -41,7 +41,7 @@ Notation: `ARG` required, `ARG?` optional, `--opt=default`.
 
 `--server` defaults to `OPENEYE_SERVER_URL` (`http://localhost:8000`).
 
-Model keys: `yolov8`, `depth-anything`, `grounding-dino`, `yolo26`, `sam2`, `rfdetr`, `smolvla`.
+Model keys (`cli/openeye_ai/models.yaml`): `yolov8`, `yolo26` (real YOLO26n weights), `yolo26-pose`, `yolo26-cls`, `rfdetr`, `grounding-dino`, `sam2`, `grounded-sam2`, `depth-anything`, `rapidocr`, `yunet`, `clip`, `smolvla`. Imported weights (`openeye pull ./file --as NAME`, `hf:...`) appear under their `--as` name.
 
 ## `openeye api` — hosted inference API
 
@@ -50,10 +50,12 @@ Needs `OPENEYE_API_KEY=oe_...`. Base URL: `--server`, else `OPENEYE_API_URL`, el
 | Command | Arguments / options | Endpoint |
 |---|---|---|
 | `openeye api detect` | `IMAGE` `-c/--confidence=0.25` `-s/--server` `-p/--pretty` | `POST /v1/detect` (1 credit) |
-| `openeye api depth` | `IMAGE` `-o/--output` `-s/--server` | `POST /v1/depth` (501 on hosted) |
+| `openeye api depth` | `IMAGE` `-o/--output` `-s/--server` | `POST /v1/depth` (2 credits; 503 until the hosted depth model is configured, see `api models`) |
 | `openeye api describe` | `IMAGE` `-p/--prompt="Describe what you see in this image."` `-s/--server` | `POST /v1/describe` (3 credits) |
 | `openeye api models` | `-s/--server` `--json` | `GET /v1/models` (public, no key needed) |
 | `openeye api usage` | `-d/--days=30` `-s/--server` | `GET /v1/usage` |
+
+The CLI has no `segment`, `ocr`, `embed` or `batch` subcommands and `api detect` has no `--model`/`--prompt`; use the MCP tools, the SDKs or curl for those `/v1` endpoints (see API_REFERENCE.md).
 
 ## `openeye config`
 
@@ -82,7 +84,7 @@ Uses `OPENEYE_FLEET_URL` (default `http://localhost:8001`) and `OPENEYE_TOKEN` (
 | `advance` / `pause-deployment` / `rollback` | `DEPLOYMENT_ID` |
 | `ota` | `-u/--url` `-v/--version` `-g/--group` `-d/--devices` `--force` |
 | `rollout` | `MODEL_ID` `-v/--version` `--canary` `--step` `--interval` `-g/--group` `-d/--devices` `--url` `--checksum` `-n/--name` `--max-failure-rate` `--max-offline-rate` `--max-cpu-increase` `--max-memory-increase` `--gate NAME<=V` `--max-regression NAME=20%[:higher]` `--baseline NAME=V` `--auto-rollback/--no-auto-rollback` `-w/--watch` `--poll` (gated canary; exit 2 on rollback) |
-| `rollout-status` | `DEPLOYMENT_ID` |
+| `rollout-status` | `DEPLOYMENT_ID` `--evaluate/--no-evaluate` (default runs one gate check, which may advance) |
 | `group-create` | `NAME` `-d/--desc` |
 | `groups` | |
 | `group-add` / `group-remove` | `GROUP_ID DEVICE_ID` |
@@ -103,11 +105,11 @@ Devices registered in the openeye.sh dashboard get their `oek_` key once at regi
 
 | Command | Arguments / options |
 |---|---|
-| `run` | `-m/--model=yolov8` `-g/--goal="monitor the scene"` `--hz=1.0` `--video` `--max-ticks` `--vlm` `--vlm-provider` (ollama, llamacpp, mlx; offline) `--vlm-model` (runs locally) |
+| `run` | `-m/--model=yolov8` `-g/--goal="monitor the scene"` `--hz=1.0` `--video` `--max-ticks` `--vlm` `--vlm-provider` (nebius, openrouter, or local ollama / llamacpp / mlx; implies `--vlm`) `--vlm-model` |
 | `start` | `-g/--goal` `-s/--server` (starts the loop on a running server) |
 | `stop` / `status` | `-s/--server` |
 | `memory` | `-n/--limit=10` `-s/--server` |
-| `recall` | `QUESTION` `-n/--limit=5` `--db` `--json` `-s/--server` (local SQLite memory by default; semantic + "last seen" / time-window answers) |
+| `recall` | `QUERY` `-n/--limit=5` `--db` `--json` `-s/--server` (local SQLite memory by default; semantic + "last seen" / time-window answers) |
 
 ## `openeye govern` — visual governance (safety policies)
 
@@ -145,12 +147,16 @@ Devices registered in the openeye.sh dashboard get their `oek_` key once at regi
 
 ```bash
 pipx install openeye-sh                 # core CLI
-pipx install "openeye-sh[yolo]"         # YOLOv8 / YOLO26 (ultralytics)
+pipx install "openeye-sh[yolo]"         # YOLOv8 / YOLO26 / yolo26-pose / yolo26-cls (ultralytics>=8.4)
 pipx install "openeye-sh[depth]"        # Depth Anything (transformers, torch)
 pipx install "openeye-sh[grounding]"    # Grounding DINO
 pipx install "openeye-sh[sam]"          # SAM 2
 pipx install "openeye-sh[rfdetr]"       # RF-DETR
 pipx install "openeye-sh[smolvla]"      # SmolVLA (lerobot)
+pipx install "openeye-sh[grounded-sam]" # grounded-sam2 (Grounding DINO + SAM 2.1)
+pipx install "openeye-sh[ocr]"          # rapidocr
+pipx install "openeye-sh[face]"         # yunet face detection
+pipx install "openeye-sh[embedding]"    # clip
 pipx install "openeye-sh[onnx]"         # ONNX Runtime   ([onnx-gpu] for GPU)
 pipx install "openeye-sh[tensorrt]"     # TensorRT
 pipx install "openeye-sh[onnx-directml]" # ONNX on Windows GPUs (DirectML)
@@ -160,8 +166,10 @@ pipx install "openeye-sh[camera]"       # OpenCV for watch/live camera
 pipx install "openeye-sh[screen]"       # mss for openeye_screenshot_detect (falls back to Pillow / screencapture)
 pipx install "openeye-sh[vlm]"          # OpenAI-compatible VLM client
 pipx install "openeye-sh[cloud]"        # S3 / GCS
+pipx install "openeye-sh[grpc]"         # serve --grpc-port
+pipx install "openeye-sh[mqtt]"         # MQTT connector and rule actions
 pipx install "openeye-sh[mcp]"          # MCP server (openeye-mcp)
-pipx install "openeye-sh[all]"          # yolo + depth + grounding + vlm + OpenCV (not mcp/onnx/sam/...)
+pipx install "openeye-sh[all]"          # yolo + depth + grounding + vlm + grpc + OpenCV (not mcp/onnx/sam/...)
 ```
 
 ## MCP Server (`openeye-mcp`)
@@ -179,15 +187,21 @@ Stdio server in `cli/openeye_ai/mcp/server.py`. Local tools shell out to the `op
 | `openeye_health(port=8000)` | `GET /health` |
 | `openeye_bench(model, runs=10)` | `openeye bench`; sends progress notifications |
 | `openeye_remove(model)` | `openeye remove` |
-| `openeye_nebius_stats()` | `openeye nebius-stats` |
+| `openeye_nebius_stats(port=8000)` | `openeye nebius-stats` |
 | `openeye_screenshot_detect(model="yolov8", region?, display=0, prompt?, confidence?, annotate=true)` | screen capture (mss / Pillow / `screencapture`) → `openeye run`, or `model="api"` for hosted detect, or `model=null` for just the image |
 | `openeye_camera_snapshot(source="0", model?, prompt?, confidence?, annotate=true)` | one OpenCV frame from a camera index or rtsp/http(s) URL, optionally → a model |
-| `openeye_recall(query, time_range?, significance_min, limit, summarize)` | `ObservationMemoryStore.recall` on `~/.openeye/memory/observations.jsonl` (override with `OPENEYE_MEMORY_PATH`) |
+| `openeye_recall(query, time_range?, significance_min, limit, summarize)` | `ObservationMemoryStore.recall` on `~/.openeye/memory/observations.db` (SQLite; override with `OPENEYE_MEMORY_PATH`); `time_range` is `last_5m`…`last_7d` |
 | `openeye_memory_stats()` | count, time span, top labels/tags of the observation memory |
-| `openeye_api_detect(image_path \| image_url \| image_base64, confidence, annotate?)` | hosted `POST /v1/detect` (needs `OPENEYE_API_KEY`) |
-| `openeye_api_describe(image_path \| image_url \| image_base64, prompt)` | hosted `POST /v1/describe` (needs `OPENEYE_API_KEY`) |
+| `openeye_api_detect(image_path \| image_url \| image_base64, confidence, model?, prompt?, annotate?)` | hosted `POST /v1/detect` (1 credit; 3 with `prompt`) |
+| `openeye_api_describe(image_path \| image_url \| image_base64, prompt)` | hosted `POST /v1/describe` (3 credits) |
+| `openeye_api_depth(image_path \| image_url \| image_base64)` | hosted `POST /v1/depth` (2 credits) |
+| `openeye_api_segment(image..., boxes?, points?)` | hosted `POST /v1/segment` (4 credits) |
+| `openeye_api_ocr(image...)` | hosted `POST /v1/ocr` (2 credits) |
+| `openeye_api_embed(image..., texts?)` | hosted `POST /v1/embed` (1 credit per input) |
 | `openeye_api_models()` | hosted `GET /v1/models` (public, no key needed) |
-| `openeye_api_usage(days)` | hosted `GET /v1/usage` (needs `OPENEYE_API_KEY`) |
+| `openeye_api_usage(days)` | hosted `GET /v1/usage` |
+
+22 tools in all. The `openeye_api_*` tools except `openeye_api_models` need `OPENEYE_API_KEY`; a hosted model that isn't configured yet answers 503 (check `openeye_api_models`).
 
 Image input: exactly one of `image_path`, `image_url` (http/https only; hosts resolving to private, loopback or link-local addresses are refused unless `OPENEYE_MCP_ALLOW_PRIVATE_URLS=1`; 15 s timeout; 20 MB cap, 4 MB for hosted tools) or `image_base64` (raw or `data:` URL). Code: `cli/openeye_ai/mcp/{images,capture,servers,progress}.py`.
 

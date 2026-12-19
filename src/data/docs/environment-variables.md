@@ -21,6 +21,11 @@ Read by the openeye command. URLs have no trailing /v1; the CLI appends paths it
 | OLLAMA_BASE_URL / OLLAMA_HOST | http://localhost:11434 | Ollama server for --vlm-provider ollama |
 | LLAMACPP_BASE_URL | http://localhost:8080/v1 | llama.cpp server for --vlm-provider llamacpp |
 | OPENEYE_GOVERNANCE_CONFIG | — | Governance YAML whose visual_redaction policy applies to outgoing frames outside openeye serve |
+| OPENEYE_OFFLINE | — | 1 = never use the network (same as the global --offline flag) |
+| OPENEYE_DEVICE | auto | Compute device: auto (cuda > mps > cpu), cpu, cuda, cuda:N, mps (set by --device) |
+| OPENEYE_BACKEND | — | Ask ONNX models for an execution provider such as coreml (set by --backend coreml) |
+| OPENEYE_MLX_MODEL | mlx-community/Qwen2.5-VL-3B-Instruct-4bit | Model for --vlm-provider mlx |
+| OPENEYE_MCP_ALLOW_PRIVATE_URLS | — | 1 lets the MCP server's image_url fetch private/loopback addresses (refused by default) |
 
 Every --server option overrides the matching URL for one command. The govern commands work on the local engine unless you pass --server.
 
@@ -63,12 +68,16 @@ Only needed if you run the website and its api/ functions yourself (vercel dev).
 |----------|---------|
 | DATABASE_URL, DATABASE_URL_UNPOOLED | Neon/Postgres for auth, dashboard data, and /v1 usage |
 | BETTER_AUTH_SECRET, BETTER_AUTH_URL | Better Auth signing secret and public origin |
-| GOOGLE_CLIENT_ID/SECRET, APPLE_CLIENT_ID/SECRET | Optional Google and Apple sign-in (each enabled only when both values are set) |
-| VITE_AUTH_PROVIDERS | Which social buttons the login page shows, e.g. google,apple |
+| GOOGLE_CLIENT_ID/SECRET, APPLE_CLIENT_ID/SECRET | Optional direct Google and Apple sign-in in Better Auth (each enabled only when both values are set). The login page's Google, Microsoft, Apple and GitHub buttons go through 1Profile and need neither |
 | ONEPROFILE_CLIENT_ID, ONEPROFILE_ISSUER | Override the built-in 1Profile OAuth client |
 | CRED_API_KEY, CRED_CREDIT_TYPE_ID, CRED_API_BASE, CRED_APP_ORIGIN | Cred credits; billing is off when CRED_API_KEY is unset |
 | OPENEYE_CREDITS_DISABLED | true turns billing off (previews only) |
 | OPENROUTER_API_KEY, OPENROUTER_VLM_MODEL | Enable POST /v1/describe (default model qwen/qwen2.5-vl-72b-instruct) |
+| OPENEYE_MODEL_BASE_URL | HTTPS folder of ONNX weights (YOLO sizes, Depth Anything V2) for models not bundled under models/; without it those models answer 503 |
+| OPENEYE_GPU_URL, OPENEYE_GPU_TOKEN | Optional GPU host (backend /internal/infer) for OWLv2, SAM 2, OCR, CLIP and others |
+| OPENEYE_UPLOADS_ENABLED, OPENEYE_UPLOADS_ACCESS | true enables POST /v1/uploads (needs a Blob token) |
+| OPENEYE_IDEMPOTENCY_ENABLED | true enables Idempotency-Key (needs the api_idempotency_keys table); until then the header gets 501 |
+| ELECTRUM_ENABLED | true lets verified users fall back to their shared Electrum balance |
 | BLOB_READ_WRITE_TOKEN | Vercel Blob for avatar uploads |
 | VITE_DEPLOY_ENV | cloud or local, to override dashboard mode detection |
 

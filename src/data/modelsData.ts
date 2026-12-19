@@ -35,9 +35,9 @@ export const modelGroups: ModelGroup[] = [
         creator: "Ultralytics",
         role: "Next-gen fast-layer detector",
         description:
-          "Latest generation YOLO model (YOLO11) optimized for speed. Smaller weights and faster inference than YOLOv8 with comparable accuracy.",
+          "Latest generation YOLO (yolo26n weights from Ultralytics), NMS-free and optimized for speed. Higher accuracy than YOLOv8n at similar latency. Pose and classification variants ship as yolo26-pose and yolo26-cls.",
         status: "integrated",
-        performance: "Real-time / 5 MB weights",
+        performance: "Real-time / 6 MB weights",
       },
       {
         name: "RF-DETR",
@@ -73,12 +73,13 @@ export const modelGroups: ModelGroup[] = [
         performance: "Zero-shot / any object",
       },
       {
-        name: "Grounded-SAM",
-        creator: "IDEA Research",
+        name: "Grounded SAM 2",
+        creator: "IDEA Research / Meta AI",
         role: "Text-prompted segmentation",
         description:
-          "Combines Grounding DINO with SAM for language-guided segmentation. Detect and segment from natural language.",
-        status: "planned",
+          "Grounding DINO finds what a text prompt names, then SAM 2.1 turns each box into a mask. Run it as grounded-sam2, or chain models yourself with openeye run grounding-dino+sam2.",
+        status: "integrated",
+        performance: "Open-vocabulary / masks",
       },
       {
         name: "FastSAM",
@@ -100,9 +101,9 @@ export const modelGroups: ModelGroup[] = [
         creator: "Alibaba Qwen",
         role: "VLM for reasoning",
         description:
-          "Multimodal vision-language model for contextual scene understanding and hazard reasoning. Available via Nebius Token Factory and OpenRouter.",
+          "Multimodal vision-language model for contextual scene understanding and hazard reasoning. Available via Nebius Token Factory and OpenRouter, locally through Ollama (qwen2.5vl), and on the hosted API as POST /v1/describe.",
         status: "integrated",
-        provider: "Nebius / OpenRouter",
+        provider: "Nebius / OpenRouter / Ollama",
       },
       {
         name: "InternVL 2.5",
@@ -141,8 +142,55 @@ export const modelGroups: ModelGroup[] = [
         creator: "Google Research",
         role: "Open-world detection",
         description:
-          "Scaled open-world detection with self-training. Alternative grounding backbone.",
+          "Scaled open-world detection with self-training. Serves open-vocabulary detection on the hosted API (POST /v1/detect with a prompt) when GET /v1/models lists it available; not yet a local model.",
         status: "planned",
+      },
+    ],
+  },
+  {
+    category: "Pose, OCR & Embeddings",
+    color: "text-blue-400",
+    heading: "People, text, faces and search.",
+    models: [
+      {
+        name: "YOLO26 Pose",
+        creator: "Ultralytics",
+        role: "Human pose estimation",
+        description: "Person boxes plus 17 COCO keypoints per person, from the same fast YOLO26 backbone.",
+        status: "integrated",
+        performance: "Real-time / 17 keypoints",
+      },
+      {
+        name: "YOLO26 Classify",
+        creator: "Ultralytics",
+        role: "Image classification",
+        description: "Top-5 labels from the 1000 ImageNet classes for a whole image.",
+        status: "integrated",
+        performance: "Real-time / ImageNet-1k",
+      },
+      {
+        name: "RapidOCR",
+        creator: "RapidAI",
+        role: "Text recognition",
+        description: "PP-OCR text detection and recognition on ONNX Runtime. Returns each line of text with its box and confidence.",
+        status: "integrated",
+        performance: "CPU / ONNX Runtime",
+      },
+      {
+        name: "YuNet Face",
+        creator: "OpenCV",
+        role: "Face detection",
+        description: "Lightweight face detector with five landmarks per face and optional blurring, also used by the governance redaction policy.",
+        status: "integrated",
+        performance: "CPU / 0.3 MB weights",
+      },
+      {
+        name: "CLIP ViT-B/32",
+        creator: "OpenAI / LAION",
+        role: "Image and text embeddings",
+        description: "Embeds images and text in one 512-dimensional space for similarity search and zero-shot labels from a text prompt.",
+        status: "integrated",
+        performance: "512-d / zero-shot",
       },
     ],
   },
@@ -203,6 +251,10 @@ export const productionModels: ProductionModel[] = [
   { name: "SAM 2", role: "Segmentation", stat: "Integrated" },
   { name: "SmolVLA", role: "Vision-language-action", stat: "Integrated" },
   { name: "Qwen2.5-VL", role: "VLM reasoning", stat: "Integrated" },
+  { name: "Grounded SAM 2", role: "Text-prompted segmentation", stat: "Integrated" },
+  { name: "YOLO26 Pose", role: "Pose estimation", stat: "Integrated" },
+  { name: "RapidOCR", role: "OCR", stat: "Integrated" },
+  { name: "CLIP ViT-B/32", role: "Embeddings", stat: "Integrated" },
 ];
 
 export interface BenchmarkRow {
@@ -220,7 +272,7 @@ export const benchmarks: BenchmarkRow[] = [
     task: "Detection",
     speed: "~1.7 ms",
     accuracy: "40.9 mAP",
-    size: "5 MB",
+    size: "6 MB",
     backend: "ONNX / TRT",
   },
   {
@@ -328,12 +380,12 @@ export const modelFaqs: ModelFaq[] = [
   {
     question: "Can I use my own fine-tuned YOLO weights?",
     answer:
-      "Yes. Write a small custom adapter that loads your .pt or .onnx file and register it with openeye register-adapter. It then works with openeye run, serve, and watch like any built-in model.",
+      "Yes. Import them with openeye pull ./best.pt --as mymodel (Ultralytics .pt files are auto-detected; pass --task for .onnx files), or from Hugging Face with openeye pull hf:org/repo:file.pt --as mymodel. They then work with openeye run, serve, and watch like any built-in model. For other architectures, write a custom adapter and register it with openeye register-adapter.",
   },
   {
     question: "Which models run on CPU vs GPU?",
     answer:
-      "All detection models (YOLO, RF-DETR) run on both CPU and CUDA. Grounding DINO and SAM 2 strongly prefer GPU. VLM inference (Qwen2.5-VL) runs via cloud API through Nebius Token Factory.",
+      "All detection models (YOLO, RF-DETR) run on both CPU and CUDA. Grounding DINO and SAM 2 strongly prefer GPU. Pick the device with --device (auto, cpu, cuda, mps) or use --backend coreml on Apple Silicon. VLM reasoning (Qwen2.5-VL) runs through Nebius Token Factory or OpenRouter, or locally with Ollama, llama.cpp or MLX.",
   },
   {
     question: "What is the model adapter pattern?",
@@ -343,7 +395,7 @@ export const modelFaqs: ModelFaq[] = [
   {
     question: "Can I run multiple models simultaneously?",
     answer:
-      "Yes. The dual-layer architecture runs a fast detector (YOLO) on every frame and a VLM on a slower cadence in parallel. You can also chain models — detection then segmentation, for example.",
+      "Yes. The dual-layer architecture runs a fast detector (YOLO) on every frame and a VLM on a slower cadence in parallel. You can also chain models — openeye run grounding-dino+sam2 photo.jpg --prompt mug turns detections into masks — and one openeye serve process can host several models.",
   },
   {
     question: "How are planned models different from integrated ones?",

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Run depth estimation on an image via the OpenEye Hosted API."""
+"""Run depth estimation on an image via the OpenEye Hosted API (503 until hosted depth is configured)."""
 
 import argparse
 import base64

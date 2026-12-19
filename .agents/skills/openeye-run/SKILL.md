@@ -47,7 +47,7 @@ openeye serve <model> --port 8000
 openeye health --server http://localhost:8000
 ```
 
-`openeye health` (or `curl http://localhost:8000/health`) fails with a connection error until the model has loaded. Confirm the server is healthy before telling the user it's ready.
+`openeye health` (or `curl http://localhost:8000/health`) fails with a connection error until the model has loaded. Confirm the server is healthy before telling the user it's ready. The server binds `127.0.0.1` by default; only pass `--host 0.0.0.0` if the user wants other machines to reach it, and then add `--api-key` (clients send `Authorization: Bearer <key>`; `/health` stays open). Several models: `openeye serve yolov8,sam2` (`/predict?model=sam2`).
 
 ### Compare Models
 
@@ -57,6 +57,26 @@ openeye run grounding-dino image.jpg -p "person . car . dog" -o result_grounding
 ```
 
 Compare detection counts, labels, and confidence scores side by side.
+
+### Batches, video and exports
+
+```bash
+openeye run yolov8 ./photos/ -f jsonl -o results.jsonl --resume     # directory / glob / URL / "-" for stdin
+openeye run yolov8 ./photos/ -f coco -o coco.json                    # also yolo, voc (-o is a directory), csv, geojson
+openeye run yolov8 clip.mp4 --stride 5 --visualize -o out.jsonl      # video: one result per sampled frame, annotated MP4
+openeye run yolov8 clip.mp4 --track --line door:0.5,0,0.5,1 --events events.jsonl  # ByteTrack IDs + line crossings
+openeye run grounding-dino+sam2 img.jpg -p "cup" -o masks.json       # chain: boxes -> masks
+openeye run yolov8 aerial.jpg --tile 640 --overlap 0.2 --classes car --min-area 100
+```
+
+Filters: `-c/--confidence`, `--classes`, `--iou` (class-aware NMS), `--max-det`, `--min-area`. Hardware: `--device auto|cpu|cuda|cuda:N|mps`, `-b/--backend onnx|tensorrt|coreml`, `--variant`.
+
+### Setup problems
+
+```bash
+openeye doctor          # Python, extras, GPU, camera, model checksums, port, API key, MCP wiring; one fix per problem
+openeye models info <model>
+```
 
 ## Output Parsing
 
@@ -79,7 +99,7 @@ Compare detection counts, labels, and confidence scores side by side.
 }
 ```
 
-`bbox` is normalized 0-1: `x`,`y` are the top-left corner, `w`,`h` the size. Multiply by `image.width`/`image.height` for pixels. Depth models fill `depth_map` (base64 PNG), `sam2` fills `segmentation_masks`, `smolvla` fills `vla_action`.
+`bbox` is normalized 0-1: `x`,`y` are the top-left corner, `w`,`h` the size. Multiply by `image.width`/`image.height` for pixels. Depth models fill `depth_map` (base64 PNG), `sam2`/`grounded-sam2` fill `segmentation_masks`, `yolo26-pose` fills `poses`, `yolo26-cls` (and `clip` with labels) `classifications`, `rapidocr` `text` + `text_blocks`, `yunet` `faces` (+ `blurred_image`), `clip` `embedding`, `smolvla` `vla_action`. Unused fields are null or omitted.
 
 ### `openeye list` — Rich table
 
@@ -100,8 +120,8 @@ Columns: Metric, Value. Rows: Mean, Median, Std Dev, Min, Max, P95, FPS.
 
 1. **No delete without confirmation** — never run `openeye remove <model>` without asking the user first.
 2. **No privileged ports** — don't bind to ports below 1024 unless explicitly requested.
-3. **Check disk space** — before pulling the larger models (`smolvla` ~500 MB, `grounding-dino` ~341 MB, `sam2` ~150 MB, `rfdetr` ~120 MB; see `openeye list`), warn the user. The extras they need (torch, transformers) are much larger than the weights.
-4. **Don't kill unrelated processes** — when stopping `openeye serve`, only stop the background job you started.
+3. **Check disk space** — before pulling the larger models (`grounded-sam2` ~845 MB, `clip` ~605 MB, `smolvla` ~500 MB, `grounding-dino` ~341 MB, `sam2` ~150 MB, `rfdetr` ~120 MB; see `openeye list`), warn the user. The extras they need (torch, transformers) are much larger than the weights.
+4. **Don't kill unrelated processes** — when stopping `openeye serve`, only stop the background job you started (by its PID; never `pkill`/`killall` by pattern).
 5. **Stderr is noisy** — capture JSON with `-o result.json` (or read stdout only) rather than parsing combined output.
 
 ## Error Handling
@@ -122,12 +142,20 @@ Keys from `cli/openeye_ai/models.yaml`:
 
 | Model | Key | Task | Install Extra |
 |-------|-----|------|---------------|
-| YOLOv8 | `yolov8` | Object detection | `yolo` |
-| YOLO26 | `yolo26` | Object detection | `yolo` |
-| Depth Anything V2 | `depth-anything` | Monocular depth | `depth` |
+| YOLOv8 | `yolov8` | Object detection (COCO-80) | `yolo` |
+| YOLO26 | `yolo26` | Object detection (COCO-80) | `yolo` |
+| YOLO26 Pose | `yolo26-pose` | Person boxes + 17 keypoints | `yolo` |
+| YOLO26 Classify | `yolo26-cls` | ImageNet top-5 classification | `yolo` |
+| RF-DETR | `rfdetr` | Detection | `rfdetr` |
 | Grounding DINO | `grounding-dino` | Open-vocab detection (`-p` prompt) | `grounding` |
 | SAM 2 | `sam2` | Segmentation | `sam` |
-| RF-DETR | `rfdetr` | Detection | `rfdetr` |
+| Grounded SAM 2 | `grounded-sam2` | Open-vocab segmentation (`-p` prompt) | `grounded-sam` |
+| Depth Anything V2 | `depth-anything` | Monocular depth | `depth` |
+| RapidOCR | `rapidocr` | Text with boxes | `ocr` |
+| YuNet | `yunet` | Faces + 5 landmarks, optional blur | `face` |
+| CLIP ViT-B/32 | `clip` | Embeddings + zero-shot labels | `embedding` |
 | SmolVLA | `smolvla` | Vision-language-action | `smolvla` |
 
-ONNX and TensorRT are backends, not models: install `openeye-sh[onnx]` or `openeye-sh[tensorrt]` and pass `--backend onnx` / `--backend tensorrt` to `openeye run`.
+Your own weights: `openeye pull ./best.pt --as my-detector` (Ultralytics `.pt` auto-detects the task; `.onnx` needs `--task`), or `openeye pull hf:org/repo:file --as name`. Offline machines: `openeye pack` / `openeye unpack`, `openeye --offline`.
+
+ONNX, TensorRT and Core ML are backends, not models: install `openeye-sh[onnx]`, `openeye-sh[tensorrt]` or `openeye-sh[coreml]` (macOS) and pass `--backend onnx|tensorrt|coreml` to `openeye run`.

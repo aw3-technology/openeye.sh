@@ -37,9 +37,9 @@ export const pricingTiers: PricingPlanTier[] = [
     badge: "Available Now",
     features: [
       { text: "Full CLI toolchain (run, serve, watch, bench)", included: true },
-      { text: "7 registry models (YOLO, RF-DETR, DINO, SAM 2, Depth, SmolVLA) + Qwen2.5-VL reasoning", included: true },
+      { text: "13 registry models (YOLO detect/pose/classify, RF-DETR, DINO, SAM 2, Grounded SAM 2, Depth, OCR, faces, CLIP, SmolVLA), your own weights, + Qwen2.5-VL reasoning", included: true },
       { text: "Dual-layer perception (YOLO + VLM reasoning)", included: true },
-      { text: "REST & WebSocket API server", included: true },
+      { text: "REST, WebSocket & gRPC API server, plus a local MCP server for agents", included: true },
       { text: "Real-time dashboard with 19+ pages", included: true },
       { text: "Scene graph generation & spatial reasoning", included: true },
       { text: "MLOps pipeline (registry, A/B testing, shadow deploys)", included: true },
@@ -246,12 +246,12 @@ export const pricingFaq: FaqItem[] = [
   {
     question: "What models are supported?",
     answer:
-      "The registry has 7 models you can pull: YOLOv8, YOLO26, RF-DETR, Grounding DINO, Depth Anything V2, SAM 2, and SmolVLA. VLM reasoning uses Qwen2.5-VL via Nebius Token Factory or OpenRouter. ONNX and TensorRT runtimes are available as install extras. You can add custom models through the adapter system.",
+      "The registry has 13 models you can pull: YOLOv8, YOLO26 (plus YOLO26 Pose and YOLO26 Classify), RF-DETR, Grounding DINO, Grounded SAM 2, Depth Anything V2, SAM 2, RapidOCR, YuNet Face, CLIP ViT-B/32 and SmolVLA. VLM reasoning uses Qwen2.5-VL via Nebius Token Factory or OpenRouter, or a local model through Ollama, llama.cpp or MLX. ONNX, TensorRT and Core ML runtimes are available as install extras. Bring your own weights with openeye pull ./best.pt --as mymodel, or add custom models through the adapter system.",
   },
   {
     question: "Do you offer GPU support for self-hosted deployments?",
     answer:
-      "Yes. The CLI automatically detects CUDA (Linux) and MPS (Apple Silicon) and uses GPU acceleration when available. CPU inference is supported on all platforms as a fallback.",
+      "Yes. The CLI automatically detects CUDA and MPS (Apple Silicon) and uses GPU acceleration when available; --device (or OPENEYE_DEVICE) picks one explicitly. CPU inference is supported on all platforms as a fallback.",
   },
   {
     question: "How does the dual-layer perception work?",

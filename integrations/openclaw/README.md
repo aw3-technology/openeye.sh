@@ -4,7 +4,7 @@ Skills that give [OpenClaw](https://clawhub.dev) agents access to OpenEye capabi
 
 | Skill | Description |
 |---|---|
-| `openeye-perception` | Hosted inference API at `https://openeye.sh/v1` — object detection, credits and model listing via REST; optional self-hosted fleet queries |
+| `openeye-perception` | Hosted inference API at `https://openeye.sh/v1` — detection, scene description, depth, credits and model listing via REST; optional self-hosted fleet queries |
 | [`../../openclaw-skill/openeye`](../../openclaw-skill/openeye) | The `openeye` CLI — local models, `openeye serve`, `openeye api`, fleet |
 
 ## Local Testing

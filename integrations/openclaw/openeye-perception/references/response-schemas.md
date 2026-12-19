@@ -41,15 +41,32 @@ Bounding boxes are normalized (0–1): `x`,`y` is the top-left corner, `w`,`h` t
 
 ## POST /v1/depth
 
-Hosted: always 501:
+When `depth-anything-v2` is available:
 
 ```json
-{ "error": "Depth isn't available on the hosted API yet. Run it with `openeye serve depth-anything`." }
+{
+  "model": "depth-anything-v2",
+  "depth_map": "<base64 PNG>",
+  "depth_map_format": "png",
+  "depth_map_width": 518,
+  "depth_map_height": 392,
+  "encoding": "8-bit grayscale, brighter = closer (relative inverse depth, min-max normalized)",
+  "stats": { "min": 0.0, "max": 1.0, "mean": 0.42 },
+  "image": { "width": 1920, "height": 1080 },
+  "inference_ms": 840.2,
+  "credits_used": 2
+}
 ```
 
-A local `openeye serve depth-anything` returns `model`, `depth_map` (base64 PNG), `image`, `inference_ms`, `credits_used`.
+When it isn't configured (no charge):
+
+```json
+{ "error": "..." }   // HTTP 503
+```
 
 ## GET /v1/models
+
+Abridged (the full list also has `yolov8n`, `yolov8s`, `yolov8m`, `yolo11n/s/m`, `owlv2`, `sam2`, `rapidocr`, `clip-vit-b-32`). `available` and `provider` reflect what is configured right now.
 
 ```json
 [
@@ -57,25 +74,34 @@ A local `openeye serve depth-anything` returns `model`, `depth_map` (base64 PNG)
     "id": "yolov8",
     "name": "YOLOv8 Nano",
     "task": "detection",
+    "endpoint": "/v1/detect",
     "credits_per_call": 1,
-    "description": "Real-time object detection with 80 COCO classes.",
-    "available": true
+    "description": "Real-time object detection with 80 COCO classes. Alias of yolov8n.",
+    "default": false,
+    "available": true,
+    "provider": "onnx"
   },
   {
     "id": "qwen2.5-vl",
     "name": "Qwen2.5-VL",
     "task": "description",
+    "endpoint": "/v1/describe",
     "credits_per_call": 3,
     "description": "Scene description and visual Q&A.",
-    "available": false
+    "default": true,
+    "available": true,
+    "provider": "openrouter"
   },
   {
     "id": "depth-anything-v2",
-    "name": "Depth Anything V2",
+    "name": "Depth Anything V2 Small",
     "task": "depth",
+    "endpoint": "/v1/depth",
     "credits_per_call": 2,
-    "description": "Monocular depth estimation. Self-hosted only for now (openeye serve).",
-    "available": false
+    "description": "Monocular relative depth. Returns a grayscale PNG depth map (brighter = closer) and statistics.",
+    "default": true,
+    "available": false,
+    "provider": null
   }
 ]
 ```
@@ -90,7 +116,9 @@ A local `openeye serve depth-anything` returns `model`, `depth_map` (base64 PNG)
   "total_calls": 153,
   "total_credits_used": 153,
   "credits_used": 153,
+  "electrum_balance": null,
   "by_endpoint": { "/v1/detect": 153 },
+  "by_api_key": [ { "api_key_id": "...", "name": "laptop", "key_prefix": "oe_ab12", "requests": 153, "credits": 153, "errors": 0, "by_endpoint": { "/v1/detect": { "requests": 153, "credits": 153 } } } ],
   "daily_credits": { "2026-11-03": 15, "2026-11-04": 22 },
   "truncated": false
 }

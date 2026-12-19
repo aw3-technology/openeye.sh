@@ -36,15 +36,21 @@ openeye bench yolov8             # benchmark latency & throughput
 
 ## Available models
 
-| Key              | Task          | Description                                      |
-|------------------|---------------|--------------------------------------------------|
-| yolov8           | detection     | Real-time object detection — 80 COCO classes     |
-| yolo26           | detection     | Latest YOLO generation — 80 COCO classes         |
-| depth-anything   | depth         | Monocular depth estimation                       |
-| grounding-dino   | detection     | Open-vocabulary detection with text prompts      |
-| sam2             | segmentation  | Zero-shot segmentation via Segment Anything 2    |
-| rfdetr           | detection     | Real-time detection transformer without NMS      |
-| smolvla          | vla           | Vision-language-action model for robotic control |
+| Key              | Task           | Description                                         |
+|------------------|----------------|-----------------------------------------------------|
+| yolov8           | detection      | Real-time object detection — 80 COCO classes        |
+| yolo26           | detection      | Latest YOLO generation (yolo26n) — 80 COCO classes  |
+| rfdetr           | detection      | Real-time detection transformer without NMS         |
+| grounding-dino   | detection      | Open-vocabulary detection with text prompts         |
+| yolo26-pose      | pose           | Person boxes + 17 COCO keypoints                    |
+| yolo26-cls       | classification | Top-5 of 1000 ImageNet classes                      |
+| depth-anything   | depth          | Monocular depth estimation (Depth Anything V2)      |
+| sam2             | segmentation   | Zero-shot segmentation via Segment Anything 2       |
+| grounded-sam2    | segmentation   | Text prompt → boxes (Grounding DINO) → masks (SAM 2)|
+| rapidocr         | ocr            | Text detection + recognition with boxes             |
+| yunet            | face           | Face detection, 5 landmarks, optional blurring      |
+| clip             | embedding      | Image embeddings + zero-shot labels (`--prompt`)    |
+| smolvla          | vla            | Vision-language-action model for robotic control    |
 
 Use `openeye list` to see download status, sizes, and hardware support.
 
@@ -61,7 +67,7 @@ _OUTRO = r"""
 | `/models` | GET | Served/loaded models; `POST /models/{name}/reload` hot-swaps one |
 | `/jobs` | POST | Async job (images/videos, files or URLs) → id; `GET /jobs/{id}`; optional signed webhook |
 | `/streams` | POST | Ingest an RTSP/HTTP/camera source; results on `WS /ws/streams` |
-| `/health` | GET | Server health and queue status |
+| `/health` | GET | Server health and queue status (open even with `--api-key`) |
 | `/metrics` | GET | Prometheus metrics (`?format=json` for a summary) |
 | `/ws` | WS | Streaming inference (`?model=`, `?subscribe=streams`, `?token=` when keyed) |
 | `/ws/streams` | WS | Stream-ingest results |
@@ -70,13 +76,23 @@ _OUTRO = r"""
 | `/ws/perception` | WS | Real-time perception loop |
 | `/ws/vlm` | WS | Vision Language Model reasoning |
 | `/ws/agentic` | WS | Agentic loop (perceive → reason → act) |
-| `/v1/detect` | POST | Hosted-API-compatible detection (1 credit; `confidence` form field) |
-| `/v1/depth` | POST | Hosted-API-compatible depth estimation (2 credits) |
-| `/v1/describe` | POST | Hosted-API-compatible VLM description (3 credits; `prompt` form field) |
-| `/v1/models` | GET | List available API models |
-| `/v1/usage` | GET | API usage and remaining credits |
+| `/v1/detect` | POST | Hosted-API-compatible detection (`confidence`, `model` form fields) |
+| `/v1/depth` | POST | Hosted-API-compatible depth estimation |
+| `/v1/describe` | POST | Hosted-API-compatible VLM description (`prompt` form field) |
+| `/v1/models` | GET | The default served model and its nominal credit cost |
+| `/v1/usage` | GET | In-memory usage tally (nothing is charged when self-hosted) |
 
-`/v1/*` accepts `Authorization: Bearer oe_...` or `X-API-Key: oe_...`.
+`/v1/*` accepts `Authorization: Bearer oe_...` or `X-API-Key: oe_...` (the
+`--api-key` key when one is set).
+
+## Hosted API (https://openeye.sh/v1, `OPENEYE_API_KEY`)
+Credits per call: detect 1 (3 with `prompt`, open-vocabulary), describe 3,
+depth 2, segment 4, ocr 2, embed 1 per input; `POST /v1/batch` runs one task
+over up to 32 images at 20% off; `POST /v1/uploads` for images over 4 MB.
+Metered POSTs honor `Idempotency-Key`. Endpoints whose model isn't configured
+answer 503 without charging: `GET /v1/models` (or `openeye api models`) shows
+`available`. The `openeye api` commands cover detect, describe, depth, models
+and usage. Remote MCP (hosted tools only): https://openeye.sh/mcp
 
 ## Environment variables
 | Variable | Description |
@@ -135,18 +151,21 @@ openeye run yolov8 'photos/*.jpg' -o out.jsonl --resume
 openeye run yolov8 ./images/ -f coco -o dataset.json   # jsonl csv geojson yolo voc
 openeye run grounding-dino+sam2 img.jpg -p "red mug"
 openeye run yolov8 aerial.jpg --tile 640 --overlap 0.2
+openeye run yolov8 clip.mp4 --track --line door:0.5,0,0.5,1 --events ev.jsonl
 ```
 
 ## MCP server (for AI tool integration)
 ```bash
 openeye-mcp   # starts MCP server over stdio
 ```
-Tools: openeye_list, openeye_pull, openeye_run, openeye_serve,
+Tools (22): openeye_list, openeye_pull, openeye_run, openeye_serve,
        openeye_servers, openeye_stop, openeye_health, openeye_bench,
        openeye_remove, openeye_nebius_stats, openeye_screenshot_detect,
        openeye_camera_snapshot, openeye_recall, openeye_memory_stats,
-       openeye_api_detect, openeye_api_describe, openeye_api_models,
-       openeye_api_usage
+       openeye_api_detect, openeye_api_describe, openeye_api_depth,
+       openeye_api_segment, openeye_api_ocr, openeye_api_embed,
+       openeye_api_models, openeye_api_usage
+Hosted openeye_api_* tools need OPENEYE_API_KEY and cost credits.
 Images: image_path | image_url | image_base64 in; annotate=true returns a PNG.
 Setup problems: openeye doctor
 """
