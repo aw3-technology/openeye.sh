@@ -39,10 +39,15 @@ class Adapter(ModelAdapter):
                 f"Weights not found at {model_path}. Re-run: openeye pull yolov8"
             )
         self._model = YOLO(str(model_path))
+        from openeye_ai.utils.device import ultralytics_device
+
+        self._device = ultralytics_device()
 
     def _do_predict(self, image: Image.Image) -> dict[str, Any]:
         start = time.perf_counter()
-        results = self._model(image, verbose=False)
+        results = self._model(
+            image, verbose=False, device=getattr(self, "_device", None)
+        )
         elapsed = (time.perf_counter() - start) * 1000
 
         w_img, h_img = image.size

@@ -1,0 +1,30 @@
+{
+  "name": "@openeye/client",
+  "version": "0.1.0",
+  "description": "Official TypeScript client for the OpenEye hosted vision API (https://openeye.sh/v1)",
+  "license": "MIT",
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "files": ["dist", "README.md"],
+  "sideEffects": false,
+  "engines": { "node": ">=18" },
+  "keywords": ["openeye", "computer-vision", "object-detection", "ocr", "segmentation", "api-client"],
+  "homepage": "https://openeye.sh/docs/cli-api",
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "vitest run --config vitest.config.ts",
+    "prepublishOnly": "npm run build"
+  },
+  "devDependencies": {
+    "typescript": "^5.8.3",
+    "vitest": "^5.1.2"
+  }
+}

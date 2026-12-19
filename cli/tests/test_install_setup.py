@@ -535,9 +535,14 @@ class TestStory5OptionalExtras:
 
     def test_extras_mapping_values_are_valid(self):
         """Extras map to valid pip extra names."""
+        import tomllib
+        from pathlib import Path
+
         from openeye_ai._cli_helpers import _EXTRAS
 
-        valid_extras = {"yolo", "depth", "grounding", "sam", "rfdetr", "smolvla"}
+        pyproject = Path(__file__).resolve().parents[1] / "pyproject.toml"
+        with open(pyproject, "rb") as f:
+            valid_extras = set(tomllib.load(f)["project"]["optional-dependencies"])
         for model, extra in _EXTRAS.items():
             assert extra in valid_extras, (
                 f"Model '{model}' maps to unknown extra '{extra}'"

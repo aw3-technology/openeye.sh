@@ -6,14 +6,21 @@ import io
 import logging
 import time
 from pathlib import Path
-from typing import Optional
+from typing import Literal, Optional
 
-from fastapi import APIRouter, Query, Request, UploadFile
+from fastapi import APIRouter, File, Query, Request, UploadFile
 from fastapi.responses import HTMLResponse, JSONResponse, Response
 from PIL import Image, UnidentifiedImageError
 from prometheus_client import CONTENT_TYPE_LATEST, generate_latest
 
 from openeye_ai.schema import ImageInfo, PredictionResult
+from openeye_ai.server.api_models import ConfigApplied, ErrorResponse, HealthResponse
+from openeye_ai.server.inference import (
+    ModelLoadError,
+    UnknownModelError,
+    build_result,
+    predict_image,
+)
 from openeye_ai.server.metrics import INFERENCE_LATENCY
 from openeye_ai.server.queue import QueueFullError
 from openeye_ai.server.rate_limit import PREDICT_LIMIT, limiter
@@ -34,9 +41,10 @@ async def dashboard():
     return _DASHBOARD_PATH.read_text(encoding="utf-8")
 
 
-@router.get("/health")
+@router.get("/health", response_model=HealthResponse)
 async def health(request: Request):
     state = get_state(request)
+    mm = state.models
     return {
         "status": "ok",
         "model": state.model_name,
@@ -50,15 +58,36 @@ async def health(request: Request):
             "active": state.inference_queue.active_count,
             "queued": state.inference_queue.queue_size,
         },
+        "models": mm.names if mm is not None else [state.model_name],
+        "loaded_models": mm.loaded_names() if mm is not None else [state.model_name],
+        "auth_required": bool(state.api_key),
     }
 
 
-@router.post("/predict")
+_PREDICT_ERRORS = {
+    400: {"model": ErrorResponse, "description": "Image can't be decoded"},
+    404: {"model": ErrorResponse, "description": "Model not served"},
+    413: {"model": ErrorResponse, "description": "Upload too large"},
+    500: {"model": ErrorResponse, "description": "Inference failed"},
+    503: {"model": ErrorResponse, "description": "Queue full or model failed to load"},
+}
+
+
+@router.post(
+    "/predict",
+    response_model=PredictionResult,
+    responses=_PREDICT_ERRORS,
+    summary="Run inference on an uploaded image",
+)
 @limiter.limit(PREDICT_LIMIT)
 async def predict(
     request: Request,
-    file: UploadFile,
+    file: UploadFile = File(..., description="Image (JPEG, PNG, WebP...)"),
     prompt: Optional[str] = Query(None, description="Text prompt (for grounding-dino)"),
+    model: Optional[str] = Query(
+        None,
+        description="Served model to use (see GET /models). Default: the primary model.",
+    ),
 ):
     state = get_state(request)
     contents = await file.read()
@@ -77,17 +106,14 @@ async def predict(
 
     w, h = img.size
 
-    def run_inference():
-        t0 = time.time()
-        if prompt and hasattr(state.adapter, "predict_with_prompt"):
-            data = state.adapter.predict_with_prompt(img, prompt)
-        else:
-            data = state.adapter.predict(img)
-        INFERENCE_LATENCY.labels(model=state.model_name).observe(time.time() - t0)
-        return data
-
     try:
-        result_data = await state.inference_queue.submit(run_inference)
+        result_data, name, info = await predict_image(
+            state, img, model=model, prompt=prompt
+        )
+    except UnknownModelError as e:
+        return JSONResponse({"error": str(e)}, status_code=404)
+    except ModelLoadError as e:
+        return JSONResponse({"error": str(e)}, status_code=503)
     except QueueFullError:
         return JSONResponse(
             {"error": "Server busy. Try again later."},
@@ -100,21 +126,103 @@ async def predict(
             {"error": "Inference failed. Please try again."}, status_code=500
         )
 
-    result = PredictionResult(
-        model=state.model_name,
-        task=state.model_info["task"],
-        image=ImageInfo(width=w, height=h, source=file.filename or "upload"),
-        **result_data,
-    )
+    result = build_result(result_data, name, info, w, h, file.filename or "upload")
     return JSONResponse(result.model_dump())
 
 
-@router.get("/metrics")
-async def metrics():
-    return Response(
-        content=generate_latest(),
-        media_type=CONTENT_TYPE_LATEST,
-    )
+_PROM_RESPONSES = {
+    200: {
+        "description": "Prometheus text exposition format (default) or a JSON summary",
+        "content": {"text/plain": {}, "application/json": {}},
+    }
+}
+
+
+def _refresh_gauges(state) -> None:
+    from openeye_ai.server import metrics as m
+
+    q = state.inference_queue
+    m.QUEUE_DEPTH.set(q.queue_size)
+    m.QUEUE_ACTIVE.set(q.active_count)
+    if state.models is not None:
+        m.MODELS_LOADED.set(state.models.loaded_count)
+    if state.jobs is not None:
+        m.JOBS_PENDING.set(state.jobs.pending)
+    if state.streams is not None:
+        m.STREAMS_ACTIVE.set(len(state.streams.list()))
+
+
+def _prometheus_response() -> Response:
+    return Response(content=generate_latest(), media_type=CONTENT_TYPE_LATEST)
+
+
+def _metrics_json(state) -> dict:
+    from openeye_ai.server.metrics import INFERENCE_LATENCY, REQUEST_COUNT
+
+    requests_total = 0.0
+    for metric in REQUEST_COUNT.collect():
+        for sample in metric.samples:
+            if sample.name.endswith("_total"):
+                requests_total += sample.value
+    inference: dict[str, dict] = {}
+    for metric in INFERENCE_LATENCY.collect():
+        for sample in metric.samples:
+            model = sample.labels.get("model")
+            if sample.name.endswith("_count"):
+                inference.setdefault(model, {})["count"] = int(sample.value)
+            elif sample.name.endswith("_sum"):
+                inference.setdefault(model, {})["total_seconds"] = sample.value
+    for v in inference.values():
+        n = v.get("count", 0)
+        v["avg_ms"] = round(v.get("total_seconds", 0.0) / n * 1000, 2) if n else None
+    q = state.inference_queue
+    return {
+        "uptime_seconds": round(time.time() - state.start_time, 1),
+        "requests_total": int(requests_total),
+        "inference": inference,
+        "queue": {
+            "active": q.active_count,
+            "queued": q.queue_size,
+            "max_queue_size": q.max_queue_size,
+            "max_batch": q.max_batch,
+            "batch_window_ms": q.batch_window_ms,
+            "batches_run": q.batches_run,
+            "items_batched": q.items_batched,
+        },
+        "models": {
+            "served": state.models.names if state.models else [state.model_name],
+            "loaded": state.models.loaded_names()
+            if state.models
+            else [state.model_name],
+        },
+        "jobs": {"pending": state.jobs.pending if state.jobs else 0},
+        "streams": {
+            "active": len(state.streams.list()) if state.streams else 0,
+            "subscribers": state.streams.hub.count if state.streams else 0,
+        },
+    }
+
+
+@router.get("/metrics", responses=_PROM_RESPONSES)
+async def metrics(
+    request: Request,
+    format: Literal["prometheus", "json"] = Query(
+        "prometheus", description="prometheus (text exposition) or json"
+    ),
+):
+    """Prometheus metrics (scrape this), or ``?format=json`` for a summary."""
+    state = get_state(request)
+    _refresh_gauges(state)
+    if format == "json":
+        return JSONResponse(_metrics_json(state))
+    return _prometheus_response()
+
+
+@router.get("/metrics/prometheus", responses=_PROM_RESPONSES)
+async def metrics_prometheus(request: Request):
+    """Prometheus text exposition format (same as ``/metrics``)."""
+    _refresh_gauges(get_state(request))
+    return _prometheus_response()
 
 
 @router.get("/queue/status")
@@ -159,13 +267,37 @@ async def get_config(request: Request):
     return JSONResponse(state.runtime_config)
 
 
-@router.put("/config")
+@router.put("/config", response_model=ConfigApplied)
 async def put_config(request: Request):
+    """Replace the runtime config (vlm_model, cortex_llm, governance_config...).
+
+    An optional ``server`` object changes serving settings live:
+    ``models`` (served set), ``max_loaded``, ``max_batch``, ``batch_window_ms``.
+    """
     state = get_state(request)
     config = await request.json()
-    state.runtime_config.clear()
-    state.runtime_config.update(config)
-    return {"status": "ok"}
+    try:
+        applied = state.apply_config(config)
+    except KeyError as e:
+        return JSONResponse({"error": f"Unknown model: {e}"}, status_code=404)
+    except (ValueError, TypeError) as e:
+        return JSONResponse({"error": str(e)}, status_code=400)
+    return {"status": "ok", "applied": applied}
+
+
+@router.post("/config/reload", response_model=ConfigApplied)
+async def reload_config(request: Request):
+    """Re-read the ``--config`` file (same as sending the server SIGHUP)."""
+    state = get_state(request)
+    if not state.config_path:
+        return JSONResponse(
+            {"error": "Server was started without --config"}, status_code=409
+        )
+    try:
+        applied = state.reload_config_file()
+    except Exception as e:
+        return JSONResponse({"error": f"Config reload failed: {e}"}, status_code=400)
+    return {"status": "ok", "applied": applied}
 
 
 # ────────────────────────────────────────────────────────────────────────

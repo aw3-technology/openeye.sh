@@ -1,7 +1,7 @@
 {
   "name": "openeye",
   "title": "OpenEye",
-  "description": "Vision AI for agents: object detection, scene description, depth and segmentation, run locally or on the hosted API at https://openeye.sh/v1.",
+  "description": "Vision AI for agents: object detection (including open-vocabulary), scene description, depth, segmentation, OCR and CLIP embeddings, run locally or on the hosted API at https://openeye.sh/v1.",
   "homepage": "https://openeye.sh",
   "documentation": "https://openeye.sh/docs",
   "repository": "https://github.com/aw3-technology/openeye.sh",
@@ -34,6 +34,10 @@
       "tools": [
         "openeye_api_detect",
         "openeye_api_describe",
+        "openeye_api_depth",
+        "openeye_api_segment",
+        "openeye_api_ocr",
+        "openeye_api_embed",
         "openeye_api_models",
         "openeye_api_usage"
       ],

@@ -72,7 +72,7 @@ def live():
     inference = MagicMock()
     inference.detect = AsyncMock(
         return_value={
-            "model": "yolov8",
+            "model": "rfdetr-nano",
             "objects": [],
             "image": {"width": 8, "height": 8},
             "inference_ms": 1.0,

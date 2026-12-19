@@ -5,6 +5,9 @@ models:
     name: YOLOv8
     task: detection
     description: "Real-time object detection \u2014 80 COCO classes"
+    license: AGPL-3.0
+    input_size: 640
+    classes: coco80
     adapter: yolov8
     hf_repo: ultralytics/yolov8
     filename: yolov8n.pt
@@ -21,10 +24,14 @@ models:
         filename: yolov8n_int8.onnx
         size_mb: 3
         adapter: yolov8:onnx
+        # Built locally (export + dynamic int8), so no fixed checksum.
+        quantization: int8
   depth-anything:
     name: Depth Anything V2
     task: depth
     description: Monocular depth estimation
+    license: Apache-2.0
+    input_size: 518
     adapter: depth_anything
     hf_repo: depth-anything/Depth-Anything-V2-Small-hf
     filename: model.safetensors
@@ -40,6 +47,9 @@ models:
     name: Grounding DINO
     task: detection
     description: Open-vocabulary object detection with text prompts
+    license: Apache-2.0
+    input_size: 800
+    classes: open-vocabulary (text prompt)
     adapter: grounding_dino
     hf_repo: IDEA-Research/grounding-dino-tiny
     filename: model.safetensors
@@ -55,21 +65,27 @@ models:
     name: YOLO26
     task: detection
     description: "Latest YOLO generation \u2014 80 COCO classes, optimized for speed"
+    license: AGPL-3.0
+    input_size: 640
+    classes: coco80
     adapter: yolo26
-    hf_repo: ultralytics/yolo11
-    filename: yolo11n.pt
-    size_mb: 5
+    hf_repo: Ultralytics/YOLO26
+    filename: yolo26n.pt
+    size_mb: 6
     hardware:
       cpu: true
       cuda: true
       mps: true
     checksum:
       algorithm: sha256
-      value: 0ebbc80d4a7680d14987a577cd21342b65ecfd94632bd9a8da63ae6417644ee1
+      value: 9b09cc8bf347f0fc8a5f7657480587f25db09b34bf33b0652110fb03a8ad4fef
   sam2:
     name: SAM 2
     task: segmentation
     description: Zero-shot segmentation via Segment Anything 2
+    license: Apache-2.0
+    input_size: 1024
+    classes: class-agnostic masks
     adapter: sam2
     hf_repo: facebook/sam2-hiera-small
     filename: sam2_hiera_small.pt
@@ -85,6 +101,10 @@ models:
     name: RF-DETR
     task: detection
     description: Real-time detection transformer without NMS
+    license: Apache-2.0
+    input_size: 560
+    # No checksum: the rfdetr package downloads its own weights, and
+    # rfdetr/rfdetr-base is not a public Hugging Face repo to hash against.
     adapter: rfdetr
     hf_repo: rfdetr/rfdetr-base
     filename: model.pt
@@ -97,6 +117,7 @@ models:
     name: SmolVLA
     task: vla
     description: Vision-language-action model for robotic control
+    license: Apache-2.0
     adapter: smolvla
     hf_repo: lerobot/smolvla_base
     filename: model.safetensors
@@ -108,3 +129,93 @@ models:
     checksum:
       algorithm: sha256
       value: 7cd549ac2351fb069c0ddb3c34ad2d09cfc92b56a15dccdfc2e41467aaca01eb
+  yolo26-pose:
+    name: YOLO26 Pose
+    task: pose
+    description: "Human pose estimation \u2014 person boxes + 17 COCO keypoints"
+    adapter: yolo_pose
+    hf_repo: Ultralytics/YOLO26
+    filename: yolo26n-pose.pt
+    size_mb: 8
+    hardware:
+      cpu: true
+      cuda: true
+      mps: true
+    checksum:
+      algorithm: sha256
+      value: eb3bb8268828aeaf515cec23a4bfafd793944a86fe9af94ba7823609c14522a9
+  yolo26-cls:
+    name: YOLO26 Classify
+    task: classification
+    description: "Image classification \u2014 top-5 of 1000 ImageNet classes"
+    adapter: yolo_cls
+    hf_repo: Ultralytics/YOLO26
+    filename: yolo26n-cls.pt
+    size_mb: 6
+    hardware:
+      cpu: true
+      cuda: true
+      mps: true
+    checksum:
+      algorithm: sha256
+      value: 0dd6f8dbc448870ac98a3cbb7156f923f7ce21fed3755d4019169ffffd279e81
+  rapidocr:
+    name: RapidOCR
+    task: ocr
+    description: "Text detection + recognition (PP-OCR on ONNX Runtime) \u2014 text with boxes"
+    adapter: rapidocr
+    hf_repo: SWHL/RapidOCR
+    filename: rapidocr.json
+    size_mb: 32
+    hardware:
+      cpu: true
+      cuda: false
+      mps: false
+  yunet:
+    name: YuNet Face
+    task: face
+    description: "Face detection with 5 landmarks and optional blurring (OpenCV)"
+    adapter: yunet
+    hf_repo: opencv/face_detection_yunet
+    filename: face_detection_yunet_2023mar.onnx
+    size_mb: 0.3
+    hardware:
+      cpu: true
+      cuda: false
+      mps: false
+    checksum:
+      algorithm: sha256
+      value: 8f2383e4dd3cfbb4553ea8718107fc0423210dc964f9f4280604804ed2552fa4
+  clip:
+    name: CLIP ViT-B/32
+    task: embedding
+    description: "Image embeddings + zero-shot labels (LAION-2B CLIP)"
+    adapter: clip
+    hf_repo: laion/CLIP-ViT-B-32-laion2B-s34B-b79K
+    filename: model.safetensors
+    size_mb: 605
+    hardware:
+      cpu: true
+      cuda: true
+      mps: true
+    checksum:
+      algorithm: sha256
+      value: 74813fbcdc750f235c9784c367ca1394d2a5c25eb0aac92761752ac239db7cff
+  grounded-sam2:
+    name: Grounded SAM 2
+    task: segmentation
+    description: "Open-vocabulary segmentation \u2014 text prompt to boxes (Grounding DINO) to masks (SAM 2.1)"
+    adapter: grounded_sam2
+    hf_repo: facebook/sam2.1-hiera-tiny
+    components:
+      - IDEA-Research/grounding-dino-tiny
+      - facebook/sam2.1-hiera-tiny
+    filename: sam2/model.safetensors
+    size_mb: 845
+    hardware:
+      cpu: true
+      cuda: true
+      mps: false
+    checksum:
+      algorithm: sha256
+      value: 48c14467e5cf9e51870511feb72c89688e82dd74523142c0538b663e193ac2a7

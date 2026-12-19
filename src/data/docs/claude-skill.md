@@ -47,9 +47,17 @@ The CLI ships an MCP server, openeye-mcp, that lets Claude call OpenEye directly
 
 | Tools | What they do | Needs |
 |-------|--------------|-------|
-| `openeye_list`, `openeye_pull`, `openeye_remove`, `openeye_run`, `openeye_serve`, `openeye_health`, `openeye_bench`, `openeye_nebius_stats` | Run the local CLI: manage models, run inference, start a server, check its health, benchmark, read Nebius stats | The model extras you use (e.g. `[yolo]`) |
-| `openeye_api_detect`, `openeye_api_describe`, `openeye_api_usage` | Call the hosted API at `https://openeye.sh/v1` (detect and describe cost credits) | `OPENEYE_API_KEY` in the server's environment |
-| `openeye_api_models` | List hosted models and credit costs | Nothing (public) |
+| `openeye_list`, `openeye_pull`, `openeye_remove`, `openeye_run`, `openeye_serve`, `openeye_servers`, `openeye_stop`, `openeye_health`, `openeye_bench`, `openeye_nebius_stats` | Run the local CLI: manage models, run inference, start, list and stop servers, check health, benchmark, read Nebius stats. `openeye_pull` and `openeye_bench` report progress | The model extras you use (e.g. `[yolo]`) |
+| `openeye_screenshot_detect`, `openeye_camera_snapshot` | Capture the screen (or a region) or one camera frame and run a model on it | `[screen]` (optional) or `[camera]`; Screen Recording / Camera permission on macOS |
+| `openeye_recall`, `openeye_memory_stats` | Ask about or search what the `openeye agent` loop has stored in memory (e.g. "when was the red mug last seen?") | Nothing |
+| `openeye_api_detect`, `openeye_api_describe`, `openeye_api_depth`, `openeye_api_segment`, `openeye_api_ocr`, `openeye_api_embed`, `openeye_api_usage` | Call the hosted API at `https://openeye.sh/v1`: detect (1 credit, 3 with a `prompt`), describe (3), depth (2), segment (4), OCR (2), embed (1 per input), and your balance and usage | `OPENEYE_API_KEY` in the server's environment |
+| `openeye_api_models` | List hosted models, credit costs and which are available right now | Nothing (public) |
+
+That's 22 tools. The hosted tools other than detect and describe only work once GET /v1/models lists their model as available; until then they answer 503 and charge nothing.
+
+`openeye_run` and the `openeye_api_*` image tools take an image as `image_path`, `image_url` (public http/https only; private and local addresses are refused unless the server's environment sets `OPENEYE_MCP_ALLOW_PRIVATE_URLS=1`) or `image_base64`. With `annotate: true`, the run, detect and capture tools also return a PNG with the boxes drawn, so Claude can see what the model saw.
+
+If a tool fails or the server won't start, run `openeye doctor`: it checks extras, GPU, camera access, downloaded models, the port, your API key and the MCP config, and prints a fix for each problem.
 
 A discovery manifest for MCP clients is published at `https://openeye.sh/.well-known/mcp.json`.
 
@@ -146,7 +154,7 @@ Use the hosted OpenEye API to detect objects in desk.jpg, then show my remaining
 
 ## Setup — Remote MCP Server (no install)
 
-If you only need the hosted tools, connect to `https://openeye.sh/mcp` instead of installing anything. It speaks Streamable HTTP and exposes `openeye_api_detect`, `openeye_api_describe`, `openeye_api_models` and `openeye_api_usage`, the same tools and billing as the hosted API. Because it can't read files on your machine, the image tools take `image_url` (a public http(s) URL) or `image_base64` (JPEG or PNG under 4 MB) instead of a path.
+If you only need the hosted tools, connect to `https://openeye.sh/mcp` instead of installing anything. It speaks Streamable HTTP and exposes the same eight hosted tools as the local server (`openeye_api_detect`, `openeye_api_describe`, `openeye_api_depth`, `openeye_api_segment`, `openeye_api_ocr`, `openeye_api_embed`, `openeye_api_models`, `openeye_api_usage`) with the same billing as the hosted API. `tools/list` only offers the image tools whose model is available right now, so depth, segmentation, OCR and embeddings appear once they are configured. Because it can't read files on your machine, the image tools take `image_url` (a public http(s) URL) or `image_base64` (JPEG or PNG under 4 MB) instead of a path.
 
 Send your API key as a header. `openeye_api_models` works without one.
 
@@ -169,7 +177,7 @@ Other clients (Cursor, VS Code, Windsurf and others that support remote servers)
 }
 ```
 
-Calls through the remote server are rate limited and charged like `/v1` calls (detection is 1 credit) and appear in `/v1/usage` under `/mcp/detect` and `/mcp/describe`. The server doesn't support OAuth sign-in, so clients that only connect through OAuth (such as claude.ai custom connectors) can't use the keyed tools yet; use the local server for those.
+Calls through the remote server are rate limited and charged like `/v1` calls (detection is 1 credit) and appear in `/v1/usage` under `/mcp/<task>`, e.g. `/mcp/detect` or `/mcp/describe`. The server doesn't support OAuth sign-in, so clients that only connect through OAuth (such as claude.ai custom connectors) can't use the keyed tools yet; use the local server for those.
 
 The hosted endpoint is listed on Glama as the [OpenEye MCP connector](https://glama.ai/mcp/connectors/io.github.aw3-technology/openeye), where you can check its score and try the tools; the local server is listed as [OpenEye MCP server](https://glama.ai/mcp/servers/aw3-technology/openeye.sh).
 

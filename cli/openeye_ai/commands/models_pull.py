@@ -46,6 +46,22 @@ def _pull_single(
         rprint(f"[yellow]Model '{display_name}' is already downloaded.[/yellow]")
         return True
 
+    # fp16/int8 built locally from the base ONNX weights — no download.
+    if variant and info.get("derive"):
+        return _derive_variant(model, variant, force=force)
+
+    # Imported (bring-your-own) models are re-fetched from their recorded source.
+    if not variant and isinstance(info.get("source"), dict):
+        return _reimport(model, info, force=force)
+
+    from openeye_ai.utils.offline import OfflineError, ensure_online
+
+    try:
+        ensure_online(f"download '{display_name}'")
+    except OfflineError as e:
+        rprint(f"[red]{e}[/red]")
+        return False
+
     if force and model_dir.exists():
         rprint(f"[yellow]Force re-downloading {display_name}...[/yellow]")
         shutil.rmtree(model_dir, ignore_errors=True)
@@ -90,7 +106,10 @@ def _pull_single(
 
         if not verify_checksum(model_dir, filename, checksum_info):
             rprint(
-                "[red]Checksum verification failed. Re-run with --force to re-download.[/red]"
+                f"[red]Checksum verification failed for '{display_name}': {filename} "
+                "does not match the sha256 recorded in the registry, so it was not "
+                "marked as pulled. The download may be corrupt or the file changed upstream. "
+                f"Re-run with: openeye pull {model} --force[/red]"
             )
             return False
 
@@ -101,9 +120,113 @@ def _pull_single(
     return True
 
 
+def _derive_variant(model: str, variant: str, *, force: bool = False) -> bool:
+    """Build an fp16/int8 variant from the base ONNX weights (pulling them first)."""
+    if not is_downloaded(model):
+        rprint(f"[dim]Base weights for '{model}' needed first.[/dim]")
+        if not _pull_single(model, force=False):
+            return False
+    from openeye_ai.utils.quantize import derive_variant, record_variant
+
+    rprint(f"[bold]Building {variant} variant of {model}...[/bold]")
+    try:
+        meta = derive_variant(
+            MODELS_DIR / model, MODELS_DIR / model / f".variant-{variant}", variant
+        )
+    except ImportError as e:
+        rprint(
+            f"[red]Building the {variant} variant needs onnxruntime and onnx "
+            f"({e.name or e} missing).[/red]\n" + _install_hint("quantize")
+        )
+        return False
+    except Exception as e:
+        rprint(f"[red]Could not build {variant} variant of '{model}': {e}[/red]")
+        return False
+    record_variant(model, meta)
+    rprint(
+        f"[green]Built {variant} variant of {model}: {meta['filename']} "
+        f"({meta['size_mb']} MB, sha256 {meta['sha256'][:12]}...).[/green]"
+    )
+    return True
+
+
+def _reimport(model: str, info: dict, *, force: bool = False) -> bool:
+    """Re-fetch an imported model from the source recorded in the catalog."""
+    from openeye_ai.utils.byo import ImportErrorBYO, Source, import_weights
+    from openeye_ai.utils.offline import OfflineError
+
+    source = Source.from_entry(info["source"])
+    if source.kind == "local" and not source.path.is_file():
+        rprint(
+            f"[red]'{model}' was imported from {source.path}, which no longer exists. "
+            "Import it again with: openeye pull <file> --as "
+            f"{model} --force[/red]"
+        )
+        return False
+    try:
+        entry = import_weights(
+            source,
+            model,
+            models_dir=MODELS_DIR,
+            task=info.get("task"),
+            force=True,
+            description=info.get("description"),
+        )
+    except (ImportErrorBYO, OfflineError) as e:
+        rprint(f"[red]{e}[/red]")
+        return False
+    expected = (info.get("checksum") or {}).get("value")
+    if expected and entry["checksum"]["value"] != expected:
+        rprint(
+            f"[yellow]Note: {source.describe()} changed since it was imported "
+            f"(sha256 {expected[:12]}... -> {entry['checksum']['value'][:12]}...).[/yellow]"
+        )
+    rprint(f"[green]Successfully pulled {model}.[/green]")
+    return True
+
+
+def _pull_source(
+    source_arg: str, *, as_name: str | None, task: str | None, force: bool
+) -> bool:
+    """`openeye pull ./best.pt --as NAME` / `openeye pull hf:org/repo:file --as NAME`."""
+    from openeye_ai.utils.byo import (
+        ImportErrorBYO,
+        default_name,
+        import_weights,
+        parse_source,
+    )
+    from openeye_ai.utils.offline import OfflineError
+
+    try:
+        source = parse_source(source_arg)
+        name = as_name or default_name(source)
+        rprint(f"[bold]Importing {source.describe()} as '{name}'...[/bold]")
+        entry = import_weights(
+            source, name, models_dir=MODELS_DIR, task=task, force=force
+        )
+    except (ImportErrorBYO, OfflineError) as e:
+        rprint(f"[red]{e}[/red]")
+        return False
+    except Exception as e:
+        rprint(f"[red]Import failed: {e}[/red]")
+        return False
+
+    if entry.get("_warning"):
+        rprint(f"[yellow]{entry['_warning']}[/yellow]")
+    classes = entry.get("classes") or []
+    cls_str = f", {len(classes)} classes" if classes else ""
+    rprint(
+        f"[green]Imported '{name}' ({entry['task']}{cls_str}, {entry['size_mb']} MB, "
+        f"adapter {entry['adapter']}).[/green]\n"
+        f"  Run it: [bold]openeye run {name} image.jpg[/bold]"
+    )
+    return True
+
+
 def pull(
     model: str | None = typer.Argument(
-        None, help="Model name to download (e.g. yolov8)"
+        None,
+        help="Model name (e.g. yolov8), a local .pt/.onnx file, or hf:org/repo[:file]",
     ),
     all_models: bool = typer.Option(
         False, "--all", help="Pull all models in the registry"
@@ -119,8 +242,37 @@ def pull(
     force: bool = typer.Option(
         False, "--force", help="Force re-download even if already pulled"
     ),
+    as_name: str | None = typer.Option(
+        None,
+        "--as",
+        help="Name to register imported weights under (file/hf: sources only)",
+    ),
+    task: str | None = typer.Option(
+        None,
+        "--task",
+        help="Task of imported weights (detection, segmentation, classification, "
+        "pose, ...). Auto-detected for Ultralytics .pt files.",
+    ),
+    offline: bool = typer.Option(
+        False,
+        "--offline",
+        help="Never touch the network (same as OPENEYE_OFFLINE=1)",
+    ),
 ) -> None:
-    """Download model weights to ~/.openeye/models/."""
+    """Download model weights to ~/.openeye/models/, or import your own.
+
+    \b
+    openeye pull yolov8                      # registry model
+    openeye pull yolov8 --variant quantized  # declared variant
+    openeye pull my-model --variant int8     # build int8/fp16 from ONNX weights
+    openeye pull ./best.pt --as my-detector  # Ultralytics checkpoint
+    openeye pull ./model.onnx --as x --task detection
+    openeye pull hf:org/repo:weights.onnx --as x --task detection
+    """
+    if offline:
+        from openeye_ai.utils.offline import set_offline
+
+        set_offline()
     if quantized and variant:
         rprint(
             "[red]Cannot use both --quantized and --variant. Use one or the other.[/red]"
@@ -146,6 +298,24 @@ def pull(
 
     if model is None:
         rprint("[red]Provide a model name or use --all.[/red]")
+        raise typer.Exit(code=1)
+
+    from openeye_ai.utils.byo import looks_like_source
+
+    if model not in load_registry() and looks_like_source(model):
+        if effective_variant:
+            rprint(
+                "[red]--variant applies after import: run `openeye pull NAME "
+                "--variant int8` once the model is imported.[/red]"
+            )
+            raise typer.Exit(code=1)
+        if not _pull_source(model, as_name=as_name, task=task, force=force):
+            raise typer.Exit(code=1)
+        return
+    if as_name or task:
+        rprint(
+            "[red]--as / --task only apply when pulling a file or hf: reference.[/red]"
+        )
         raise typer.Exit(code=1)
 
     if not _pull_single(model, variant=effective_variant, force=force):

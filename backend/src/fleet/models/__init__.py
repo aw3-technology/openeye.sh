@@ -11,15 +11,22 @@ from .api_models import (
     DescribeResponse,
     DetectedObjectResponse,
     DetectResponse,
+    EmbedResponse,
     ErrorResponse,
     ImageInfoResponse,
     ModelInfo,
+    OcrResponse,
+    SegmentResponse,
     UsageResponse,
 )
 from .deployment import (
     DeploymentCreateRequest,
     DeploymentDeviceStatusResponse,
     DeploymentResponse,
+    MetricGate,
+    RolloutCreateRequest,
+    RolloutEvaluation,
+    RolloutPolicy,
     RolloutStage,
 )
 from .device import (
@@ -84,6 +91,10 @@ __all__ = [
     "DeploymentCreateRequest",
     "DeploymentResponse",
     "DeploymentDeviceStatusResponse",
+    "MetricGate",
+    "RolloutCreateRequest",
+    "RolloutEvaluation",
+    "RolloutPolicy",
     # groups
     "AutoScalingPolicy",
     "DeviceGroupCreateRequest",
@@ -104,6 +115,9 @@ __all__ = [
     "DetectResponse",
     "DepthResponse",
     "DescribeResponse",
+    "SegmentResponse",
+    "OcrResponse",
+    "EmbedResponse",
     "ModelInfo",
     "UsageResponse",
     "ErrorResponse",

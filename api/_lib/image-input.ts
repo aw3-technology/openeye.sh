@@ -13,7 +13,10 @@ import { request as httpsRequest } from "node:https";
 import { isIP, type LookupFunction } from "node:net";
 import { HttpError } from "./http.js";
 
+/** Inline images (multipart, base64, raw body) ride in the request, which Vercel caps at 4.5 MB. */
 export const MAX_IMAGE_BYTES = 4 * 1024 * 1024;
+/** Images fetched from image_url (or an upload) don't count against the request cap. */
+export const MAX_URL_IMAGE_BYTES = 20 * 1024 * 1024;
 const IMAGE_FETCH_TIMEOUT_MS = 10_000;
 const MAX_REDIRECTS = 3;
 
@@ -63,7 +66,7 @@ export const publicOnlyLookup: LookupFunction = (hostname, options, callback) =>
  * redirects followed; loadImage checks each hop). Reads at most `limit` bytes.
  */
 export function pinnedFetch(url: URL, opts: { signal?: AbortSignal; limit?: number } = {}): Promise<Response> {
-  const limit = opts.limit ?? MAX_IMAGE_BYTES;
+  const limit = opts.limit ?? MAX_URL_IMAGE_BYTES;
   const send = url.protocol === "https:" ? httpsRequest : httpRequest;
   return new Promise((resolve, reject) => {
     const req = send(url, { method: "GET", lookup: publicOnlyLookup, signal: opts.signal, headers: { "user-agent": "OpenEye image fetch (+https://openeye.sh)" } }, (res: IncomingMessage) => {
@@ -73,7 +76,7 @@ export function pinnedFetch(url: URL, opts: { signal?: AbortSignal; limit?: numb
         size += chunk.length;
         if (size > limit) {
           req.destroy();
-          reject(new HttpError(413, "Image must be under 4 MB"));
+          reject(new HttpError(413, `Image must be under ${limit / 1024 / 1024} MB`));
           return;
         }
         chunks.push(chunk);
@@ -99,6 +102,9 @@ export interface ImageArgs {
   image_base64?: unknown;
 }
 
+/** Content types an image_url may answer with (S3-style stores often send octet-stream). */
+const ACCEPTED_URL_TYPES = /^(image\/[\w.+-]+|application\/octet-stream|binary\/octet-stream)$/;
+
 type FetchLike = (url: URL, init: { signal: AbortSignal; redirect: "manual" }) => Promise<Response>;
 
 export async function loadImage(args: ImageArgs, fetchImpl: FetchLike = (url, init) => pinnedFetch(url, init)): Promise<Buffer> {
@@ -110,7 +116,7 @@ export async function loadImage(args: ImageArgs, fetchImpl: FetchLike = (url, in
     return bytes;
   }
   if (typeof image_url !== "string" || !image_url) {
-    throw new HttpError(400, "Pass image_url (public http(s) URL) or image_base64. This remote server can't read local files.");
+    throw new HttpError(400, "Pass image_url (public http(s) URL), image_base64 or upload_id. This remote server can't read local files.");
   }
   let url: URL;
   try {
@@ -143,8 +149,14 @@ export async function loadImage(args: ImageArgs, fetchImpl: FetchLike = (url, in
     }
   }
   if (!res.ok) throw new HttpError(400, `Fetching image_url returned HTTP ${res.status}`);
-  if (Number(res.headers.get("content-length")) > MAX_IMAGE_BYTES) throw new HttpError(413, "Image must be under 4 MB");
+  const type = (res.headers.get("content-type") ?? "").split(";")[0].trim().toLowerCase();
+  if (type && !ACCEPTED_URL_TYPES.test(type)) {
+    throw new HttpError(415, `image_url must point to an image (it answered Content-Type: ${type.slice(0, 100)})`);
+  }
+  const tooBig = () => new HttpError(413, `Images from image_url must be under ${MAX_URL_IMAGE_BYTES / 1024 / 1024} MB`);
+  if (Number(res.headers.get("content-length")) > MAX_URL_IMAGE_BYTES) throw tooBig();
   const bytes = Buffer.from(await res.arrayBuffer());
-  if (bytes.length > MAX_IMAGE_BYTES) throw new HttpError(413, "Image must be under 4 MB");
+  if (bytes.length > MAX_URL_IMAGE_BYTES) throw tooBig();
+  if (bytes.length === 0) throw new HttpError(400, "image_url returned an empty body");
   return bytes;
 }

@@ -43,6 +43,17 @@ A single segmentation mask from SAM2.
 | `area` | int | Mask area in pixels |
 | `bbox` | BBox | Bounding box of mask |
 | `stability_score` | float | Mask stability score |
+| `label` | str \| null | Text label (open-vocabulary segmentation, e.g. `grounded-sam2`) |
+
+## Keypoint, Pose, Classification, TextBlock, Face
+
+| Type | Fields |
+|------|--------|
+| `Keypoint` | `name` (str \| null, e.g. `nose`), `x`, `y` (0-1), `confidence` |
+| `Pose` | `label` (`person`), `confidence`, `bbox`, `keypoints` (17 COCO keypoints for `yolo26-pose`) |
+| `Classification` | `label`, `confidence`, `class_id` (int \| null) |
+| `TextBlock` | `text`, `confidence`, `bbox`, `polygon` (normalized corner points) |
+| `Face` | `confidence`, `bbox`, `landmarks` (5 keypoints for `yunet`) |
 
 ## PredictionResult
 
@@ -51,13 +62,20 @@ Complete inference result.
 | Field | Type | Description |
 |-------|------|-------------|
 | `model` | str | Model name |
-| `task` | str | Task type (detection, depth, segmentation, vla) |
+| `task` | str | Task type (detection, depth, segmentation, pose, classification, ocr, face, embedding, vla; `a+b` for chains) |
 | `timestamp` | str | ISO 8601 timestamp |
 | `image` | ImageInfo | Input image info |
 | `objects` | list[DetectedObject] | Detected objects (empty for depth) |
 | `depth_map` | str \| null | Base64 depth map PNG |
 | `segmentation_masks` | list[SegmentationMask] \| null | Segmentation masks from SAM2 |
 | `vla_action` | list[float] \| null | VLA action vector for robotic control |
+| `poses` | list[Pose] \| null | Per-person keypoints (pose models) |
+| `classifications` | list[Classification] \| null | Top-k labels (classification, CLIP zero-shot) |
+| `text` | str \| null | All recognized text in reading order (OCR) |
+| `text_blocks` | list[TextBlock] \| null | Recognized text lines with boxes (OCR) |
+| `faces` | list[Face] \| null | Detected faces with landmarks |
+| `blurred_image` | str \| null | Base64 PNG with faces blurred, when requested |
+| `embedding` | list[float] \| null | L2-normalized image embedding (CLIP, 512-d) |
 | `inference_ms` | float | Inference time in milliseconds |
 
 ## Observation

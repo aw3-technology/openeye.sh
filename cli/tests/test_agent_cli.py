@@ -168,23 +168,55 @@ def test_agent_memory_empty():
 def test_agent_recall_success():
     mock_response = MagicMock()
     mock_response.status_code = 200
-    mock_response.json.return_value = [
-        {"tick": 3, "scene_summary": "person holding tool", "tags": ["person", "tool"]},
-    ]
+    mock_response.json.return_value = {
+        "answer": "person best match",
+        "hits": [
+            {"tick": 3, "scene_summary": "person holding tool", "score": 0.8},
+        ],
+    }
     mock_response.raise_for_status = MagicMock()
 
     with patch("httpx.request", return_value=mock_response):
-        result = runner.invoke(agent_app, ["recall", "person"])
+        result = runner.invoke(agent_app, ["recall", "person", "--server", "http://x"])
     assert result.exit_code == 0
+    assert "person holding tool" in result.output
 
 
 def test_agent_recall_no_results():
     mock_response = MagicMock()
     mock_response.status_code = 200
-    mock_response.json.return_value = []
+    mock_response.json.return_value = {"hits": []}
     mock_response.raise_for_status = MagicMock()
 
     with patch("httpx.request", return_value=mock_response):
-        result = runner.invoke(agent_app, ["recall", "nothing"])
+        result = runner.invoke(agent_app, ["recall", "nothing", "--server", "http://x"])
     assert result.exit_code == 0
     assert "No matching" in result.output
+
+
+def test_agent_recall_local_db(tmp_path):
+    from openeye_ai.memory.embeddings import HashingEmbedder
+    from openeye_ai.memory.store import ObservationMemoryStore
+    from openeye_ai.schema import BBox, DetectedObject, Observation
+
+    db = tmp_path / "m.db"
+    store = ObservationMemoryStore(db, embedder=HashingEmbedder())
+    store.store(
+        Observation(
+            tick=7,
+            scene_summary="red mug on desk",
+            detections=[
+                DetectedObject(
+                    label="mug", confidence=0.9, bbox=BBox(x=0, y=0, w=1, h=1)
+                )
+            ],
+        )
+    )
+    store.close()
+    with patch.dict("os.environ", {"OPENEYE_MEMORY_EMBEDDER": "hash"}):
+        result = runner.invoke(
+            agent_app, ["recall", "when was the red mug last seen?", "--db", str(db)]
+        )
+    assert result.exit_code == 0, result.output
+    assert "last seen" in result.output
+    assert "tick 7" in result.output

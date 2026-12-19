@@ -20,11 +20,13 @@ from .routers import (
     device_groups,
     devices,
     heartbeats,
+    internal_infer,
     maintenance,
     ota,
     v1_api,
 )
 from .offline_sweeper import run_offline_sweeper, sweep_interval_from_env
+from .rollout_sweeper import rollout_interval_from_env, run_rollout_sweeper
 
 logger = logging.getLogger(__name__)
 
@@ -49,6 +51,7 @@ def create_fleet_app(
     rate_limit: Optional[int] = None,
     rate_window: Optional[float] = None,
     offline_sweep_interval: Optional[float] = None,
+    rollout_sweep_interval: Optional[float] = None,
 ) -> FastAPI:
     """Create and return the Fleet Management FastAPI application.
 
@@ -59,6 +62,9 @@ def create_fleet_app(
         offline_sweep_interval: Seconds between offline-device sweeps; ``<= 0``
             disables the sweeper. Defaults to ``FLEET_OFFLINE_SWEEP_INTERVAL``
             (30s when unset).
+        rollout_sweep_interval: Seconds between gated-rollout evaluations;
+            ``<= 0`` disables. Defaults to ``FLEET_ROLLOUT_SWEEP_INTERVAL``
+            (60s when unset).
     """
     limit = (
         rate_limit
@@ -72,6 +78,12 @@ def create_fleet_app(
         else sweep_interval_from_env()
     )
 
+    rollout_interval = (
+        rollout_sweep_interval
+        if rollout_sweep_interval is not None
+        else rollout_interval_from_env()
+    )
+
     @asynccontextmanager
     async def lifespan(app: FastAPI):
         sweeper: Optional[asyncio.Task] = None
@@ -80,13 +92,20 @@ def create_fleet_app(
                 run_offline_sweeper(sweep_interval), name="fleet-offline-sweeper"
             )
         app.state.offline_sweeper = sweeper
+        rollout_task: Optional[asyncio.Task] = None
+        if rollout_interval > 0:
+            rollout_task = asyncio.create_task(
+                run_rollout_sweeper(rollout_interval), name="fleet-rollout-sweeper"
+            )
+        app.state.rollout_sweeper = rollout_task
         try:
             yield
         finally:
-            if sweeper is not None:
-                sweeper.cancel()
-                with contextlib.suppress(asyncio.CancelledError):
-                    await sweeper
+            for task in (sweeper, rollout_task):
+                if task is not None:
+                    task.cancel()
+                    with contextlib.suppress(asyncio.CancelledError):
+                        await task
             from .db import close_database
             from .deps import close_fallback_services
 
@@ -106,8 +125,10 @@ def create_fleet_app(
 
     @app.middleware("http")
     async def rate_limit_middleware(request: Request, call_next):
-        # Skip for health checks and v1 API (has its own rate limiter)
-        if request.url.path == "/health" or request.url.path.startswith("/v1"):
+        # Skip for health checks, the v1 API (has its own rate limiter) and
+        # internal inference (token-authenticated; the hosted API rate limits it)
+        path = request.url.path
+        if path == "/health" or path.startswith(("/v1", "/internal/")):
             return await call_next(request)
 
         client_ip = request.client.host if request.client else "unknown"
@@ -163,6 +184,8 @@ def create_fleet_app(
     app.include_router(ota.router, prefix="/ota", tags=["OTA"])
     app.include_router(commands.router, prefix="/commands", tags=["Commands"])
     app.include_router(v1_api.router, prefix="/v1", tags=["Hosted API"])
+    # 404 unless OPENEYE_INTERNAL_TOKEN is set (the hosted API's GPU host).
+    app.include_router(internal_infer.router, prefix="/internal")
 
     @app.exception_handler(psycopg.errors.DataError)
     async def _db_data_error(request: Request, exc: psycopg.errors.DataError):

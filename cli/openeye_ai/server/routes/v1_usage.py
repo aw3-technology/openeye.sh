@@ -101,25 +101,41 @@ def _get_ledger(request: Request) -> _UsageLedger:
     return getattr(request.app.state, "usage_ledger", _default_ledger)
 
 
-async def models(
-    request: Request,
-    api_key: str = Depends(_valid_api_key),
-):
-    """List available models and credit costs."""
+def _catalog_info(name: str) -> dict:
+    """Registry entry for a model that is served but not loaded yet."""
+    try:
+        from openeye_ai.registry import get_model_info
+
+        return get_model_info(name) or {}
+    except Exception:
+        return {}
+
+
+async def models(request: Request):
+    """List the models this server serves (all of them with `serve a,b,c`)
+    with credit costs; `loaded` says which are in memory now. Public, like the
+    hosted GET /v1/models; a server started with --api-key still guards it."""
     state = get_state(request)
-    task = state.model_info.get("task", "detection")
-    return JSONResponse(
-        {
-            "models": [
-                {
-                    "name": state.model_name,
-                    "task": task,
-                    "credits_per_call": _CREDITS.get(task, 1),
-                    "description": state.model_info.get("description", ""),
-                }
-            ]
-        }
-    )
+    mgr = getattr(state, "models", None)
+    if mgr is not None and getattr(mgr, "names", None):
+        loaded = set(mgr.loaded_names())
+        entries = [(n, mgr.info(n) or _catalog_info(n), n in loaded) for n in mgr.names]
+    else:
+        entries = [(state.model_name, state.model_info or {}, True)]
+    out = []
+    for name, info, is_loaded in entries:
+        task = info.get("task", "detection")
+        out.append(
+            {
+                "name": name,
+                "task": task,
+                "credits_per_call": _CREDITS.get(task, 1),
+                "description": info.get("description", ""),
+                "default": name == state.model_name,
+                "loaded": is_loaded,
+            }
+        )
+    return JSONResponse({"models": out})
 
 
 async def usage(

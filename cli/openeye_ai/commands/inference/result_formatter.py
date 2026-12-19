@@ -63,6 +63,41 @@ def _format_pretty(result) -> str:
                 f"stability={mask.stability_score:.2f}"
             )
 
+    # Pose keypoints
+    if result.poses:
+        parts.append(f"[bold]Poses ({len(result.poses)}):[/bold]")
+        for i, pose in enumerate(result.poses, 1):
+            visible = sum(1 for k in pose.keypoints if k.confidence >= 0.5)
+            parts.append(
+                f"  {i:>2}. {pose.label:<10} {pose.confidence:>6.1%}  "
+                f"[dim]{visible}/{len(pose.keypoints)} keypoints visible[/dim]"
+            )
+
+    # Classification / zero-shot labels
+    if result.classifications:
+        parts.append("[bold]Labels:[/bold]")
+        for i, c in enumerate(result.classifications, 1):
+            parts.append(f"  {i:>2}. [bold]{c.label:<25}[/bold] {c.confidence:>6.1%}")
+
+    # OCR
+    if result.text_blocks is not None:
+        parts.append(f"[bold]Text ({len(result.text_blocks)} lines):[/bold]")
+        for block in result.text_blocks:
+            parts.append(f"  {block.text}  [dim]{block.confidence:.0%}[/dim]")
+
+    # Faces
+    if result.faces is not None:
+        parts.append(f"[bold]Faces:[/bold] {len(result.faces)}")
+        if result.blurred_image:
+            parts.append("[dim]  blurred_image included (base64 PNG)[/dim]")
+
+    # Embedding
+    if result.embedding:
+        head = ", ".join(f"{v:.3f}" for v in result.embedding[:4])
+        parts.append(
+            f"[bold]Embedding:[/bold] {len(result.embedding)}-d [dim][{head}, ...][/dim]"
+        )
+
     # VLA action
     if result.vla_action:
         action_str = ", ".join(f"{v:.3f}" for v in result.vla_action)
@@ -132,10 +167,24 @@ def _save_visualization(result, img, image_path: Path) -> None:
                 f"[green]Annotated image saved to {annotated_path}[/green]",
                 file=sys.stderr,
             )
+        if result.blurred_image:
+            import base64
+            import io
+
+            from PIL import Image
+
+            blurred = Image.open(io.BytesIO(base64.b64decode(result.blurred_image)))
+            blurred_path = image_path.with_name(f"{image_path.stem}_blurred.png")
+            blurred.save(blurred_path)
+            rprint(
+                f"[green]Blurred image saved to {blurred_path}[/green]",
+                file=sys.stderr,
+            )
         if (
             not result.depth_map
             and not result.objects
             and not result.segmentation_masks
+            and not result.blurred_image
         ):
             rprint(
                 "[yellow]No objects, depth map, or masks to visualize.[/yellow]",

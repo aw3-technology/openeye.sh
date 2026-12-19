@@ -27,9 +27,13 @@ class Adapter(ModelAdapter):
         from transformers import AutoModelForZeroShotObjectDetection, AutoProcessor
 
         self._processor = AutoProcessor.from_pretrained(str(model_dir))
+        from openeye_ai.utils.device import select_device
+
+        # Not validated on MPS (models.yaml mps: false): auto skips it.
+        self._device = select_device(allow_mps=False)
         self._model_obj = AutoModelForZeroShotObjectDetection.from_pretrained(
             str(model_dir)
-        )
+        ).to(self._device)
 
     def _do_predict(self, image: Image.Image) -> dict[str, Any]:
         return self.predict_with_prompt(image, "object")
@@ -51,10 +55,14 @@ class Adapter(ModelAdapter):
 
         start = time.perf_counter()
         inputs = self._processor(images=image, text=text, return_tensors="pt")
+        if getattr(self, "_device", "cpu") != "cpu":
+            inputs = inputs.to(self._device)
         with torch.no_grad():
             outputs = self._model_obj(**inputs)
 
-        target_sizes = torch.tensor([image.size[::-1]])
+        target_sizes = torch.tensor(
+            [image.size[::-1]], device=getattr(self, "_device", "cpu")
+        )
         results = self._processor.post_process_grounded_object_detection(
             outputs, inputs["input_ids"], threshold=0.3, target_sizes=target_sizes
         )[0]

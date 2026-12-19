@@ -42,7 +42,7 @@ class ModelAdapter(ABC):
 | Adapter | Module | Task |
 |---------|--------|------|
 | `yolov8` | `openeye_ai.adapters.yolov8` | Object detection (Ultralytics YOLOv8) |
-| `yolo26` | `openeye_ai.adapters.yolo26` | Object detection (YOLO26 registry entry; currently downloads `yolo11n.pt` weights) |
+| `yolo26` | `openeye_ai.adapters.yolo26` | Object detection (Ultralytics YOLO26n, `yolo26n.pt`) |
 | `depth_anything` | `openeye_ai.adapters.depth_anything` | Monocular depth estimation (Depth Anything V2) |
 | `grounding_dino` | `openeye_ai.adapters.grounding_dino` | Open-vocabulary detection (Grounding DINO) |
 | `rfdetr` | `openeye_ai.adapters.rfdetr` | Object detection (RF-DETR) |
@@ -52,6 +52,12 @@ class ModelAdapter(ABC):
 | `onnx_generic` | `openeye_ai.adapters.onnx_runtime` | Generic ONNX Runtime |
 | `yolov8:tensorrt` | `openeye_ai.adapters.tensorrt_runtime` | YOLOv8 via TensorRT |
 | `tensorrt_generic` | `openeye_ai.adapters.tensorrt_runtime` | Generic TensorRT Runtime |
+| `yolo_pose` | `openeye_ai.adapters.yolo_pose` | Pose estimation (YOLO26n-pose, 17 COCO keypoints) |
+| `yolo_cls` | `openeye_ai.adapters.yolo_cls` | Image classification (YOLO26n-cls, ImageNet top-k) |
+| `rapidocr` | `openeye_ai.adapters.rapid_ocr` | OCR (RapidOCR, PP-OCR on ONNX Runtime) |
+| `yunet` | `openeye_ai.adapters.yunet` | Face detection + optional blurring (OpenCV YuNet) |
+| `clip` | `openeye_ai.adapters.clip` | Image embeddings + zero-shot labels (CLIP ViT-B/32) |
+| `grounded_sam2` | `openeye_ai.adapters.grounded_sam2` | Open-vocabulary segmentation (Grounding DINO + SAM 2.1) |
 
 ## Lifecycle
 

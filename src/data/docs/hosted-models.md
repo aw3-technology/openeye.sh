@@ -2,7 +2,7 @@
 title: GET /v1/models
 ---
 
-Lists the hosted models, what each costs, and whether it's available right now. Free and public: no API key needed.
+Lists the hosted models, the endpoint each one serves, what it costs, and whether it's available right now. Free and public: no API key needed.
 
 ```bash
 curl https://openeye.sh/v1/models
@@ -10,19 +10,28 @@ curl https://openeye.sh/v1/models
 
 ```json
 [
-  { "id": "rfdetr-nano", "name": "RF-DETR Nano", "task": "detection", "credits_per_call": 1,
-    "description": "Real-time object detection with 80 COCO classes.", "available": true },
-  { "id": "qwen2.5-vl", "name": "Qwen2.5-VL", "task": "description", "credits_per_call": 3,
-    "description": "Scene description and visual Q&A.", "available": true },
-  { "id": "depth-anything-v2", "name": "Depth Anything V2", "task": "depth", "credits_per_call": 2,
-    "description": "Monocular depth estimation. Self-hosted only for now (openeye serve).", "available": false }
+  { "id": "rfdetr-nano", "name": "RF-DETR Nano", "task": "detection", "endpoint": "/v1/detect",
+    "credits_per_call": 1, "default": true, "available": true,
+    "description": "Real-time object detection with 80 COCO classes." },
+  { "id": "owlv2", "name": "OWLv2", "task": "grounded-detection", "endpoint": "/v1/detect",
+    "credits_per_call": 3, "available": false,
+    "description": "Open-vocabulary detection from a text prompt." }
 ]
 ```
 
-| Model | Endpoint | Status |
-|-------|----------|--------|
-| rfdetr-nano | POST /v1/detect | Available |
-| qwen2.5-vl | POST /v1/describe | Available |
-| depth-anything-v2 | POST /v1/depth | Not hosted; returns 501 |
+Each entry has `id`, `name`, `task`, `endpoint`, `credits_per_call`, `description` and `available`; the default model for an endpoint also has `"default": true`.
+
+| Model | Task | Endpoint | Credits |
+|-------|------|----------|---------|
+| rfdetr-nano (default) | detection | POST /v1/detect | 1 |
+| rfdetr-small, rfdetr-medium, rfdetr-base | detection | POST /v1/detect with `model` | 1 |
+| owlv2 | grounded-detection | POST /v1/detect with `prompt` | 3 |
+| qwen2.5-vl | description | POST /v1/describe | 3 |
+| depth-anything-v2 | depth | POST /v1/depth | 2 |
+| sam2 | segmentation | POST /v1/segment | 4 |
+| rapidocr | ocr | POST /v1/ocr | 2 |
+| clip-vit-b-32 | embedding | POST /v1/embed | 1 per input |
+
+RF-DETR Nano is always live. The rest depend on what the hosted API has configured: trust the `available` flag. A call to a model with `"available": false` answers 503 and charges nothing. POST /v1/batch runs any of these tasks at 20% off.
 
 From the CLI: `openeye api models` (`--json` for the raw response; works without OPENEYE_API_KEY). `GET https://openeye.sh/v1` is also public and returns a JSON index of every endpoint, its methods, and whether it needs a key. For models on your own machine, run `openeye list`.

@@ -33,7 +33,16 @@ def agent_run(
     max_ticks: int | None = typer.Option(
         None, "--max-ticks", help="Stop after N ticks"
     ),
-    vlm: bool = typer.Option(False, "--vlm", help="Enable VLM reasoning via Nebius"),
+    vlm: bool = typer.Option(False, "--vlm", help="Enable VLM reasoning"),
+    vlm_provider: str | None = typer.Option(
+        None,
+        "--vlm-provider",
+        help="VLM provider: nebius, openrouter, or local ollama / llamacpp / mlx "
+        "(implies --vlm)",
+    ),
+    vlm_model: str | None = typer.Option(
+        None, "--vlm-model", help="VLM model ID (e.g. qwen2.5vl for Ollama)"
+    ),
 ) -> None:
     """Run the agentic perception loop locally on camera or video."""
     from openeye_ai.config import MODELS_DIR
@@ -76,12 +85,16 @@ def agent_run(
 
     # Optional VLM
     llm_call = None
-    if vlm:
+    if vlm or vlm_provider or vlm_model:
         try:
             from openeye_ai.vlm.nebius import create_vlm_caller
 
-            llm_call = create_vlm_caller()
-            rprint("[green]VLM reasoning enabled[/green]")
+            if vlm_provider or vlm_model:
+                llm_call = create_vlm_caller(provider=vlm_provider, model=vlm_model)
+            else:
+                llm_call = create_vlm_caller()
+            where = getattr(llm_call, "provider", "")
+            rprint(f"[green]VLM reasoning enabled[/green] [dim]{where}[/dim]")
         except Exception as e:
             rprint(f"[yellow]VLM unavailable: {e}. Using fallback reasoning.[/yellow]")
 
@@ -242,32 +255,55 @@ def agent_memory(
     console.print(table)
 
 
-# ── agent recall (server) ─────────────────────────────────────────
+# ── agent recall (local SQLite memory, or a server) ───────────────
 
 
 @agent_app.command("recall")
 def agent_recall(
-    query: str = typer.Argument(help="Natural language query to search memory"),
+    query: str = typer.Argument(
+        help='Question or search, e.g. "when was the red mug last seen?"'
+    ),
     limit: int = typer.Option(5, "--limit", "-n", help="Max results"),
-    server: str | None = typer.Option(None, "--server", "-s", help="Server URL"),
+    server: str | None = typer.Option(
+        None, "--server", "-s", help="Query a running server instead of local memory"
+    ),
+    db: str | None = typer.Option(
+        None, "--db", help="Memory database (default ~/.openeye/memory/observations.db)"
+    ),
+    as_json: bool = typer.Option(False, "--json", help="Print JSON"),
 ) -> None:
-    """Query agent memory with a natural language search."""
-    url = _server_url(server)
-    r = http_request(
-        "POST",
-        f"{url}/agent/recall",
-        json={"query": query, "limit": limit},
-        timeout=10,
-    )
-    results = r.json()
+    """Search agent memory: labels, similarity, and time ("in the last hour")."""
+    import json as _json
 
-    if not results:
-        rprint(f"[dim]No matching observations for '{query}'.[/dim]")
+    if server:
+        r = http_request(
+            "POST",
+            f"{server}/agent/ask",
+            json={"question": query, "limit": limit},
+            timeout=10,
+        )
+        data = r.json()
+    else:
+        from openeye_ai.memory.store import ObservationMemoryStore
+
+        store = ObservationMemoryStore(db) if db else ObservationMemoryStore()
+        data = store.ask(query, limit=limit).to_dict()
+
+    if as_json:
+        print(_json.dumps(data, indent=2))
         return
 
-    for obs in results:
+    hits = data.get("hits", []) if isinstance(data, dict) else data
+    if not hits:
+        rprint(f"[dim]No matching observations for '{query}'.[/dim]")
+        return
+    if isinstance(data, dict) and data.get("answer"):
+        rprint(f"[bold]{data['answer']}[/bold]")
+    for obs in hits:
+        score = obs.get("score")
+        score_s = f" [dim]score={score:.2f}[/dim]" if score is not None else ""
         rprint(
             f"  [cyan]tick {obs.get('tick', '?')}[/cyan] "
-            f"| {obs.get('scene_summary', '—')} "
-            f"[dim]({', '.join(obs.get('tags', []))})[/dim]"
+            f"[dim]{obs.get('timestamp', '')}[/dim] "
+            f"| {obs.get('scene_summary', '—')}{score_s}"
         )

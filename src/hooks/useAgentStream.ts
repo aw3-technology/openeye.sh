@@ -4,6 +4,7 @@ import { useState, useCallback, useRef, useEffect, useMemo } from "react";
 import { agentDemoTicks } from "@/data/agentDemoData";
 import type { AgentTickEvent, Observation } from "@/types/agent";
 import { useSaveObservation } from "@/hooks/useObservations";
+import { serverAuthHeaders, withServerToken } from "@/lib/openeye-client";
 
 type Mode = "demo" | "live";
 
@@ -39,7 +40,7 @@ export function useAgentStream(serverUrl = ""): UseAgentStreamReturn {
       eventSourceRef.current = null;
     }
     if (mode === "live" && serverUrl) {
-      fetch(`${serverUrl}/agent/stop`, { method: "POST" }).catch(() => {});
+      fetch(`${serverUrl}/agent/stop`, { method: "POST", headers: serverAuthHeaders() }).catch(() => {});
     }
   }, [mode, serverUrl]);
 
@@ -70,11 +71,11 @@ export function useAgentStream(serverUrl = ""): UseAgentStreamReturn {
 
     fetch(`${serverUrl}/agent/start`, {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
+      headers: { "Content-Type": "application/json", ...serverAuthHeaders() },
       body: JSON.stringify({ goal: "monitor workspace for safety" }),
     }).catch(() => {});
 
-    const es = new EventSource(`${serverUrl}/agent/stream`);
+    const es = new EventSource(withServerToken(`${serverUrl}/agent/stream`));
     eventSourceRef.current = es;
 
     es.onmessage = (event) => {

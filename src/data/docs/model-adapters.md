@@ -39,7 +39,7 @@ class ModelAdapter(ABC):
 | Adapter | Module | Models |
 |---------|--------|--------|
 | yolov8 | openeye_ai.adapters.yolov8 | YOLOv8 (ultralytics) |
-| yolo26 | openeye_ai.adapters.yolo26 | YOLO26 (ships YOLO11 weights for now) |
+| yolo26 | openeye_ai.adapters.yolo26 | YOLO26 (yolo26n.pt) |
 | depth_anything | openeye_ai.adapters.depth_anything | Depth Anything V2 |
 | grounding_dino | openeye_ai.adapters.grounding_dino | Grounding DINO |
 | rfdetr | openeye_ai.adapters.rfdetr | RF-DETR |
@@ -49,6 +49,17 @@ class ModelAdapter(ABC):
 | onnx_generic | openeye_ai.adapters.onnx_runtime | Generic ONNX |
 | yolov8:tensorrt | openeye_ai.adapters.tensorrt_runtime | YOLOv8 TensorRT |
 | tensorrt_generic | openeye_ai.adapters.tensorrt_runtime | Generic TensorRT |
+| yolo_pose | openeye_ai.adapters.yolo_pose | YOLO26 Pose |
+| yolo_cls | openeye_ai.adapters.yolo_cls | YOLO26 Classify |
+| rapidocr | openeye_ai.adapters.rapid_ocr | RapidOCR |
+| yunet | openeye_ai.adapters.yunet | YuNet face detection |
+| clip | openeye_ai.adapters.clip | CLIP ViT-B/32 |
+| grounded_sam2 | openeye_ai.adapters.grounded_sam2 | Grounding DINO + SAM 2.1 |
+| ultralytics | openeye_ai.adapters.ultralytics_generic | Imported Ultralytics .pt weights (openeye pull ./best.pt --as NAME) |
+| onnx_yolo | openeye_ai.adapters.onnx_custom | Imported YOLO-style ONNX detectors |
+| onnx_classify | openeye_ai.adapters.onnx_classify | Imported ONNX classifiers |
+
+Imported weights (openeye pull ./file or hf:org/repo[:file]) get one of the last three adapters automatically.
 
 ### Lifecycle
 

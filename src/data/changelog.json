@@ -1,9 +1,30 @@
 [
   {
+    "version": "0.4.0",
+    "date": "2026-12-19",
+    "title": "Video tracking and counting, 7 new models, a multi-model server, and new hosted endpoints",
+    "tag": "latest",
+    "description": "The CLI and MCP changes ship in openeye-sh 0.4.0 on PyPI; the hosted API changes are live on openeye.sh.",
+    "changes": [
+      { "type": "added", "text": "`openeye run` takes videos, folders, globs, URLs and base64, exports results in several formats (`--format`), chains models (`openeye run grounding-dino+sam2`), tiles large images and filters by class, area or confidence" },
+      { "type": "added", "text": "Object tracking with zone and line counting: `--track`, `--zone`, `--line` and `--events` on `openeye watch` and on video input to `openeye run`" },
+      { "type": "added", "text": "New models: YOLO26 with real weights, YOLO26 pose and classification, RapidOCR, YuNet face detection and blur, CLIP and Grounded SAM 2" },
+      { "type": "added", "text": "Bring your own weights (`openeye pull ./best.pt`), CoreML on Apple Silicon, int8 and fp16 variants, checksum checks, offline bundles (`openeye pack` / `unpack`), `openeye models info` and `openeye doctor`" },
+      { "type": "added", "text": "`openeye serve a,b,c` serves several models at once, with async jobs, RTSP and HTTP stream sources, an optional API key, gRPC, request batching and reload without a restart" },
+      { "type": "changed", "text": "`openeye serve` listens on 127.0.0.1 by default; pass `--host 0.0.0.0` to accept other machines" },
+      { "type": "added", "text": "Hosted API: depth, segmentation, OCR, embeddings, prompted detection, `/v1/batch` at a discount and Idempotency-Key retries. Python and TypeScript SDKs in `sdk/`. Endpoints whose model isn't configured answer 503 without charging; `GET /v1/models` shows which are available" },
+      { "type": "added", "text": "`openeye api segment`, `ocr` and `embed`, and `--model` / `--prompt` on `openeye api detect`" },
+      { "type": "added", "text": "MCP: images in and out of tools, screen and camera tools, hosted depth, segment, OCR and embed tools, and `openeye_recall` answers questions about what the agent has seen" },
+      { "type": "added", "text": "Agent memory moves to SQLite (your old file is migrated and kept), local VLMs, a rules engine, and ROS 2 and MQTT connectors" },
+      { "type": "added", "text": "MLOps: a feedback loop that retrains and promotes only when the new model scores better, and auto-labeling. Fleet: canary rollouts with automatic rollback" },
+      { "type": "added", "text": "A governance `visual_redaction` policy blurs faces and plates before images leave the machine" },
+      { "type": "fixed", "text": "Windows: file locking and UTF-8 text files; reload works where SIGHUP doesn't exist" }
+    ]
+  },
+  {
     "version": "0.3.2",
     "date": "2026-12-19",
     "title": "openeye serve works from a pip install, hosted detection on RF-DETR Nano, password reset",
-    "tag": "latest",
     "description": "The CLI fixes below ship in openeye-sh 0.3.2 on PyPI; the other changes are live on openeye.sh.",
     "changes": [
       { "type": "fixed", "text": "`openeye serve` works from a pip, pipx or uvx install. In 0.3.1 and earlier it stopped with \"Cannot find backend/src/perception\" outside a source checkout" },

@@ -8,16 +8,18 @@ OpenEye is a CLI-first perception engine that turns raw video into structured wo
 
 - **Object Detection** — YOLOv8, YOLO26, Grounding DINO, RF-DETR, and custom adapters
 - **Depth Estimation** — Monocular depth via Depth Anything V2
-- **Segmentation** — SAM2 segment anything
+- **Segmentation** — SAM2 segment anything; Grounded SAM 2 for text-prompted masks
+- **Pose, OCR, faces, classification, embeddings** — YOLO26 pose and classify, RapidOCR, YuNet faces, CLIP
 - **Scene Understanding** — Spatial relationships, scene graphs, natural language queries
-- **VLM Reasoning** — Vision-language model integration via Nebius and OpenRouter
+- **VLM Reasoning** — Vision-language models via Nebius and OpenRouter, or locally with Ollama, llama.cpp or MLX
 - **Agentic Loop** — Continuous perception → VLM reasoning → action planning pipeline with persistent memory
 - **Safety Monitoring** — Zone-based awareness with real-time human detection and robot halt protocol
 - **Governance** — Policy enforcement, PII filtering, audit logging, safety rule management
 - **CLI-Native** — Every capability accessible from the terminal
 - **Model-Agnostic** — Swap models without code changes via the adapter pattern
-- **REST + WebSocket API** — Serve models over HTTP with a single command
-- **Hosted API** — Object detection at `https://openeye.sh/v1` with an API key and pay-per-call credits, no setup
+- **REST + WebSocket + gRPC** — Serve one or several models with a single command: async jobs, stream ingest, API-key auth, batching, Prometheus metrics
+- **MCP server** — `openeye-mcp` gives Claude, Cursor and other MCP clients 22 vision tools; the hosted tools are also at `https://openeye.sh/mcp`
+- **Hosted API** — Detection and scene description at `https://openeye.sh/v1` with an API key and pay-per-call credits, no setup; depth, segmentation, OCR and embeddings where the deployment has them configured (see `GET /v1/models`)
 - **Web Dashboard** — [openeye.sh/dashboard](https://openeye.sh/dashboard) for API keys, credits, history, and fleet records; connect it to your own `openeye serve` for inference, live camera streams, and scene graphs
 - **Fleet Management** — Register, deploy, and monitor edge devices at scale
 - **MLOps** — Model registry, versioning, A/B testing, batch inference, shadow mode

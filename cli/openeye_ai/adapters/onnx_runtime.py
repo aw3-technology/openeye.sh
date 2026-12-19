@@ -40,17 +40,14 @@ class ONNXAdapter(ModelAdapter):
         self._session = ort.InferenceSession(str(model_path), providers=providers)
 
     def _get_providers(self) -> list[str]:
-        """Return ordered list of ONNX Runtime execution providers."""
-        providers = []
-        try:
-            import torch
+        """Return ordered list of ONNX Runtime execution providers.
 
-            if torch.cuda.is_available():
-                providers.append("CUDAExecutionProvider")
-        except ImportError:
-            pass
-        providers.append("CPUExecutionProvider")
-        return providers
+        Follows --device / OPENEYE_DEVICE and --backend coreml; see
+        openeye_ai.utils.device.onnx_providers.
+        """
+        from openeye_ai.utils.device import onnx_providers
+
+        return onnx_providers()
 
     def preprocess(self, image: Image.Image):
         """Preprocess image to numpy array. Override for model-specific preprocessing."""

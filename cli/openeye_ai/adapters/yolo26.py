@@ -1,4 +1,4 @@
-"""YOLO26 adapter — latest ultralytics object detection."""
+"""YOLO26 adapter — Ultralytics YOLO26 nano object detection."""
 
 from __future__ import annotations
 
@@ -10,39 +10,42 @@ from PIL import Image
 
 from openeye_ai.adapters.base import ModelAdapter
 
+HF_REPO = "Ultralytics/YOLO26"
+WEIGHTS = "yolo26n.pt"
+# Before Ultralytics published YOLO26, this entry shipped YOLO11n weights.
+# Keep loading them so existing pulls still work until `openeye pull yolo26 --force`.
+LEGACY_WEIGHTS = "yolo11n.pt"
+
 
 class Adapter(ModelAdapter):
     def __init__(self) -> None:
         self._model = None
 
     def pull(self, model_dir: Path) -> None:
-        """ultralytics downloads weights on first use; we trigger that here."""
-        from ultralytics import YOLO
+        from openeye_ai.utils.download import download_from_hf
 
-        model_dir.mkdir(parents=True, exist_ok=True)
-        model_path = model_dir / "yolo11n.pt"
-        # Download by instantiating — ultralytics handles caching
-        model = YOLO("yolo11n.pt")
-        # Copy weights into our model dir
-        import shutil
-
-        src = Path(model.ckpt_path)
-        if src != model_path:
-            shutil.copy2(src, model_path)
+        download_from_hf(HF_REPO, model_dir, filename=WEIGHTS)
 
     def _do_load(self, model_dir: Path) -> None:
         from ultralytics import YOLO
 
-        model_path = model_dir / "yolo11n.pt"
+        model_path = model_dir / WEIGHTS
+        if not model_path.exists() and (model_dir / LEGACY_WEIGHTS).exists():
+            model_path = model_dir / LEGACY_WEIGHTS
         if not model_path.exists():
             raise FileNotFoundError(
-                f"Weights not found at {model_path}. Re-run: openeye pull yolo26"
+                f"Weights not found at {model_dir / WEIGHTS}. Re-run: openeye pull yolo26"
             )
         self._model = YOLO(str(model_path))
+        from openeye_ai.utils.device import ultralytics_device
+
+        self._device = ultralytics_device()
 
     def _do_predict(self, image: Image.Image) -> dict[str, Any]:
         start = time.perf_counter()
-        results = self._model(image, verbose=False)
+        results = self._model(
+            image, verbose=False, device=getattr(self, "_device", None)
+        )
         elapsed = (time.perf_counter() - start) * 1000
 
         w_img, h_img = image.size

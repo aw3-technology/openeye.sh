@@ -34,7 +34,12 @@ def detections_to_3d(
 
         objects_3d.append(
             DetectedObject3D(
-                track_id=f"obj_{i}",
+                # Use the tracker's stable ID when the detection carries one.
+                track_id=(
+                    f"track_{obj['track_id']}"
+                    if isinstance(obj, dict) and obj.get("track_id") is not None
+                    else f"obj_{i}"
+                ),
                 label=obj.get("label", "unknown")
                 if isinstance(obj, dict)
                 else "unknown",

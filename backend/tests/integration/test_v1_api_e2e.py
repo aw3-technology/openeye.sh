@@ -45,7 +45,7 @@ def _make_test_image(width: int = 64, height: int = 64, color: str = "red") -> b
 
 def _make_detect_result(width: int = 64, height: int = 64) -> dict:
     return {
-        "model": "yolov8",
+        "model": "rfdetr-nano",
         "objects": [
             {
                 "label": "person",
@@ -143,7 +143,7 @@ class TestModelListing:
         assert isinstance(models, list)
         assert len(models) >= 3
         ids = {m["id"] for m in models}
-        assert "yolov8" in ids
+        assert "rfdetr-nano" in ids
         assert "depth-anything-v2" in ids
         assert "gpt-4o" in ids
 
@@ -175,7 +175,7 @@ class TestDetectEndpoint:
         )
         assert resp.status_code == 200
         body = resp.json()
-        assert body["model"] == "yolov8"
+        assert body["model"] == "rfdetr-nano"
         assert len(body["objects"]) == 1
         assert body["objects"][0]["label"] == "person"
         assert "credits_used" in body
@@ -305,7 +305,7 @@ class TestUsageEndpoint:
                     "api_key_id": "ak-integ-1",
                     "user_id": TEST_USER_ID,
                     "endpoint": "/v1/detect",
-                    "model": "yolov8",
+                    "model": "rfdetr-nano",
                     "credits_used": 1,
                     "inference_ms": 12.0,
                     "status_code": 200,

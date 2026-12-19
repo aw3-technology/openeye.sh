@@ -9,8 +9,11 @@ from ..models import (
     DeploymentCreateRequest,
     DeploymentDeviceStatusResponse,
     DeploymentResponse,
+    RolloutCreateRequest,
+    RolloutEvaluation,
 )
 from ..services.deployment_service import DeploymentService
+from ..services.rollout_service import RolloutService
 
 router = APIRouter()
 
@@ -23,6 +26,38 @@ async def create_deployment(
 ):
     svc = DeploymentService(db)
     return svc.create(user_id, req)
+
+
+@router.post("/rollout", response_model=DeploymentResponse, status_code=201)
+async def create_rollout(
+    req: RolloutCreateRequest,
+    user_id: str = Depends(get_current_user_id),
+    db=Depends(get_db),
+):
+    """Create a gated canary rollout (and start the canary unless start=false)."""
+    svc = RolloutService(db)
+    try:
+        return svc.create(user_id, req)
+    except PermissionError as e:
+        raise HTTPException(status_code=403, detail=str(e))
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e))
+
+
+@router.post("/{deployment_id}/rollout/evaluate", response_model=RolloutEvaluation)
+async def evaluate_rollout(
+    deployment_id: str,
+    user_id: str = Depends(get_current_user_id),
+    db=Depends(get_db),
+):
+    """Run one gate check: advance, wait, complete, or roll back."""
+    svc = RolloutService(db)
+    try:
+        return svc.evaluate(user_id, deployment_id)
+    except KeyError:
+        raise HTTPException(status_code=404, detail="Deployment not found")
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e))
 
 
 @router.get("", response_model=List[DeploymentResponse])

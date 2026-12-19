@@ -7,3 +7,8 @@ from `rfdetr` 1.13.2, with weights stored as float16. Rebuild it with
 `scripts/export-rfdetr-onnx.py`.
 
 OpenEye's own MIT license doesn't cover this file.
+
+Every `*.onnx` here is bundled into the API functions (`vercel.json`), so only add
+permissively licensed weights. The larger RF-DETR sizes (`scripts/export-rfdetr-onnx.py small`,
+`medium`, `base`) and `depth-anything-v2-small.onnx` (Apache 2.0) can live here or in the
+folder `OPENEYE_MODEL_BASE_URL` points at. Ultralytics YOLO weights (AGPL-3.0) must not.

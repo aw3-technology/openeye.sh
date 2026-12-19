@@ -51,9 +51,12 @@ class _Inference:
     def __init__(self):
         self.calls: list[tuple[str, dict]] = []
 
-    async def detect(self, image, confidence=0.25):
+    def ensure_available(self, task):
+        pass
+
+    async def detect(self, image, confidence=0.25, model="rfdetr-nano"):
         self.calls.append(("detect", {"confidence": confidence, "size": image.size}))
-        return {"objects": [], "inference_ms": 1.0, "model": "yolov8"}
+        return {"objects": [], "inference_ms": 1.0, "model": "rfdetr-nano"}
 
     async def describe(self, image, prompt="Describe what you see in this image."):
         self.calls.append(("describe", {"prompt": prompt}))

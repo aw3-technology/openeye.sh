@@ -2,7 +2,7 @@
 title: MLOps API
 ---
 
-The MLOps API provides endpoints for model lifecycle management, A/B testing, retraining pipelines, batch inference, and more. All endpoints are prefixed with `/mlops`.
+The MLOps API provides endpoints for model lifecycle management, A/B testing, retraining pipelines, batch inference, and more. All endpoints are prefixed with `/mlops` and are served by `openeye serve`. The feedback → training loop (`openeye mlops loop`) and auto-labeling (`openeye mlops autolabel`) are CLI-only; see Server Utilities.
 
 ### Model Registry
 

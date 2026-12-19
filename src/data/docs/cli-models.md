@@ -2,7 +2,28 @@
 title: Model Management
 ---
 
-Commands for removing weights and extending the model registry. See openeye pull and openeye list for downloading and browsing.
+Commands for inspecting, removing, bundling and adding models. See openeye pull and openeye list for downloading and browsing. The same commands are also grouped under openeye models (models info, models list, models pull, models remove).
+
+### openeye models info
+
+Show a model's license, task, classes, size, hardware hints, variants and install state.
+
+```bash
+openeye models info yolo26
+openeye models info clip --json
+```
+
+### openeye pack / openeye unpack
+
+Move models to a machine without internet access. pack bundles downloaded weights, their registry entries and sha256 checksums into a tar; unpack verifies every checksum and installs them, without using the network.
+
+```bash
+openeye pack yolov8 depth-anything -o models.tar.gz   # .tar, or .tar.gz to compress
+openeye unpack models.tar.gz                           # --force replaces installed models
+openeye --offline run yolov8 photo.jpg                 # or OPENEYE_OFFLINE=1
+```
+
+pack --no-variants leaves out downloaded variants (int8, fp16, ...).
 
 ### openeye remove
 

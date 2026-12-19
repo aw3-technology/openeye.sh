@@ -67,14 +67,14 @@ export const modelPageContent: Record<string, ModelPageContent> = {
     faq: [
       { q: "Which YOLOv8 size does OpenEye use?", a: "The nano model, yolov8n.pt (about 6 MB). A quantized int8 ONNX variant is available with openeye pull yolov8 --variant quantized." },
       { q: "What classes can YOLOv8 detect?", a: "The 80 COCO classes, such as person, car, dog, chair, laptop and cup. For anything else, use Grounding DINO with a text prompt." },
-      { q: "Is the hosted API the same model?", a: "Yes. POST https://openeye.sh/v1/detect runs YOLOv8n and returns the same objects format, for 1 credit per call." },
+      { q: "Is the hosted API the same model?", a: "Yes. POST https://openeye.sh/v1/detect runs YOLOv8n by default and returns the same objects format, for 1 credit per call; pass model to pick yolov8s, yolov8m or a YOLO11 size when GET /v1/models lists it available." },
       { q: "Do I need a GPU?", a: "No. YOLOv8n runs on a CPU; CUDA and Apple Silicon are used automatically when available." },
     ],
   },
 
   yolo26: {
     overview:
-      "The yolo26 entry is OpenEye's slot for the newest YOLO generation from Ultralytics: a single-stage detector for the 80 COCO classes, tuned for speed. Today the registry ships YOLO11 nano weights (yolo11n.pt, about 5 MB) under this name, and the slot will move to newer weights as they're published. It runs through the same Ultralytics runtime as YOLOv8, so you can swap one for the other without changing any code that reads the output.",
+      "The yolo26 entry is OpenEye's slot for the newest YOLO generation from Ultralytics: a single-stage detector for the 80 COCO classes, tuned for speed. OpenEye ships the nano checkpoint (yolo26n.pt, about 6 MB) from Ultralytics' YOLO26 release. It runs through the same Ultralytics runtime as YOLOv8, so you can swap one for the other without changing any code that reads the output.",
     outputExample: `{
   "model": "yolo26",
   "task": "detection",
@@ -95,7 +95,7 @@ export const modelPageContent: Record<string, ModelPageContent> = {
       { label: "Pipe detections into depth estimation", code: "openeye run yolo26 street.jpg | openeye run depth-anything -" },
     ],
     useWhen: [
-      "You want the newest small YOLO checkpoint OpenEye ships.",
+      "You want the newest small YOLO checkpoint OpenEye ships (YOLO26 nano).",
       "You already use YOLOv8 output and want to compare a newer model on the same images.",
       "You need COCO detection on CPU, CUDA or Apple Silicon.",
     ],
@@ -106,7 +106,7 @@ export const modelPageContent: Record<string, ModelPageContent> = {
     ],
     hardwareNotes: "Runs on CPU, NVIDIA CUDA and Apple Silicon (MPS) through the Ultralytics runtime (install extra: yolo).",
     faq: [
-      { q: "Is this really YOLO26?", a: "The registry entry is named yolo26 but currently downloads YOLO11 nano weights (yolo11n.pt). The name stays stable so your scripts keep working when the weights are updated." },
+      { q: "Is this really YOLO26?", a: "Yes. openeye pull yolo26 downloads yolo26n.pt from Ultralytics/YOLO26 on Hugging Face and checks its SHA-256. Earlier OpenEye releases shipped YOLO11 nano weights under this name; run openeye pull yolo26 --force to replace them." },
       { q: "How is it different from YOLOv8?", a: "Same 80 COCO classes, same output format, newer architecture. Run both on your own images with openeye bench and compare." },
       { q: "Which extra do I install?", a: "openeye-sh[yolo], the same as YOLOv8." },
     ],
@@ -275,7 +275,7 @@ export const modelPageContent: Record<string, ModelPageContent> = {
     hardwareNotes:
       "Runs on CPU, NVIDIA CUDA and Apple Silicon (MPS). Automatic mask generation evaluates many candidate regions per image, so it's much slower than a detector, especially on CPU.",
     faq: [
-      { q: "Can I prompt SAM 2 with a point or box?", a: "Not from the CLI yet. OpenEye uses SAM 2's automatic mask generator, which segments everything in the image." },
+      { q: "Can I prompt SAM 2 with a point or box?", a: "With boxes, yes: chain it after a detector (openeye run yolov8+sam2 photo.jpg, or grounding-dino+sam2 with --prompt) and each detection box becomes a SAM 2 prompt, one mask per object. On its own, openeye run sam2 uses the automatic mask generator, which segments everything. The hosted POST /v1/segment also takes boxes and points." },
       { q: "Do the masks have labels?", a: "No. SAM 2 finds regions, not classes. Run a detector on the same image to name them." },
       { q: "Which extra do I install?", a: "openeye-sh[sam], which installs the sam2 package and PyTorch." },
     ],

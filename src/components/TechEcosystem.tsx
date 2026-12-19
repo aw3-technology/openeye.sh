@@ -24,7 +24,7 @@ const categories = [
 const projects: Project[] = [
   // Real-Time Detection
   { name: "YOLOv8", creator: "Ultralytics", description: "Real-time object detection — 80 COCO classes with ONNX and TensorRT support", category: "Real-Time Detection", integrated: true },
-  { name: "YOLO26", creator: "Ultralytics", description: "Latest generation YOLO (YOLO11) — faster and lighter than YOLOv8", category: "Real-Time Detection", integrated: true },
+  { name: "YOLO26", creator: "Ultralytics", description: "Latest generation YOLO (YOLO26), NMS-free — plus pose and classification variants", category: "Real-Time Detection", integrated: true },
   { name: "RF-DETR", creator: "Roboflow", description: "Real-time detection transformer — end-to-end object detection without NMS", category: "Real-Time Detection", integrated: true },
   { name: "YOLOWorld", creator: "Tencent AILab", description: "Open-vocabulary real-time detection with text prompts", category: "Real-Time Detection" },
   { name: "DAMO-YOLO", creator: "Alibaba DAMO", description: "Efficient YOLO variant with NAS-optimized architecture", category: "Real-Time Detection" },
@@ -32,7 +32,7 @@ const projects: Project[] = [
 
   // Segmentation
   { name: "SAM 2", creator: "Meta AI", description: "Segment Anything Model 2 — zero-shot segmentation for any object in any image", category: "Segmentation", integrated: true },
-  { name: "Grounded-SAM", creator: "IDEA Research", description: "Combines Grounding DINO with SAM for text-prompted segmentation", category: "Segmentation" },
+  { name: "Grounded SAM 2", creator: "IDEA Research / Meta AI", description: "Grounding DINO boxes feed SAM 2 for text-prompted segmentation", category: "Segmentation", integrated: true },
   { name: "FastSAM", creator: "CASIA-IVA", description: "CNN-based SAM alternative running 50x faster", category: "Segmentation" },
   { name: "EfficientSAM", creator: "Meta AI", description: "Lightweight SAM with SAMI-distilled image encoders", category: "Segmentation" },
   { name: "Mask2Former", creator: "Meta AI", description: "Unified architecture for panoptic, instance, and semantic segmentation", category: "Segmentation" },

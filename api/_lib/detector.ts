@@ -1,22 +1,34 @@
 /**
- * RF-DETR Nano (Roboflow, Apache 2.0) object detection on CPU via
- * onnxruntime-web (WebAssembly), so it runs inside a Vercel function without
- * native binaries or PyTorch. See models/README.md for where the weights come from.
+ * RF-DETR (Roboflow, Apache 2.0) object detection on CPU via onnxruntime-web
+ * (WebAssembly), so it runs inside a Vercel function without native binaries
+ * or PyTorch. models/rfdetr-nano.onnx is bundled; the larger sizes load
+ * through model-files.ts (OPENEYE_MODEL_BASE_URL). See models/README.md for
+ * where the weights come from and scripts/export-rfdetr-onnx.py to rebuild them.
  * Output matches backend/src/fleet/services/inference_service.py `detect`.
+ *
+ * Also home to the shared image decoder and ONNX session cache (depth.ts uses both).
  */
 import path from "node:path";
 import * as ort from "onnxruntime-web";
 import jpeg from "jpeg-js";
 import { PNG } from "pngjs";
 import { HttpError } from "./http.js";
+import { resolveModelFile } from "./model-files.js";
 
-const INPUT_SIZE = 384;
 const MAX_DETECTIONS = 300;
 // ImageNet statistics, which RF-DETR's backbone was trained with.
 const MEAN = [0.485, 0.456, 0.406];
 const STD = [0.229, 0.224, 0.225];
 // Decoding is pure JS; very large photos would be slow and memory-hungry.
 const MAX_PIXELS = 25_000_000;
+
+/** Square input side of each RF-DETR export, by weights file (rfdetr's model configs). */
+export const RFDETR_INPUT_SIZES: Record<string, number> = {
+  "rfdetr-nano.onnx": 384,
+  "rfdetr-small.onnx": 512,
+  "rfdetr-medium.onnx": 576,
+  "rfdetr-base.onnx": 560,
+};
 
 /** Indexed by COCO category id, which is what RF-DETR predicts. The gaps are ids COCO never used. */
 const COCO_CLASSES: (string | null)[] = [
@@ -70,35 +82,34 @@ export function decodeImage(bytes: Buffer): DecodedImage {
   throw new HttpError(415, "Image must be JPEG or PNG");
 }
 
-let sessionPromise: Promise<ort.InferenceSession> | null = null;
+const sessions = new Map<string, Promise<ort.InferenceSession>>();
 
-function getSession() {
-  if (!sessionPromise) {
+/** One ONNX session per weights file, created on first use and kept while the instance is warm. */
+export function getOnnxSession(file: string) {
+  let session = sessions.get(file);
+  if (!session) {
     ort.env.wasm.numThreads = 1;
     ort.env.wasm.wasmPaths = path.join(process.cwd(), "node_modules/onnxruntime-web/dist/");
-    sessionPromise = ort.InferenceSession.create(path.join(process.cwd(), "models/rfdetr-nano.onnx"), {
-      executionProviders: ["wasm"],
-    });
-    sessionPromise.catch(() => {
-      sessionPromise = null;
-    });
+    session = resolveModelFile(file).then((p) => ort.InferenceSession.create(p, { executionProviders: ["wasm"] }));
+    sessions.set(file, session);
+    session.catch(() => sessions.delete(file));
   }
-  return sessionPromise;
+  return session;
 }
 
-/** Stretches the image to a 384x384 CHW float tensor (RF-DETR doesn't letterbox) and normalizes it. */
-function preprocess(img: DecodedImage) {
-  const plane = INPUT_SIZE * INPUT_SIZE;
+/** Stretches the image to a size x size CHW float tensor (RF-DETR doesn't letterbox) and normalizes it. */
+function preprocess(img: DecodedImage, size: number) {
+  const plane = size * size;
   const tensor = new Float32Array(3 * plane);
-  const scaleX = img.width / INPUT_SIZE;
-  const scaleY = img.height / INPUT_SIZE;
+  const scaleX = img.width / size;
+  const scaleY = img.height / size;
 
-  for (let y = 0; y < INPUT_SIZE; y++) {
+  for (let y = 0; y < size; y++) {
     const sy = Math.max(0, Math.min(img.height - 1, (y + 0.5) * scaleY - 0.5));
     const y0 = Math.floor(sy);
     const y1 = Math.min(img.height - 1, y0 + 1);
     const fy = sy - y0;
-    for (let x = 0; x < INPUT_SIZE; x++) {
+    for (let x = 0; x < size; x++) {
       const sx = Math.max(0, Math.min(img.width - 1, (x + 0.5) * scaleX - 0.5));
       const x0 = Math.floor(sx);
       const x1 = Math.min(img.width - 1, x0 + 1);
@@ -110,7 +121,7 @@ function preprocess(img: DecodedImage) {
         const p11 = img.data[(y1 * img.width + x1) * 4 + c];
         const top = p00 + (p01 - p00) * fx;
         const bottom = p10 + (p11 - p10) * fx;
-        tensor[c * plane + y * INPUT_SIZE + x] = ((top + (bottom - top) * fy) / 255 - MEAN[c]) / STD[c];
+        tensor[c * plane + y * size + x] = ((top + (bottom - top) * fy) / 255 - MEAN[c]) / STD[c];
       }
     }
   }
@@ -120,12 +131,22 @@ function preprocess(img: DecodedImage) {
 const round4 = (v: number) => Math.round(v * 10_000) / 10_000;
 const clamp01 = (v: number) => Math.min(1, Math.max(0, v));
 
-export async function detect(img: DecodedImage, confidence: number): Promise<{ objects: Detection[]; inferenceMs: number }> {
-  const session = await getSession();
-  const tensor = preprocess(img);
+/**
+ * Detection with an RF-DETR ONNX export (outputs `dets` [1, queries, 4] and `labels` [1, queries, 91]).
+ * `file` is the weights file under models/ (or OPENEYE_MODEL_BASE_URL).
+ */
+export async function detect(
+  img: DecodedImage,
+  confidence: number,
+  file = "rfdetr-nano.onnx",
+): Promise<{ objects: Detection[]; inferenceMs: number }> {
+  const size = RFDETR_INPUT_SIZES[file];
+  if (!size) throw new Error(`Unknown RF-DETR weights file ${file}`);
+  const session = await getOnnxSession(file);
+  const tensor = preprocess(img, size);
   const start = performance.now();
   const output = await session.run({
-    [session.inputNames[0]]: new ort.Tensor("float32", tensor, [1, 3, INPUT_SIZE, INPUT_SIZE]),
+    [session.inputNames[0]]: new ort.Tensor("float32", tensor, [1, 3, size, size]),
   });
   const inferenceMs = performance.now() - start;
 

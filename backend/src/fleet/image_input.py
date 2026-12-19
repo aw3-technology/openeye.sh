@@ -235,18 +235,25 @@ async def _read_upload(file: UploadFile) -> bytes:
     return b"".join(chunks)
 
 
-async def read_image_request(request: Request) -> tuple[bytes, dict[str, Any], str]:
+async def read_image_request(
+    request: Request, *, require_image: bool = True
+) -> tuple[Optional[bytes], dict[str, Any], str]:
     """The image bytes, the request's other fields, and where the image came from
-    (the upload's filename, the image_url, "base64" or "body")."""
+    (the upload's filename, the image_url, "base64" or "body").
+
+    With ``require_image=False`` (text-only /v1/embed) a multipart or JSON
+    body without an image gives ``None`` bytes instead of a 400."""
     ctype = request.headers.get("content-type", "").split(";")[0].strip().lower()
     if ctype == "multipart/form-data":
         form = await request.form()
         file = form.get("file")
+        fields = {k: v for k, v in form.items() if isinstance(v, str)}
+        if file is None and not require_image:
+            return None, fields, ""
         if not isinstance(file, UploadFile):
             raise HTTPException(
                 400, "Missing image: send it in a multipart field named file"
             )
-        fields = {k: v for k, v in form.items() if isinstance(v, str)}
         return await _read_upload(file), fields, file.filename or "upload"
     if ctype == "application/json":
         raw = await _read_stream(request, _MAX_JSON_BYTES, _TOO_LARGE)
@@ -256,6 +263,10 @@ async def read_image_request(request: Request) -> tuple[bytes, dict[str, Any], s
             raise HTTPException(400, "Invalid JSON body")
         if not isinstance(body, dict):
             raise HTTPException(400, "JSON body must be an object")
+        if not require_image and not (
+            body.get("image_base64") or body.get("image_url")
+        ):
+            return None, body, ""
         source = (
             "base64" if body.get("image_base64") else str(body.get("image_url") or "")
         )

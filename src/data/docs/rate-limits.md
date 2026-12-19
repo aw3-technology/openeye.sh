@@ -4,7 +4,7 @@ title: Rate Limits
 
 ### Hosted API
 
-Each API key allows 60 requests per minute by default, counted over a sliding 60-second window. The limit applies to the billed endpoints (POST /v1/detect and POST /v1/describe); GET /v1/models and GET /v1/usage are not rate limited.
+Each API key allows 60 requests per minute by default, counted over a sliding 60-second window. The limit applies to the billed endpoints (POST /v1/detect, /v1/describe, /v1/depth, /v1/segment, /v1/ocr, /v1/embed and /v1/batch; a batch counts as one request); GET /v1/models, GET /v1/usage and POST /v1/uploads are not rate limited.
 
 Billed responses include:
 

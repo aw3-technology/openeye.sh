@@ -12,6 +12,9 @@ from rich import print as rprint
 
 def fetch_remote_registry(url: str, timeout: float = 15.0) -> dict[str, Any]:
     """Fetch and parse a remote models.yaml registry."""
+    from openeye_ai.utils.offline import ensure_online
+
+    ensure_online("fetch the remote model registry")
     resp = httpx.get(url, timeout=timeout, follow_redirects=True)
     resp.raise_for_status()
     data = yaml.safe_load(resp.text)

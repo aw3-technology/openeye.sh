@@ -124,7 +124,7 @@ write(
   JSON.stringify(
     {
       serverInfo: { name: "openeye", title: "OpenEye", version: registry.version },
-      description: "Hosted OpenEye vision tools: object detection and scene description for an image URL or base64 image.",
+      description: "Hosted OpenEye vision tools: object detection, scene description, depth, segmentation, OCR and CLIP embeddings for an image URL or base64 image.",
       websiteUrl: SITE,
       documentationUrl: `${SITE}/docs`,
       transport: { type: "streamable-http", url: `${SITE}/mcp` },
@@ -148,14 +148,14 @@ write("SKILL.md", fs.readFileSync(path.join(root, "openclaw-skill", "openeye", "
 const groups = [...new Set(docEntries.map((d) => d.group))];
 const llms = `# OpenEye
 
-> The OpenEye CLI (openeye-sh) is an open-source computer vision CLI and MCP server: it runs YOLO, SAM 2, Depth Anything and Grounding DINO locally and exposes them to AI agents over MCP and a REST API. Install with \`pipx install openeye-sh\`. (Not affiliated with OpenEye security cameras at openeye.net.)
+> The OpenEye CLI (openeye-sh) is an open-source computer vision CLI and MCP server: it runs YOLO, SAM 2, Depth Anything, Grounding DINO, OCR and CLIP locally and exposes them to AI agents over MCP and a REST API. Install with \`pipx install openeye-sh\`. (Not affiliated with OpenEye security cameras at openeye.net.)
 
-OpenEye runs vision models (YOLO, RF-DETR, Grounding DINO, Depth Anything V2, SAM 2, SmolVLA) locally on CPU, NVIDIA CUDA, or Apple Silicon. \`openeye pull <model>\` downloads weights, \`openeye run <model> <image>\` prints JSON, and \`openeye serve <model>\` exposes REST and WebSocket APIs. Source at https://github.com/aw3-technology/openeye.sh. Full docs as one file: ${SITE}/llms-full.txt
+OpenEye runs vision models (YOLOv8, YOLO26 detect/pose/classify, RF-DETR, Grounding DINO, Grounded SAM 2, SAM 2, Depth Anything V2, RapidOCR, YuNet faces, CLIP, SmolVLA) locally on CPU, NVIDIA CUDA, or Apple Silicon, plus your own weights (\`openeye pull ./best.pt --as mymodel\`). \`openeye pull <model>\` downloads weights, \`openeye run <model> <image|dir|video|url>\` prints JSON (or COCO/YOLO/VOC/CSV with \`--format\`), \`openeye watch\` tracks a live camera, and \`openeye serve <model>\` exposes REST, WebSocket and optional gRPC APIs on 127.0.0.1:8000. Source at https://github.com/aw3-technology/openeye.sh. Full docs as one file: ${SITE}/llms-full.txt
 
-- Hosted API: \`https://openeye.sh/v1\` with \`Authorization: Bearer oe_...\` (keys at ${SITE}/dashboard/settings/api-keys). \`GET /v1\` (endpoint index), \`GET /v1/models\` and the OpenAPI 3.1 spec at ${SITE}/openapi.json are public; \`POST /v1/detect\` (RF-DETR Nano, 1 credit; image as multipart field \`file\`, JSON \`image_url\`/\`image_base64\`, or a raw image/jpeg or image/png body), \`POST /v1/describe\` (Qwen2.5-VL scene description, 3 credits; same image input plus an optional \`prompt\`) and \`GET /v1/usage\` need a key; depth and streaming are self-hosted only. CORS is open, but keep keys out of browser code: call it from a server, CLI or agent. CLI: \`openeye api detect <image>\` with \`OPENEYE_API_KEY\`.
-- Remote MCP server: \`https://openeye.sh/mcp\` (Streamable HTTP, header \`Authorization: Bearer oe_...\`) with the hosted tools openeye_api_detect, openeye_api_describe, openeye_api_models (no key needed) and openeye_api_usage; images go in as \`image_url\` or \`image_base64\`. Claude Code: \`claude mcp add --transport http openeye https://openeye.sh/mcp --header "Authorization: Bearer oe_..."\`.
-- Local MCP server: \`openeye-mcp\` (run \`uvx --from "openeye-sh[mcp]" openeye-mcp\`, or \`pipx install "openeye-sh[mcp]"\`; manifest at ${SITE}/.well-known/mcp.json) exposes local tools (openeye_list, openeye_pull, openeye_run, openeye_serve, openeye_health, openeye_bench, openeye_remove, openeye_nebius_stats) and hosted tools (openeye_api_detect, openeye_api_describe, openeye_api_models, openeye_api_usage; need \`OPENEYE_API_KEY\`).
-- Dashboard: ${SITE}/dashboard for API keys, credits, inference history, fleet management and observation memory; connect it to a local \`openeye serve\` at http://localhost:8000 for live inference.
+- Hosted API: \`https://openeye.sh/v1\` with \`Authorization: Bearer oe_...\` (keys at ${SITE}/dashboard/settings/api-keys). \`GET /v1\` (endpoint index), \`GET /v1/models\` and the OpenAPI 3.1 spec at ${SITE}/openapi.json are public; \`POST /v1/detect\` (RF-DETR Nano, Apache 2.0, 1 credit; image as multipart field \`file\`, JSON \`image_url\`/\`image_base64\`, or a raw image/jpeg or image/png body), \`POST /v1/describe\` (Qwen2.5-VL scene description, 3 credits; same image input plus an optional \`prompt\`), and, when \`GET /v1/models\` lists them available (else 503, no charge), \`POST /v1/depth\` (2), \`/v1/segment\` (SAM 2, 4), \`/v1/ocr\` (2), \`/v1/embed\` (CLIP, 1 per input), and \`POST /v1/detect\` with \`model\` (larger RF-DETR sizes) or \`prompt\` (open-vocabulary OWLv2, 3); \`POST /v1/batch\` (up to 32 images, 20% off), \`POST /v1/uploads\` (presigned upload for images over 4 MB; \`image_url\` takes up to 20 MB), an \`Idempotency-Key\` header for charge-once retries, and \`GET /v1/usage\` (per key and per endpoint) need a key; streaming is self-hosted only. Official clients (not yet published): \`sdk/python\` (openeye-client) and \`sdk/typescript\` (@openeye/client). CORS is open, but keep keys out of browser code: call it from a server, CLI or agent. CLI: \`openeye api detect <image>\` with \`OPENEYE_API_KEY\`.
+- Remote MCP server: \`https://openeye.sh/mcp\` (Streamable HTTP, header \`Authorization: Bearer oe_...\`) with the hosted tools openeye_api_detect, openeye_api_describe, openeye_api_depth, openeye_api_segment, openeye_api_ocr, openeye_api_embed (each listed once its model is available), openeye_api_models (no key needed) and openeye_api_usage; images go in as \`image_url\` or \`image_base64\`. Claude Code: \`claude mcp add --transport http openeye https://openeye.sh/mcp --header "Authorization: Bearer oe_..."\`.
+- Local MCP server: \`openeye-mcp\` (run \`uvx --from "openeye-sh[mcp]" openeye-mcp\`, or \`pipx install "openeye-sh[mcp]"\`; manifest at ${SITE}/.well-known/mcp.json) exposes 22 tools: local ones (openeye_list, openeye_pull, openeye_run, openeye_serve, openeye_servers, openeye_stop, openeye_health, openeye_bench, openeye_remove, openeye_nebius_stats, openeye_screenshot_detect, openeye_camera_snapshot, openeye_recall, openeye_memory_stats; images in as image_path, image_url or image_base64, annotate=true returns a PNG) and the eight hosted tools (openeye_api_detect, openeye_api_describe, openeye_api_depth, openeye_api_segment, openeye_api_ocr, openeye_api_embed, openeye_api_models, openeye_api_usage; all but models need \`OPENEYE_API_KEY\`).
+- Dashboard: ${SITE}/dashboard for API keys, credits, inference history, fleet management and observation memory; connect it to a local \`openeye serve\` at http://localhost:8000 for live inference (the Server dialog takes the server's \`--api-key\` if you set one).
 
 ${groups
   .map(
@@ -181,7 +181,7 @@ ${blogPosts.map((p) => `- [${p.title}](${SITE}/blog/${p.slug}): ${p.excerpt}`).j
 
 ## Optional
 
-- [Pricing](${SITE}/pricing): Free open-source CLI plus hosted API plans.
+- [Pricing](${SITE}/pricing): Free open-source CLI and self-hosting; the hosted API is pay per call with credits.
 - [Architecture](${SITE}/architecture): System design, inference pipeline, and fleet management.
 - [Use Cases](${SITE}/use-cases): Robotics, industrial safety, drone navigation, and home automation.
 - [Changelog](${SITE}/changelog): Version history and release notes.

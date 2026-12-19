@@ -52,6 +52,12 @@ _EXTRAS = {
     "sam2": "sam",
     "rfdetr": "rfdetr",
     "smolvla": "smolvla",
+    "yolo26-pose": "yolo",
+    "yolo26-cls": "yolo",
+    "rapidocr": "ocr",
+    "yunet": "face",
+    "clip": "embedding",
+    "grounded-sam2": "grounded-sam",
 }
 
 _DEMO_WARMUP_RUNS = 5

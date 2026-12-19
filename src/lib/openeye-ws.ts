@@ -1,3 +1,4 @@
+import { withServerToken } from "./openeye-client";
 const MAX_RECONNECT_ATTEMPTS = 10;
 const MAX_BACKOFF_MS = 30000;
 
@@ -65,7 +66,7 @@ export class OpenEyeWebSocket {
       return;
     }
     parsed.protocol = parsed.protocol === "https:" ? "wss:" : "ws:";
-    const wsUrl = parsed.origin + this._path;
+    const wsUrl = withServerToken(parsed.origin + this._path);
     this.ws = new WebSocket(wsUrl);
 
     this.ws.onopen = () => {

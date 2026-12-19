@@ -56,7 +56,7 @@ def image(tmp_path):
 @pytest.mark.asyncio
 async def test_detect_posts_image_and_confidence(fake_http, image):
     fake_http.response = httpx.Response(
-        200, json={"model": "yolov8", "objects": [{"label": "cup"}]}
+        200, json={"model": "rfdetr-nano", "objects": [{"label": "cup"}]}
     )
     out = await server.openeye_api_detect(str(image), confidence=0.4)
 
@@ -139,3 +139,55 @@ def test_server_info_reports_openeye_version():
     from openeye_ai.mcp.server import mcp
 
     assert mcp._mcp_server.version == __version__
+
+
+@pytest.mark.asyncio
+async def test_detect_model_and_prompt(fake_http, image):
+    await server.openeye_api_detect(str(image), model="yolo11n", prompt="mug, laptop")
+    assert fake_http.calls[0]["data"] == {
+        "confidence": "0.25",
+        "model": "yolo11n",
+        "prompt": "mug, laptop",
+    }
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    "tool,endpoint", [("openeye_api_depth", "depth"), ("openeye_api_ocr", "ocr")]
+)
+async def test_simple_image_endpoints(fake_http, image, tool, endpoint):
+    await getattr(server, tool)(str(image))
+    call = fake_http.calls[0]
+    assert call["url"] == f"https://openeye.sh/v1/{endpoint}"
+    assert call["files"]["file"][0] == "photo.jpg"
+
+
+@pytest.mark.asyncio
+async def test_segment_sends_json_prompts(fake_http, image):
+    boxes = [{"x": 0.1, "y": 0.1, "w": 0.2, "h": 0.2}]
+    await server.openeye_api_segment(str(image), boxes=boxes)
+    call = fake_http.calls[0]
+    assert call["url"].endswith("/v1/segment")
+    assert json.loads(call["data"]["boxes"]) == boxes
+    assert "points" not in call["data"]
+
+
+@pytest.mark.asyncio
+async def test_embed_texts_only_and_empty(fake_http):
+    await server.openeye_api_embed(texts=["a cat", "a dog"])
+    call = fake_http.calls[0]
+    assert call["url"].endswith("/v1/embed")
+    assert json.loads(call["data"]["texts"]) == ["a cat", "a dog"]
+    assert call["files"] is None
+    assert (await server.openeye_api_embed()).startswith("Error")
+
+
+@pytest.mark.asyncio
+async def test_hosted_upload_is_redacted_when_policy_active(
+    fake_http, image, monkeypatch
+):
+    import openeye_ai.utils.redaction as red
+
+    monkeypatch.setattr(red, "redact_outgoing", lambda payload, *a, **k: b"REDACTED")
+    await server.openeye_api_detect(str(image))
+    assert fake_http.calls[0]["files"]["file"][1] == b"REDACTED"

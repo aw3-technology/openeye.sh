@@ -2,7 +2,28 @@
 title: Governance API
 ---
 
-The governance API provides endpoints for managing safety policies, presets, and audit logs. All endpoints are prefixed with `/governance` and are served by `openeye serve`. The routes and engine come from the backend's `governance` package, so they are only mounted when the server runs from a repo checkout (the openeye-sh wheel doesn't include it); endpoints return 503 if the engine is not initialized.
+The governance API provides endpoints for managing safety policies, presets, and audit logs. All endpoints are prefixed with `/governance` and are served by `openeye serve`. The routes and engine come from the backend's `governance` package, which the openeye-sh wheel bundles (a repo checkout uses backend/src instead); endpoints return 503 if the engine is not initialized.
+
+### Visual redaction policy
+
+The visual_redaction policy type blurs faces and license plates in frames and results before they leave the device: images sent to a hosted VLM, rule webhooks and MQTT payloads. Load the privacy_redaction preset, extend it, or add the policy to your own config:
+
+```yaml
+policies:
+  - name: privacy_blur
+    type: visual_redaction
+    config:
+      targets: [faces, license_plates]
+      labels: []                 # extra detection labels to redact, e.g. screen
+      method: blur               # blur, pixelate or box
+      face_detector: auto        # auto, yunet, haar, heuristic or none
+      plate_detector: ""         # optional hook, "package.module:function"
+      plate_fallback: vehicle_band
+      fail_closed: true          # no face detector available: blur the whole frame
+      redact_local_vlm: false    # also redact frames sent to a local VLM (Ollama, MLX)
+```
+
+Faces are found with OpenCV YuNet (run openeye govern fetch-face-model once to download it), then an OpenCV Haar cascade where the OpenCV build ships one, then the top of each person detection. Plates come from the hook, from detections labelled as plates, or from the lower band of each vehicle box. With no face detector and no person detections, fail_closed blurs the whole frame. openeye serve applies the policy from its governance config; other commands read OPENEYE_GOVERNANCE_CONFIG. The policy evaluates to MODIFY with the settings under modifications.redact_visual.
 
 ### GET /governance/status
 

@@ -26,7 +26,20 @@ _ADAPTER_MAP: dict[str, str] = {
     "onnx_generic": "openeye_ai.adapters.onnx_runtime",
     "yolov8:tensorrt": "openeye_ai.adapters.tensorrt_runtime",
     "tensorrt_generic": "openeye_ai.adapters.tensorrt_runtime",
+    "yolo_pose": "openeye_ai.adapters.yolo_pose",
+    "yolo_cls": "openeye_ai.adapters.yolo_cls",
+    "rapidocr": "openeye_ai.adapters.rapid_ocr",
+    "yunet": "openeye_ai.adapters.yunet",
+    "clip": "openeye_ai.adapters.clip",
+    "grounded_sam2": "openeye_ai.adapters.grounded_sam2",
+    # Bring-your-own weights (openeye pull ./file --as NAME)
+    "ultralytics": "openeye_ai.adapters.ultralytics_generic",
+    "onnx_yolo": "openeye_ai.adapters.onnx_custom",
+    "onnx_classify": "openeye_ai.adapters.onnx_classify",
 }
+
+# Variants built locally from a model's ONNX weights (openeye pull M --variant int8).
+DERIVED_VARIANTS = ("fp16", "int8")
 
 
 def _read_yaml(path: Path) -> dict[str, Any]:
@@ -99,8 +112,13 @@ def get_variant_info(name: str, variant: str) -> dict[str, Any]:
     """
     info = get_model_info(name)
     variants = info.get("variants") or {}
+    if variant not in variants and variant in DERIVED_VARIANTS and is_onnx_model(info):
+        return _derived_variant_info(name, info, variant)
     if variant not in variants:
-        available = ", ".join(variants.keys()) if variants else "none"
+        available = list(variants.keys())
+        if is_onnx_model(info):
+            available += [v for v in DERIVED_VARIANTS if v not in available]
+        available = ", ".join(available) if available else "none"
         raise KeyError(
             f"Unknown variant '{variant}' for model '{name}'. Available: {available}"
         )
@@ -114,6 +132,44 @@ def get_variant_info(name: str, variant: str) -> dict[str, Any]:
     merged.update(variants[variant])
     merged["_variant"] = variant
     return merged
+
+
+def is_onnx_model(info: dict[str, Any]) -> bool:
+    """True when a model's base weights are a single ONNX file we can quantize."""
+    adapter = str(info.get("adapter", ""))
+    filename = str(info.get("filename", ""))
+    return filename.endswith(".onnx") or adapter in {
+        "onnx_generic",
+        "onnx_yolo",
+        "onnx_classify",
+    }
+
+
+def _derived_variant_info(
+    name: str, info: dict[str, Any], variant: str
+) -> dict[str, Any]:
+    """Synthesize registry info for an fp16/int8 variant built from ONNX weights."""
+    import json
+
+    merged = dict(info)
+    merged.pop("variants", None)
+    merged.pop("checksum", None)
+    merged.pop("source", None)
+    merged.update({"derive": variant, "quantization": variant, "_variant": variant})
+    meta_path = variant_dir(name, variant) / "variant.json"
+    if meta_path.exists():
+        try:
+            meta = json.loads(meta_path.read_text(encoding="utf-8"))
+            merged["filename"] = meta.get("filename", merged.get("filename"))
+            if meta.get("size_mb"):
+                merged["size_mb"] = meta["size_mb"]
+        except (OSError, ValueError):
+            pass
+    return merged
+
+
+def variant_dir(name: str, variant: str) -> Path:
+    return MODELS_DIR / name / f".variant-{variant}"
 
 
 def is_variant_downloaded(name: str, variant: str) -> bool:
@@ -188,3 +244,33 @@ def add_model_to_registry(key: str, entry: dict[str, Any]) -> None:
     user = load_user_registry()
     user["models"][key] = entry
     save_user_registry(user)
+
+
+def is_user_model(name: str) -> bool:
+    """True if the model lives in the user catalog (~/.openeye/custom_models.yaml)."""
+    return name in load_user_registry()["models"]
+
+
+def is_builtin_model(name: str) -> bool:
+    return name in (_read_yaml(_REGISTRY_PATH).get("models") or {})
+
+
+def upsert_user_model(key: str, entry: dict[str, Any]) -> None:
+    """Add or replace a model in the user catalog (imported weights, bundles)."""
+    if is_builtin_model(key):
+        raise ValueError(
+            f"'{key}' is a built-in model name; pick another name with --as."
+        )
+    user = load_user_registry()
+    user["models"][key] = entry
+    save_user_registry(user)
+
+
+def remove_user_model(key: str) -> bool:
+    """Drop a model from the user catalog. Returns True if it was there."""
+    user = load_user_registry()
+    if key not in user["models"]:
+        return False
+    del user["models"][key]
+    save_user_registry(user)
+    return True

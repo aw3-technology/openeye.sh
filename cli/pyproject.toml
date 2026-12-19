@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "openeye-sh"
-version = "0.3.2"
+version = "0.4.0"
 description = "Ollama for vision AI models — pull, run, and serve computer-vision models from your terminal."
 readme = "README.md"
 license = "MIT"
@@ -39,20 +39,33 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
-yolo = ["ultralytics>=8.2"]
+yolo = ["ultralytics>=8.4"]  # 8.4 adds YOLO26 (yolo26, yolo26-pose, yolo26-cls)
 depth = ["transformers>=4.40", "torch>=2.0", "accelerate"]
 grounding = ["transformers>=4.40", "torch>=2.0", "accelerate"]
 onnx = ["onnxruntime>=1.17"]
 onnx-gpu = ["onnxruntime-gpu>=1.17"]
 tensorrt = ["tensorrt>=10.0", "onnxruntime-gpu>=1.17"]
+# DirectML ONNX provider (Windows GPUs: AMD/Intel/NVIDIA), picked automatically
+onnx-directml = ["onnxruntime-directml>=1.17; sys_platform == 'win32'"]
+# int8/fp16 variants of ONNX models (openeye pull MODEL --variant int8)
+quantize = ["onnxruntime>=1.17", "onnx>=1.15"]
+# --backend coreml for Ultralytics models (exports .mlpackage; macOS only)
+coreml = ["coremltools>=7.0; sys_platform == 'darwin'", "ultralytics>=8.2"]
 sam = ["sam2>=1.0", "torch>=2.0"]
 rfdetr = ["rfdetr>=1.0"]
 smolvla = ["lerobot>=0.1", "torch>=2.0"]
 vlm = ["openai>=1.0"]
 cloud = ["boto3>=1.34", "google-cloud-storage>=2.14"]
-all = ["openeye-sh[yolo,depth,grounding,vlm]", "opencv-python>=4.9"]
+all = ["openeye-sh[yolo,depth,grounding,vlm,grpc]", "opencv-python>=4.9"]
 camera = ["opencv-python>=4.9"]
+screen = ["mss>=9.0"]  # openeye_screenshot_detect; falls back to Pillow/screencapture
+grpc = ["grpcio>=1.60", "protobuf>=4.25"]  # openeye serve --grpc-port
 mcp = ["mcp[cli]>=1.2.0,<2"]  # 2.x renamed FastMCP; server.py targets 1.x
+ocr = ["rapidocr>=3.0", "onnxruntime>=1.17"]
+face = ["opencv-python>=4.8"]
+embedding = ["transformers>=4.40", "torch>=2.0", "accelerate"]
+grounded-sam = ["transformers>=4.56", "torch>=2.0", "accelerate"]  # 4.56 adds Sam2Model
+mqtt = ["paho-mqtt>=1.6"]  # MQTT connector and rule actions
 
 [dependency-groups]
 dev = [

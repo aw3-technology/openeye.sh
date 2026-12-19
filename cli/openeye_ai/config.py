@@ -2,12 +2,16 @@
 
 from __future__ import annotations
 
+import os
 from pathlib import Path
 from typing import Any
 
 import yaml
 
-OPENEYE_HOME = Path.home() / ".openeye"
+# OPENEYE_HOME (env) relocates all local state, e.g. for tests or sandboxes.
+OPENEYE_HOME = Path(
+    os.path.expanduser(os.environ.get("OPENEYE_HOME", "").strip() or "~/.openeye")
+)
 MODELS_DIR = OPENEYE_HOME / "models"
 REGISTRY_FILENAME = "models.yaml"
 CONFIG_PATH = OPENEYE_HOME / "config.yaml"

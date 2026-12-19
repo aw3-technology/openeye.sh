@@ -26,7 +26,13 @@ docker run --rm openeye list
 ### Start the server
 
 ```bash
-docker run --rm -p 8000:8000 openeye serve yolov8
+docker run --rm -p 8000:8000 openeye serve yolov8 --host 0.0.0.0
+```
+
+`openeye serve` binds `127.0.0.1` by default, which isn't reachable through `-p` from outside the container, so pass `--host 0.0.0.0` whenever you give your own `serve` arguments. (The image's default command already does.) Add an API key when the port is reachable by others:
+
+```bash
+docker run --rm -p 8000:8000 -e OPENEYE_SERVER_API_KEY=change-me openeye serve yolov8 --host 0.0.0.0
 ```
 
 ### Run inference on a file
@@ -44,13 +50,13 @@ The container includes a built-in health check that polls `/health` every 30 sec
 ### Custom port
 
 ```bash
-docker run --rm -p 9000:9000 openeye serve yolov8 --port 9000
+docker run --rm -p 9000:9000 openeye serve yolov8 --host 0.0.0.0 --port 9000
 ```
 
 ### GPU support
 
 ```bash
-docker run --rm --gpus all -p 8000:8000 openeye serve yolov8
+docker run --rm --gpus all -p 8000:8000 openeye serve yolov8 --host 0.0.0.0
 ```
 
 Requires the NVIDIA Container Toolkit.

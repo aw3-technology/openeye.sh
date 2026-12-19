@@ -70,6 +70,17 @@ Query the observation memory store with structured filters.
 
 All fields are optional (`time_range` takes values like `last_1h` or `last_24h`). The response is a `RecallResult` with an `observations` list.
 
+### POST /agent/ask
+
+Answer a natural-language question about memory, the same as `openeye agent recall --server`: "when was the red mug last seen?", time phrases ("in the last hour", "yesterday"), or similarity search.
+
+**Request body:**
+```json
+{"question": "when was the red mug last seen?", "limit": 5}
+```
+
+`query` works in place of `question`.
+
 ### GET /agent/demo/stream
 
 SSE stream of scripted demo data for frontend development without a running backend. Streams 10 pre-built ticks simulating a workspace safety monitoring scenario.

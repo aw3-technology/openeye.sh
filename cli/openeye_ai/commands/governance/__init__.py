@@ -21,6 +21,7 @@ from openeye_ai.commands.governance.policy_commands import (
     status,
     validate,
 )
+from openeye_ai.commands.governance.redact_commands import fetch_face_model, redact
 
 # Make the backend governance package importable (checkout or bundled copy).
 ensure_governance_importable()
@@ -46,3 +47,7 @@ govern_app.command("violations")(violations)
 
 # ── Init command ─────────────────────────────────────────────────────
 govern_app.command("init")(init)
+
+# ── Visual redaction ─────────────────────────────────────────────────
+govern_app.command("redact")(redact)
+govern_app.command("fetch-face-model")(fetch_face_model)

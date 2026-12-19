@@ -44,8 +44,18 @@ def main(
         callback=version_callback,
         is_eager=True,
     ),
+    offline: bool = typer.Option(
+        False,
+        "--offline",
+        help="Never use the network (same as OPENEYE_OFFLINE=1).",
+    ),
 ) -> None:
     """OpenEye — Ollama for vision AI models."""
+    from openeye_ai.utils.offline import apply_offline_env, set_offline
+
+    if offline:
+        set_offline()
+    apply_offline_env()
     ensure_dirs()
 
 
@@ -66,6 +76,20 @@ app.command()(remove)
 app.command("add-model")(add_model)
 app.command("register-adapter")(register_adapter)
 app.command("update-registry")(update_registry)
+
+# `openeye models info|list|pull|remove` and air-gapped bundles
+from openeye_ai.commands.models_bundle import pack as pack_models
+from openeye_ai.commands.models_bundle import unpack as unpack_models
+from openeye_ai.commands.models_info import models_info
+
+models_app = typer.Typer(help="Inspect and manage models.", no_args_is_help=True)
+models_app.command("info")(models_info)
+models_app.command("list")(list_models)
+models_app.command("pull")(pull)
+models_app.command("remove")(remove)
+app.add_typer(models_app, name="models")
+app.command("pack")(pack_models)
+app.command("unpack")(unpack_models)
 
 # ── Inference commands ────────────────────────────────────────────────
 
@@ -138,3 +162,15 @@ app.command("server-config-set")(server_config_set)
 from openeye_ai.commands.docs import docs
 
 app.command("docs")(docs)
+
+# ── Doctor command ───────────────────────────────────────────────
+
+from openeye_ai.commands.doctor import doctor
+
+app.command("doctor")(doctor)
+
+# ── Rules (triggers & actions) ───────────────────────────────────
+
+from openeye_ai.commands.rules_cli import rules_app
+
+app.add_typer(rules_app, name="rules")

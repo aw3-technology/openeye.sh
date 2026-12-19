@@ -4,6 +4,7 @@
  */
 
 import { BaseApiClient } from "./base-api-client";
+import { serverAuthHeaders } from "./openeye-client";
 import type {
   ModelRegistryEntry,
   ABTestResult,
@@ -19,6 +20,10 @@ import type {
 } from "@/types/mlops";
 
 export class MLOpsClient extends BaseApiClient {
+  protected defaultHeaders(): Record<string, string> {
+    return serverAuthHeaders();
+  }
+
   // ── Registry ─────────────────────────────────────────────────
 
   async listModels(): Promise<ModelRegistryEntry[]> {

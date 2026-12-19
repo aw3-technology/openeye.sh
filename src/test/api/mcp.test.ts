@@ -76,6 +76,38 @@ describe("remote MCP server", () => {
     expect(res.json.result.tools.map((t: { name: string }) => t.name)).toEqual([
       "openeye_api_detect",
       "openeye_api_describe",
+      // OCR falls back to the vision-language model when there's no GPU host.
+      "openeye_api_ocr",
+      "openeye_api_models",
+      "openeye_api_usage",
+    ]);
+  });
+
+  it("lists depth, segment and embed once the GPU host is configured", async () => {
+    vi.stubEnv("OPENROUTER_API_KEY", "");
+    vi.stubEnv("OPENEYE_GPU_URL", "https://gpu.example.com");
+    vi.stubEnv("OPENEYE_GPU_TOKEN", "t");
+    const res = await call(rpc(2, "tools/list"));
+    vi.unstubAllEnvs();
+    expect(res.json.result.tools.map((t: { name: string }) => t.name)).toEqual([
+      "openeye_api_detect",
+      "openeye_api_depth",
+      "openeye_api_segment",
+      "openeye_api_ocr",
+      "openeye_api_embed",
+      "openeye_api_models",
+      "openeye_api_usage",
+    ]);
+  });
+
+  it("lists only detection, models and usage with nothing extra configured", async () => {
+    vi.stubEnv("OPENROUTER_API_KEY", "");
+    vi.stubEnv("OPENEYE_GPU_URL", "");
+    vi.stubEnv("OPENEYE_MODEL_BASE_URL", "");
+    const res = await call(rpc(2, "tools/list"));
+    vi.unstubAllEnvs();
+    expect(res.json.result.tools.map((t: { name: string }) => t.name)).toEqual([
+      "openeye_api_detect",
       "openeye_api_models",
       "openeye_api_usage",
     ]);

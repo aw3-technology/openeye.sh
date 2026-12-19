@@ -36,7 +36,7 @@ export interface LandingPage {
 }
 
 const LOCAL_MCP_TOOLS =
-  "`openeye_list`, `openeye_pull`, `openeye_run`, `openeye_serve`, `openeye_health`, `openeye_bench`, `openeye_remove`";
+  "`openeye_list`, `openeye_pull`, `openeye_run`, `openeye_serve`, `openeye_servers`, `openeye_stop`, `openeye_health`, `openeye_bench`, `openeye_remove`, `openeye_nebius_stats`, `openeye_screenshot_detect`, `openeye_camera_snapshot`, `openeye_recall`, `openeye_memory_stats`";
 
 export const landingPages: LandingPage[] = [
   {
@@ -88,7 +88,7 @@ export const landingPages: LandingPage[] = [
           },
           {
             type: "p",
-            text: `Local tools: ${LOCAL_MCP_TOOLS}. Ask "pull yolov8 and tell me how many people are in ~/Pictures/team.jpg" and the agent calls \`openeye_pull\` then \`openeye_run\`. Add \`OPENEYE_API_KEY\` to the server's env to also get the hosted \`openeye_api_*\` tools. Full setup and troubleshooting: [Claude skill and MCP docs](/docs/claude-skill).`,
+            text: `Local tools: ${LOCAL_MCP_TOOLS}. Ask "pull yolov8 and tell me how many people are in ~/Pictures/team.jpg" and the agent calls \`openeye_pull\` then \`openeye_run\`. The server also has eight hosted \`openeye_api_*\` tools (detect, describe, depth, segment, OCR, embed, models, usage); add \`OPENEYE_API_KEY\` to the server's env to use them. Full setup and troubleshooting: [Claude skill and MCP docs](/docs/claude-skill).`,
           },
         ],
       },
@@ -97,7 +97,7 @@ export const landingPages: LandingPage[] = [
         blocks: [
           {
             type: "p",
-            text: "Clients that support remote servers can connect to `https://openeye.sh/mcp` (Streamable HTTP) with an API key header. It exposes `openeye_api_detect` (RF-DETR Nano, 1 credit), `openeye_api_describe` (Qwen2.5-VL scene description, 3 credits), `openeye_api_models` (no key needed) and `openeye_api_usage`. Because it can't read your disk, images go in as `image_url` or `image_base64`.",
+            text: "Clients that support remote servers can connect to `https://openeye.sh/mcp` (Streamable HTTP) with an API key header. It exposes `openeye_api_detect` (RF-DETR Nano, 1 credit; open-vocabulary with a prompt, 3), `openeye_api_describe` (Qwen2.5-VL scene description, 3 credits), `openeye_api_models` (no key needed) and `openeye_api_usage`, plus `openeye_api_depth` (2), `openeye_api_segment` (4), `openeye_api_ocr` (2) and `openeye_api_embed` (1 per input) once their models are available on the hosted API (`tools/list` only offers what can run). Because it can't read your disk, images go in as `image_url` or `image_base64`.",
           },
           {
             type: "code",
@@ -131,7 +131,7 @@ export const landingPages: LandingPage[] = [
             rows: [
               ["Install", "pipx install \"openeye-sh[mcp]\"", "None"],
               ["Cost", "Free, your hardware", "Credits per call"],
-              ["Models", "YOLOv8, YOLO26, RF-DETR, Grounding DINO, Depth Anything V2, SAM 2, SmolVLA", "RF-DETR Nano detection, Qwen2.5-VL description"],
+              ["Models", "YOLOv8, YOLO26 (detect, pose, classify), RF-DETR, Grounding DINO, Grounded SAM 2, SAM 2, Depth Anything V2, RapidOCR, YuNet, CLIP, SmolVLA, or your own weights", "RF-DETR detection and Qwen2.5-VL description; depth, segmentation, OCR, embeddings and open-vocabulary detection as configured"],
               ["Images", "Paths on your disk", "image_url or image_base64"],
               ["Transport", "stdio", "Streamable HTTP"],
               ["Best for", "Coding agents on your laptop, private images", "Hosted agents, no Python environment"],
@@ -193,7 +193,7 @@ export const landingPages: LandingPage[] = [
       },
       {
         q: "Is the MCP server free?",
-        a: "The local server and every local model are free and MIT licensed. The hosted tools cost credits: 1 per detection, 3 per description.",
+        a: "The local server and every local model are free and MIT licensed. The hosted tools cost credits: 1 per detection (3 with a text prompt), 2 for depth or OCR, 3 per description, 4 per segmentation and 1 per embedded input.",
       },
       {
         q: "Where is it listed?",
@@ -223,7 +223,7 @@ export const landingPages: LandingPage[] = [
         blocks: [
           {
             type: "p",
-            text: "OpenEye needs Python 3.12 or later. Install it with pipx and add an extra for each model family you want: `yolo` (YOLOv8, YOLO26), `rfdetr`, `grounding`, `depth`, `sam`, `smolvla`, plus `camera` for live webcams and `mcp` for the MCP server.",
+            text: "OpenEye needs Python 3.12 or later. Install it with pipx and add an extra for each model family you want: `yolo` (YOLOv8, YOLO26 detect/pose/classify), `rfdetr`, `grounding`, `depth`, `sam`, `grounded-sam`, `ocr`, `face`, `embedding`, `smolvla`, plus `camera` for live webcams and `mcp` for the MCP server.",
           },
           { type: "code", code: 'pipx install "openeye-sh[yolo,depth]"' },
         ],
@@ -236,7 +236,8 @@ export const landingPages: LandingPage[] = [
             code: `openeye pull yolov8                 # download weights to ~/.openeye/models/
 openeye run yolov8 photo.jpg        # JSON on stdout
 openeye run yolov8 ./frames         # a folder -> JSON array
-openeye serve yolov8                # REST + WebSocket on :8000`,
+openeye run yolov8 clip.mp4 --track # video, with track IDs
+openeye serve yolov8                # REST + WebSocket on 127.0.0.1:8000`,
           },
           {
             type: "p",
@@ -248,6 +249,8 @@ openeye serve yolov8                # REST + WebSocket on :8000`,
             code: `openeye run yolov8 photo.jpg | jq '.objects[].label'
 openeye run yolov8 photo.jpg | openeye run depth-anything -
 openeye run grounding-dino shelf.jpg --prompt "cereal box . price tag"
+openeye run grounding-dino+sam2 shelf.jpg --prompt "price tag"   # chain: boxes -> masks
+openeye run yolov8 ./frames --format coco -o labels.json         # export a dataset
 openeye run sam2 photo.jpg --visualize        # writes photo_masks.png`,
           },
         ],
@@ -260,12 +263,18 @@ openeye run sam2 photo.jpg --visualize        # writes photo_masks.png`,
             columns: ["Model", "CLI id", "Task", "Weights", "Hardware"],
             rows: [
               ["[YOLOv8](/models/yolov8)", "yolov8", "Object detection (80 COCO classes)", "~6 MB", "CPU, CUDA, Apple Silicon"],
-              ["[YOLO26](/models/yolo26)", "yolo26", "Object detection (ships YOLO11n weights today)", "~5 MB", "CPU, CUDA, Apple Silicon"],
+              ["[YOLO26](/models/yolo26)", "yolo26", "Object detection (80 COCO classes)", "~6 MB", "CPU, CUDA, Apple Silicon"],
               ["[RF-DETR](/models/rfdetr)", "rfdetr", "Transformer detection, no NMS", "~120 MB", "CPU, CUDA"],
               ["[Grounding DINO](/models/grounding-dino)", "grounding-dino", "Open-vocabulary detection from text", "~341 MB", "CPU, CUDA"],
               ["[Depth Anything V2](/models/depth-anything)", "depth-anything", "Monocular depth", "~98 MB", "CPU, CUDA, Apple Silicon"],
               ["[SAM 2](/models/sam2)", "sam2", "Segment anything (automatic masks)", "~150 MB", "CPU, CUDA, Apple Silicon"],
               ["[SmolVLA](/models/smolvla)", "smolvla", "Vision-language-action", "~500 MB", "CPU, CUDA"],
+              ["[YOLO26 Pose](/models/yolo26-pose)", "yolo26-pose", "Pose estimation (17 keypoints)", "~8 MB", "CPU, CUDA, Apple Silicon"],
+              ["[YOLO26 Classify](/models/yolo26-cls)", "yolo26-cls", "Image classification (ImageNet)", "~6 MB", "CPU, CUDA, Apple Silicon"],
+              ["[RapidOCR](/models/rapidocr)", "rapidocr", "OCR: text with boxes", "~32 MB", "CPU"],
+              ["[YuNet Face](/models/yunet)", "yunet", "Face detection, optional blur", "<1 MB", "CPU"],
+              ["[CLIP ViT-B/32](/models/clip)", "clip", "Image embeddings, zero-shot labels", "~605 MB", "CPU, CUDA, Apple Silicon"],
+              ["[Grounded SAM 2](/models/grounded-sam2)", "grounded-sam2", "Text-prompted segmentation", "~845 MB", "CPU, CUDA"],
             ],
           },
         ],
@@ -276,11 +285,12 @@ openeye run sam2 photo.jpg --visualize        # writes photo_masks.png`,
           {
             type: "list",
             items: [
-              "`openeye watch --models yolov8` shows live camera detections in the terminal; `--safety` adds danger and caution zones. See [openeye watch](/docs/cli-watch).",
+              "`openeye watch --models yolov8` shows live camera detections in the terminal; `--track`, `--zone` and `--line` count objects entering zones or crossing lines, `--rules` fires webhooks, Slack or MQTT, and `--safety` adds danger and caution zones. See [openeye watch](/docs/cli-watch).",
+              "`openeye pull ./best.pt --as mymodel` imports your own weights (or `hf:org/repo:file`), and `openeye pack` / `openeye unpack` move models to air-gapped machines; `--offline` never touches the network.",
               "`openeye bench <model>` reports mean, median, P95 latency and FPS on your hardware. See [openeye bench](/docs/cli-bench).",
               "`openeye serve` exposes [REST endpoints](/docs/rest-endpoints) and [WebSocket streaming](/docs/ws-protocol), and the [dashboard](/dashboard) can connect to it.",
               "`openeye-mcp` lets AI agents call the same models over MCP. See the [MCP server for vision](/mcp-server-for-vision).",
-              "`openeye api detect` calls the [hosted object detection API](/object-detection-api) when you don't want to run models locally.",
+              "`openeye api detect` calls the [hosted object detection API](/object-detection-api) when you don't want to run models locally, and `openeye doctor` checks your install, GPU, camera, models and MCP setup.",
             ],
           },
         ],
@@ -320,7 +330,7 @@ curl -X POST http://localhost:8000/predict -F "file=@photo.jpg"`,
         blocks: [
           {
             type: "p",
-            text: "Weights are downloaded once to `~/.openeye/models/` and loaded from there. The small detectors (YOLOv8 and YOLO26 nano) are a few megabytes and comfortable on a laptop CPU; Grounding DINO, SAM 2 and SmolVLA are hundreds of megabytes and benefit from a GPU. Rather than trusting someone else's numbers, run `openeye bench <model>` on your own machine: it reports mean, median, standard deviation, min, max and P95 latency, FPS, and the hardware it ran on. YOLOv8 also has a quantized int8 ONNX variant (`--variant quantized`) for CPU-only devices.",
+            text: "Weights are downloaded once to `~/.openeye/models/` (or `$OPENEYE_HOME/models/`) and loaded from there. `--device` picks cpu, cuda or mps, and `--backend coreml` runs YOLO through Core ML on a Mac. The small detectors (YOLOv8 and YOLO26 nano) are a few megabytes and comfortable on a laptop CPU; Grounding DINO, SAM 2 and SmolVLA are hundreds of megabytes and benefit from a GPU. Rather than trusting someone else's numbers, run `openeye bench <model>` on your own machine: it reports mean, median, standard deviation, min, max and P95 latency, FPS, and the hardware it ran on. YOLOv8 also has a quantized int8 ONNX variant (`--variant quantized`) for CPU-only devices.",
           },
         ],
       },
@@ -341,7 +351,7 @@ curl -X POST http://localhost:8000/predict -F "file=@photo.jpg"`,
       },
       {
         q: "Does it need a GPU?",
-        a: "No. Every model runs on a CPU. NVIDIA CUDA is used when available, and YOLOv8, YOLO26, Depth Anything V2 and SAM 2 also use Apple Silicon (MPS).",
+        a: "No. Every model runs on a CPU. NVIDIA CUDA is used when available, and YOLOv8, YOLO26, Depth Anything V2, SAM 2 and CLIP also use Apple Silicon (MPS).",
       },
       {
         q: "What operating systems are supported?",
@@ -378,7 +388,7 @@ curl -X POST http://localhost:8000/predict -F "file=@photo.jpg"`,
             columns: ["", "OpenEye", "Ollama (vision)", "Roboflow Inference", "Ultralytics CLI"],
             rows: [
               ["Main job", "Run CV models locally for agents and robots", "Run LLMs and VLMs locally", "Serve CV models and workflows", "Train and run YOLO models"],
-              ["Model types", "Detection, open-vocabulary detection, segmentation, depth, VLA", "Vision-language models (e.g. LLaVA, Llama 3.2 Vision, Qwen2.5-VL, Gemma 3)", "Many CV models, including Roboflow-trained ones", "Ultralytics YOLO family"],
+              ["Model types", "Detection, open-vocabulary detection, segmentation, depth, pose, classification, OCR, faces, embeddings, VLA", "Vision-language models (e.g. LLaVA, Llama 3.2 Vision, Qwen2.5-VL, Gemma 3)", "Many CV models, including Roboflow-trained ones", "Ultralytics YOLO family"],
               ["Output", "JSON: boxes, masks, depth maps, actions", "Generated text", "JSON predictions", "Predictions and annotated files"],
               ["Interface", "CLI, REST, WebSocket, MCP", "CLI and REST API", "Python SDK and HTTP server", "CLI and Python"],
               ["Training", "No (uses pretrained weights)", "No", "Via the Roboflow platform", "Yes"],
@@ -520,14 +530,21 @@ curl -X POST http://localhost:8000/predict -F "file=@photo.jpg"`,
             rows: [
               ["POST /v1/detect", "RF-DETR Nano object detection, 80 COCO classes", "1 credit"],
               ["POST /v1/describe", "Scene description or visual Q&A with Qwen2.5-VL", "3 credits"],
-              ["GET /v1/models", "Hosted models and their credit costs (public)", "Free"],
-              ["GET /v1/usage", "Your calls and credits used per day", "Free"],
+              ["POST /v1/detect + prompt", "Open-vocabulary detection with OWLv2 (when available)", "3 credits"],
+              ["POST /v1/depth", "Depth Anything V2 depth map (when available)", "2 credits"],
+              ["POST /v1/segment", "SAM 2 masks from boxes or points (when available)", "4 credits"],
+              ["POST /v1/ocr", "RapidOCR text lines with boxes (when available)", "2 credits"],
+              ["POST /v1/embed", "CLIP image and text embeddings (when available)", "1 credit per input"],
+              ["POST /v1/batch", "One task over up to 32 images", "20% off"],
+              ["POST /v1/uploads", "Presigned upload for images over 4 MB", "Free"],
+              ["GET /v1/models", "Hosted models, credit costs and availability (public)", "Free"],
+              ["GET /v1/usage", "Your calls and credits by endpoint, key and day", "Free"],
               ["GET /openapi.json", "OpenAPI 3.1 spec (public)", "Free"],
             ],
           },
           {
             type: "p",
-            text: "Authenticate with `Authorization: Bearer oe_...`; create keys under [Dashboard → Settings → API keys](/dashboard/settings/api-keys) and buy credits under Credits. Each key allows 60 billed requests per minute, and calls that fail aren't charged. Depth, segmentation and streaming are self-hosted only, via the [CLI](/computer-vision-cli).",
+            text: "Authenticate with `Authorization: Bearer oe_...`; create keys under [Dashboard → Settings → API keys](/dashboard/settings/api-keys) and buy credits under Credits. Each key allows 60 billed requests per minute, calls that fail aren't charged, and an `Idempotency-Key` header makes retries safe. The \"when available\" endpoints run once their model is configured on the hosted API: `GET /v1/models` shows `available: true`, and until then they answer 503 without charging. Streaming is self-hosted only, via the [CLI](/computer-vision-cli).",
           },
         ],
       },
@@ -672,11 +689,11 @@ console.log(data.objects.map((o) => o.label));`,
     faq: [
       {
         q: "How much does the object detection API cost?",
-        a: "1 credit per detection call and 3 credits per description call. Credits are bought in the dashboard; failed calls aren't charged. See the pricing page for current packs.",
+        a: "1 credit per detection call (3 with a text prompt) and 3 credits per description call; depth and OCR cost 2, segmentation 4 and embeddings 1 per input. /v1/batch takes 20% off. Credits are bought in the dashboard; failed calls aren't charged. See the pricing page for current packs.",
       },
       {
         q: "What objects can it detect?",
-        a: "The 80 COCO classes that RF-DETR Nano is trained on, such as person, car, bicycle, dog, chair, laptop and cup. For arbitrary objects, self-host Grounding DINO with the OpenEye CLI.",
+        a: "The 80 COCO classes that RF-DETR Nano is trained on, such as person, car, bicycle, dog, chair, laptop and cup. For arbitrary objects, pass a `prompt` (open-vocabulary detection, 3 credits, when GET /v1/models lists owlv2 as available) or self-host Grounding DINO with the OpenEye CLI.",
       },
       {
         q: "Can I call it from the browser?",
@@ -684,7 +701,7 @@ console.log(data.objects.map((o) => o.label));`,
       },
       {
         q: "What are the rate limits?",
-        a: "60 billed requests per minute per API key, over a sliding window. GET /v1/models and GET /v1/usage aren't rate limited.",
+        a: "60 billed requests per minute per API key, over a sliding window. GET /v1/models, GET /v1/usage and POST /v1/uploads aren't rate limited.",
       },
     ],
     related: [

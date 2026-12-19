@@ -10,6 +10,14 @@ import pytest
 from openeye_ai.adapters.base import ModelAdapter
 from PIL import Image
 
+# Adapters probe torch for device selection (openeye_ai.utils.device). Import it
+# once up front: a first import inside a test's patch.dict(sys.modules, ...)
+# would be rolled back on exit, and torch can't be initialised twice.
+try:
+    import torch  # noqa: F401
+except ImportError:
+    pass
+
 # ── Shared test helpers ──────────────────────────────────────────────
 
 
@@ -221,6 +229,8 @@ def tmp_openeye_home(tmp_path, monkeypatch):
     models = home / "models"
     monkeypatch.setattr("openeye_ai.config.OPENEYE_HOME", home)
     monkeypatch.setattr("openeye_ai.config.MODELS_DIR", models)
+    # registry binds MODELS_DIR at import; keep is_downloaded() off the real home
+    monkeypatch.setattr("openeye_ai.registry.MODELS_DIR", models)
     monkeypatch.setattr("openeye_ai.config.CONFIG_PATH", home / "config.yaml")
     monkeypatch.setattr(
         "openeye_ai.registry.USER_REGISTRY_PATH", home / "custom_models.yaml"
@@ -360,3 +370,23 @@ def _seed_registry(tmp_openeye_home, model_file):
             file_path=str(model_file),
         )
     )
+
+
+@pytest.fixture(autouse=True)
+def _isolate_memory_and_redaction(tmp_openeye_home, monkeypatch):
+    """Keep the memory DB and governance redaction state out of the real home dir.
+
+    ObservationMemoryStore() with no path resolves <OPENEYE_HOME>/memory at use
+    time, which tmp_openeye_home already redirects; the env overrides are
+    cleared so a developer's shell settings can't leak in.
+    """
+    monkeypatch.delenv("OPENEYE_MEMORY_DB", raising=False)
+    monkeypatch.delenv("OPENEYE_GOVERNANCE_CONFIG", raising=False)
+    monkeypatch.delenv("OPENEYE_VLM_PROVIDER", raising=False)
+    yield
+    try:
+        from openeye_ai.utils.redaction import set_active_engine
+
+        set_active_engine(None)
+    except Exception:
+        pass

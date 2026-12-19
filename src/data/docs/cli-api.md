@@ -14,7 +14,7 @@ export OPENEYE_API_KEY=oe_your_key_here
 |---------|-------------|---------------|
 | api detect IMAGE | Object detection (1 credit) | Live |
 | api describe IMAGE | VLM scene description (3 credits) | Live |
-| api depth IMAGE | Depth estimation (2 credits) | 501, self-hosted only |
+| api depth IMAGE | Depth estimation (2 credits) | When GET /v1/models lists depth-anything-v2 as available (503 and no charge until then) |
 | api models | List hosted models and credit costs | Live |
 | api usage | Show credit balance and usage stats | Live |
 
@@ -25,6 +25,10 @@ openeye api detect photo.jpg
 openeye api detect photo.jpg --confidence 0.5
 openeye api detect photo.jpg --pretty
 openeye api describe photo.jpg --prompt "what hazards are present?"
+openeye api detect photo.jpg --prompt "hard hat, vest"
+openeye api segment photo.jpg --boxes '[{"x":0.1,"y":0.1,"w":0.3,"h":0.4}]'
+openeye api ocr receipt.jpg
+openeye api embed photo.jpg --text "a forklift" --text "a person"
 openeye api models
 openeye api usage --days 7
 ```
@@ -44,6 +48,8 @@ openeye api detect prints the number of objects and credits used, then one line 
 | all | --server, -s <url> | $OPENEYE_API_URL or https://openeye.sh | API base URL (/v1 is appended) |
 
 Note that -p means --pretty on detect but --prompt on describe.
+
+The CLI covers detect, describe, depth, models and usage. The hosted API also has /v1/segment, /v1/ocr, /v1/embed, /v1/batch and /v1/uploads, and detect accepts model and prompt fields; use those through the REST API, the SDKs, or the MCP tools (openeye_api_segment, openeye_api_ocr, openeye_api_embed).
 
 ### Errors
 

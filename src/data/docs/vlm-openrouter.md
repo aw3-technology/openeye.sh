@@ -80,6 +80,10 @@ The VLM demo uses the same OpenRouter provider as the live pipeline. In producti
 
 The `vlm-demo` command isolates step 2 for testing and prompt iteration.
 
+### Local VLMs
+
+openeye serve and openeye agent run can use a local VLM instead, with no API key: --vlm-provider ollama (http://localhost:11434), llamacpp (http://localhost:8080) or mlx (in-process on Apple silicon, pip install mlx-vlm). See openeye agent. vlm-demo itself always uses OpenRouter.
+
 ### API Details
 
 Requests use the OpenAI-compatible chat completions endpoint at `https://openrouter.ai/api/v1`. Images are resized to max 1024px and sent as base64 JPEG with `detail: "low"` to keep payloads small. Required headers:

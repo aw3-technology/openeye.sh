@@ -9,7 +9,7 @@ The same `/v1` contract is also served by a local `openeye serve <model>` (`http
 Inference and usage endpoints accept an API key via either header:
 
 - `Authorization: Bearer oe_xxx`
-- `X-API-Key: oe_xxx`
+- `X-API-Key: oe_xxx` (hosted: only when no `Authorization` header is sent)
 
 Create keys at https://openeye.sh/dashboard/settings/api-keys. A key is shown once; only its SHA-256 hash is stored.
 
@@ -25,43 +25,69 @@ Default 60 requests per 60-second window per API key (set per key). Headers:
 
 ## Inference Endpoints
 
+Every image endpoint takes the image as a multipart field `file`, a JSON body with `image_url` (public http(s), up to 20 MB), `image_base64` or `upload_id`, or a raw `image/jpeg` / `image/png` body. JPEG or PNG, under 4 MB when sent in the request, at most 25 megapixels.
+
+Hosted models run only where a provider is configured (ONNX weights in the function, a GPU host, or OpenRouter for the VLM). `GET /v1/models` shows `available` for each model; an endpoint whose model isn't available answers **503 without charging**.
+
 ### POST /v1/detect
 
-Object detection with YOLOv8n (80 COCO classes), CPU.
-
-**Request**: `multipart/form-data`
+Object detection, YOLOv8n (80 COCO classes) by default.
 
 | Field | Type | Default | Description |
 |---|---|---|---|
-| `file` | file | (required) | JPEG or PNG, under 4 MB, at most 25 megapixels |
-| `confidence` | float | 0.25 | Minimum confidence (0.0-1.0). Form field or query parameter |
+| `file` / `image_url` / `image_base64` / `upload_id` | | (required) | The image |
+| `confidence` | float | 0.25 | Minimum confidence (0.0-1.0). Form/JSON field or query parameter |
+| `model` | string | `yolov8n` | Any detection model in `/v1/models`: `yolov8n`, `yolov8s`, `yolov8m`, `yolo11n`, `yolo11s`, `yolo11m` (`yolov8` is an alias of `yolov8n`) |
+| `prompt` | string | — | Comma-separated things to find (e.g. `red car, dog`): open-vocabulary detection with OWLv2 |
 
-**Cost**: 1 credit
+**Cost**: 1 credit; 3 with `prompt`.
 
 ### POST /v1/describe
 
-Scene description with a vision-language model (hosted: Qwen2.5-VL via OpenRouter).
+Scene description with a vision-language model (Qwen2.5-VL via OpenRouter).
 
 | Field | Type | Default | Description |
 |---|---|---|---|
-| `file` | file | (required) | JPEG or PNG, under 4 MB |
+| image | | (required) | As above |
 | `prompt` | string | "Describe what you see in this image." | Max 2000 characters |
 
 **Cost**: 3 credits. **Hosted status**: live; `GET /v1/models` shows `available: true` for `qwen2.5-vl`.
 
 ### POST /v1/depth
 
-Depth estimation with Depth Anything V2.
+Depth Anything V2 Small. Returns `depth_map` (base64 8-bit grayscale PNG, brighter = closer, relative not metric), its size, and statistics. **Cost**: 2 credits, when `depth-anything-v2` is available (else 503). Self-hosted alternative: `openeye serve depth-anything`, then `http://localhost:8000/v1/depth`.
 
-**Hosted status**: always 501. Run `openeye serve depth-anything` and call `http://localhost:8000/v1/depth` instead. **Cost** (where available): 2 credits.
+### POST /v1/segment
+
+SAM 2.1. Optional `boxes` `[{x, y, w, h}]` and/or `points` `[{x, y, label}]` (normalized 0-1; label 1 = object, 0 = background; up to 16 each); with neither, segments everything. Returns base64 PNG masks with bboxes and scores. **Cost**: 4 credits.
+
+### POST /v1/ocr
+
+RapidOCR (PP-OCRv4): full text plus lines with boxes and confidences. **Cost**: 2 credits.
+
+### POST /v1/embed
+
+CLIP ViT-B/32: 512-d embeddings for the image and/or `texts` (up to 32) in one space. **Cost**: 1 credit per input.
+
+### POST /v1/batch
+
+JSON `{ "task": "detect", "items": [{ "image_url": "..." }, ...] }`: one task over up to 32 images, per-item results, 20% fewer credits (rounded up); failed items are refunded.
+
+### POST /v1/uploads
+
+JSON `{ "content_type": "image/jpeg", "size": 9000000 }` → presigned `upload_url` and `upload_id` for images over 4 MB (up to 20 MB, valid for a day). PUT the bytes, then pass `upload_id` to any image endpoint. Free. 503 while uploads aren't enabled.
+
+### Idempotency-Key
+
+Send `Idempotency-Key: <unique id>` on a POST to make retries safe: a repeat within 24 hours replays the first response and isn't charged again (409 while the first is still running, 422 if reused for a different request, 501 if idempotency isn't enabled on the server).
 
 ### GET /v1/models
 
-Array of `{ id, name, task, credits_per_call, description, available }`.
+Public, no key. Array of `{ id, name, task, endpoint, credits_per_call, description, default, available, provider }`.
 
 ### GET /v1/usage
 
-Balance and usage statistics for the key's owner.
+Balance and usage statistics for the key's owner (by endpoint, by API key, per day).
 
 | Param | Type | Default | Description |
 |---|---|---|---|
@@ -81,16 +107,17 @@ Hosted errors are JSON `{ "error": "<message>" }` (self-hosted FastAPI servers u
 
 | Status | Meaning |
 |---|---|
-| 400 | Bad request (missing `file`, bad `confidence`, undecodable image, prompt too long) |
+| 400 | Bad request (missing image, bad `confidence`, unknown `model`, undecodable image, prompt too long) |
 | 401 | Invalid or missing API key |
 | 402 | Not enough credits |
 | 404 | Unknown endpoint |
 | 413 | Image too large (hosted: 4 MB / 25 MP; fleet control plane: 20 MB) |
-| 415 | Not multipart, or not JPEG/PNG |
+| 409 / 422 | `Idempotency-Key` still in progress / reused for a different request |
+| 415 | Unsupported content type, or not JPEG/PNG |
 | 429 | Rate limit exceeded |
-| 501 | Depth on the hosted API |
+| 501 | `Idempotency-Key` sent while idempotency isn't enabled |
 | 502 | Upstream vision model failed |
-| 503 | Describe not configured on the server (no VLM key) |
+| 503 | That task's model isn't configured on the server (see `GET /v1/models`), or uploads aren't enabled |
 
 ## Fleet Management Endpoints (self-hosted)
 

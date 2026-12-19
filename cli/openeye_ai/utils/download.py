@@ -18,6 +18,9 @@ def download_from_hf(
     """
     from huggingface_hub import hf_hub_download, snapshot_download
 
+    from openeye_ai.utils.offline import ensure_online
+
+    ensure_online(f"download {repo_id} from Hugging Face")
     model_dir.mkdir(parents=True, exist_ok=True)
 
     with Progress(

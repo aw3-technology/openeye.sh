@@ -137,12 +137,27 @@ async def start_agent(request: Request) -> JSONResponse:
             status_code=503,
         )
 
+    # Optional VLM reasoning: {"vlm": true} uses the server's provider
+    # (`openeye serve --vlm-provider ollama --vlm-model qwen2.5vl`).
+    llm_call = None
+    if body.get("vlm"):
+        try:
+            from openeye_ai.vlm.nebius import create_vlm_caller
+
+            llm_call = create_vlm_caller(
+                provider=state.runtime_config.get("vlm_provider") or None,
+                model=state.runtime_config.get("vlm_model") or None,
+            )
+        except Exception as exc:
+            logger.warning("VLM unavailable for agent loop: %s", exc)
+
     agent = AgentLoop(
         adapters={state.model_name: _QueuedAdapter(state, asyncio.get_running_loop())},
         camera=camera,
         hz=hz,
         goal=goal,
         memory_store=_memory_store,
+        llm_call=llm_call,
     )
     agent.on_tick(lambda event: _record(agent, event))
     _agent_state.update(
@@ -224,9 +239,23 @@ async def get_memory(limit: int = 20) -> JSONResponse:
 async def recall_memory(request: Request) -> JSONResponse:
     """Query observation memory."""
     body = await request.json()
+    semantic = bool(body.pop("semantic", False))
     query = RecallQuery(**body)
-    result = _memory_store.recall(query)
+    if semantic:
+        result = await asyncio.to_thread(_memory_store.semantic_recall, query)
+    else:
+        result = _memory_store.recall(query)
     return JSONResponse(result.model_dump())
+
+
+@router.post("/ask")
+async def ask_memory(request: Request) -> JSONResponse:
+    """Answer a question about memory, e.g. "when was the red mug last seen?"."""
+    body = await request.json()
+    question = str(body.get("question") or body.get("query") or "")
+    limit = int(body.get("limit", 5))
+    answer = await asyncio.to_thread(_memory_store.ask, question, limit=limit)
+    return JSONResponse(answer.to_dict())
 
 
 @router.get("/demo/stream")

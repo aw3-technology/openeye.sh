@@ -146,8 +146,11 @@ async def load_image_args(
     *,
     client: Optional[httpx.AsyncClient] = None,
     resolve: Resolver = _resolve,
+    max_bytes: int = MAX_IMAGE_BYTES,
 ) -> bytes:
-    """Image bytes from ``image_base64`` or a public ``image_url``."""
+    """Image bytes from ``image_base64`` or a public ``image_url``.
+
+    ``max_bytes`` raises the size cap (async jobs fetch videos this way)."""
     b64 = args.get("image_base64")
     if isinstance(b64, str) and b64:
         try:
@@ -156,7 +159,7 @@ async def load_image_args(
             data = b""
         if not data:
             raise HTTPException(400, "image_base64 is empty or not base64")
-        if len(data) > MAX_IMAGE_BYTES:
+        if len(data) > max_bytes:
             raise HTTPException(413, _TOO_LARGE)
         return data
 
@@ -188,13 +191,13 @@ async def load_image_args(
                     raise HTTPException(
                         400, f"Fetching image_url returned HTTP {res.status_code}"
                     )
-                if int(res.headers.get("content-length") or 0) > MAX_IMAGE_BYTES:
+                if int(res.headers.get("content-length") or 0) > max_bytes:
                     raise HTTPException(413, _TOO_LARGE)
                 chunks: list[bytes] = []
                 total = 0
                 async for chunk in res.aiter_bytes():
                     total += len(chunk)
-                    if total > MAX_IMAGE_BYTES:
+                    if total > max_bytes:
                         raise HTTPException(413, _TOO_LARGE)
                     chunks.append(chunk)
                 return b"".join(chunks)
