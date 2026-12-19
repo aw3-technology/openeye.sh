@@ -41,4 +41,7 @@ HEALTHCHECK --interval=30s --timeout=5s --start-period=10s --retries=3 \
     CMD python -c "import httpx; r = httpx.get('http://localhost:8000/health'); r.raise_for_status()" || exit 1
 
 ENTRYPOINT ["openeye"]
-CMD ["serve", "yolov8"]
+# openeye serve binds 127.0.0.1 by default; a container must listen on all
+# interfaces for -p 8000:8000 to work. Pass -e OPENEYE_SERVER_API_KEY=... to
+# require a key (the server warns when bound to 0.0.0.0 without one).
+CMD ["serve", "yolov8", "--host", "0.0.0.0"]

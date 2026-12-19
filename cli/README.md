@@ -140,9 +140,69 @@ openeye api usage --days 7
 | `OPENEYE_FLEET_URL` | `http://localhost:8001` | `openeye fleet ...` (also the default `--server` for `fleet agent`) |
 | `OPENEYE_DEVICE_API_KEY` | — | `openeye fleet agent` (device key, `oek_...`) |
 | `OPENEYE_TOKEN` | — | `openeye fleet ...` (Better Auth session token for the fleet control plane) |
-| `OPENEYE_SERVER_API_KEY` | — | `openeye serve`: if set, `/v1/*` only accepts this key |
+| `OPENEYE_SERVER_API_KEY` | — | `openeye serve --api-key`: key required on every route except `/health` |
+| `OPENEYE_WEBHOOK_SECRET` | — | `openeye serve --webhook-secret`: HMAC key for job webhooks |
 | `CORS_ORIGINS` | openeye.sh + localhost dev ports | `openeye serve` allowed origins |
 | `OPENROUTER_API_KEY` / `NEBIUS_API_KEY` | — | VLM features of `openeye serve` and `vlm-demo` |
+
+## Serving (`openeye serve`)
+
+```bash
+openeye serve yolov8                                  # one model on http://127.0.0.1:8000
+openeye serve yolov8,sam2,depth-anything --max-loaded 2
+openeye serve yolov8 --host 0.0.0.0 --api-key "$KEY"  # reachable from other machines
+openeye serve yolov8 --source rtsp://cam.local/stream1 --source 0
+openeye serve yolov8 --max-batch 8 --batch-window-ms 10 --grpc-port 50051
+openeye serve yolov8 --config serve.yaml              # re-read on SIGHUP
+```
+
+Interactive API docs with request/response schemas are at `/docs` (OpenAPI at `/openapi.json`).
+
+**Bind address.** The default host is `127.0.0.1` (earlier releases bound `0.0.0.0`), so the server is only reachable from this machine; the openeye.sh dashboard still works because it connects to `localhost`. Pass `--host 0.0.0.0` to accept LAN/robot clients. The server prints a warning when it binds to `0.0.0.0` without an API key. The Docker image passes `--host 0.0.0.0` explicitly.
+
+**Several models.** The first model is the default and loads at startup; the others load on their first request. Choose one per request with `model`: `POST /predict?model=sam2`, a `model` form/JSON field on `/v1/detect|depth|describe`, `ws://…/ws?model=sam2` (or send `{"action":"model","model":"sam2"}`), and `model` on `/jobs`, `/streams` and gRPC. `--max-loaded N` caps resident models and evicts the least recently used idle one; the default model is never evicted, and a model serving a request is not evicted until it finishes (so the cap is soft).
+
+| Endpoint | |
+|---|---|
+| `GET /models` | served and loaded models, in-flight counts, load errors |
+| `POST /models/{name}/load` | load now instead of on first request |
+| `POST /models/{name}/reload` | load a fresh instance (e.g. new weights), swap it in atomically, release the old one after its in-flight requests finish |
+| `DELETE /models/{name}` | unload (not the default model) |
+
+**Async jobs.** `POST /jobs` takes images and/or videos, as uploads (`file`, repeatable) or URLs (`url`; JSON: `url`/`urls`/`image_base64`/`images_base64`), plus optional `model`, `webhook_url`, `frame_stride` (default 1), `max_frames` (default 300) and `prompt`. It returns `202 {"id", "status_url"}`; poll `GET /jobs/{id}` (`queued → running → succeeded|failed`), list with `GET /jobs`, cancel with `DELETE /jobs/{id}`. `--job-workers` (default 2) jobs run at once, and up to 64 can be pending (then 429). Videos need OpenCV (`pip install 'openeye-sh[camera]'`). URLs must be public (private addresses are refused). Results are kept in memory (last 500 jobs) and are lost on restart.
+
+When the job finishes, `webhook_url` receives `POST {"event": "job.succeeded"|"job.failed", "job": {...results...}}`, retried 3 times with backoff. Private webhook addresses are refused unless you pass `--webhook-allow-private`. With `--webhook-secret S` the request carries `X-OpenEye-Timestamp: T` and `X-OpenEye-Signature: sha256=HMAC_SHA256(S, "T." + raw_body)`:
+
+```python
+expected = (
+    "sha256=" + hmac.new(secret, f"{ts}.".encode() + body, hashlib.sha256).hexdigest()
+)
+ok = hmac.compare_digest(expected, request.headers["X-OpenEye-Signature"])
+```
+
+**Stream ingest.** `--source` (repeatable) or `POST /streams {"source", "model", "max_fps", "id"}` runs inference continuously on an RTSP/RTMP URL, an HTTP(S) MJPEG or HLS URL, a video file or a camera index (`"0"`), using OpenCV (`openeye-sh[camera]`). A dropped source is reopened with exponential backoff (0.5 s up to 30 s). Inference takes the newest frame, capped by `--source-fps`/`max_fps` (default 5). Results (`{"type": "stream_result", "stream_id", "frame", ...PredictionResult}`) go to `WS /ws/streams` (`?stream=id1,id2` to filter), and to `WS /ws` clients that opt in with `?subscribe=streams` or `?subscribe=<id>`, or send `{"action": "subscribe", "streams": [...]}`. Plain `/ws` clients such as the dashboard webcam view are not sent them. `GET /streams`, `GET|DELETE /streams/{id}` show and stop streams (credentials in RTSP URLs are hidden). WebRTC ingest is not implemented.
+
+**Auth.** With `--api-key` (or `OPENEYE_SERVER_API_KEY`), every route requires `Authorization: Bearer <key>` or `X-API-Key: <key>`. WebSockets also accept `?token=<key>`, since browsers can't set headers on them. Exempt routes: `/health`, CORS preflights, and the static pages `/`, `/docs`, `/redoc` and `/openapi.json` (Swagger's Authorize button takes the key). `/v1/*` then accepts that key too. Previously `OPENEYE_SERVER_API_KEY` only protected `/v1/*`. The openeye.sh dashboard doesn't send a key yet, so leave the key unset when you use the dashboard.
+
+**Prometheus.** `GET /metrics` (or `/metrics/prometheus`, or `?format=prometheus`) returns the text exposition format. `GET /metrics?format=json` returns a JSON summary. Series include `openeye_requests_total` (labelled by route template), `openeye_inference_duration_seconds{model}`, `openeye_models_loaded`, `openeye_model_loads_total`, `openeye_model_evictions_total`, `openeye_model_reloads_total`, `openeye_inference_queue_depth`, `openeye_batch_size`, `openeye_jobs_total{status}`, `openeye_webhook_deliveries_total`, `openeye_stream_frames_total{stream}`, `openeye_stream_reconnects_total` and `openeye_auth_failures_total`.
+
+**Dynamic batching.** `--max-batch N` (default 1, which turns batching off) coalesces concurrent requests for the same model into one `predict_batch(images)` call of up to N images. A batch waits at most `--batch-window-ms` (default 5) to fill. `ModelAdapter.predict_batch` loops over `predict()` by default; override it in an adapter whose backend batches natively. Prompted requests are not batched. Inference now runs in a worker thread, so `/health` and WebSockets keep answering during a long prediction.
+
+**gRPC.** `--grpc-port 50051` (needs `pip install 'openeye-sh[grpc]'`) serves `openeye.v1.Inference` with `Predict`, `Health` and bidirectional `StreamPredict`. It listens on `--host` and uses the same API key (metadata `authorization: Bearer <key>` or `x-api-key`). The service is defined in [`openeye_ai/server/proto/openeye.proto`](openeye_ai/server/proto/openeye.proto); generate a client from it in any language, or in Python use `openeye_ai.server.grpc_server.InferenceClient`. The server builds the message types at runtime, so no generated code is committed.
+
+**Hot reload.** `PUT /config` still replaces the runtime config (`vlm_model`, `cortex_llm`, `governance_config`; changing the governance policy re-creates the pipeline). An optional `server` object also changes serving settings live:
+
+```yaml
+# serve.yaml (openeye serve yolov8 --config serve.yaml)
+vlm_model: qwen/qwen3.5-9b
+server:
+  models: [yolov8, sam2]   # add or remove served models (not the default one)
+  max_loaded: 2
+  max_batch: 8
+  batch_window_ms: 10
+```
+
+With `--config`, `kill -HUP <pid>` or `POST /config/reload` re-reads the file. The SIGHUP handler is only installed when `--config` is given. Model weights are reloaded with `POST /models/{name}/reload`.
 
 ## Features
 

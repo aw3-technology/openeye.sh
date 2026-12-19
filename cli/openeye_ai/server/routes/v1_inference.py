@@ -9,6 +9,11 @@ from PIL import Image, UnidentifiedImageError
 
 from openeye_ai.schema import ImageInfo, PredictionResult
 from openeye_ai.server.image_input import read_image_request, request_body_schema
+from openeye_ai.server.inference import (
+    ModelLoadError,
+    UnknownModelError,
+    predict_image,
+)
 from openeye_ai.server.queue import QueueFullError
 from openeye_ai.server.state import get_state
 
@@ -22,24 +27,33 @@ _DEFAULT_PROMPT = "Describe what you see in this image."
 _MAX_PROMPT_LENGTH = 2000
 
 # OpenAPI request bodies (the handlers read the body themselves, see image_input).
+_MODEL_FIELD = {
+    "model": {
+        "type": "string",
+        "description": "Served model (see GET /models); default the primary model",
+    }
+}
+
 DETECT_BODY = request_body_schema(
     {
+        **_MODEL_FIELD,
         "confidence": {
             "type": "number",
             "minimum": 0,
             "maximum": 1,
             "default": _DEFAULT_CONFIDENCE,
-        }
+        },
     }
 )
-DEPTH_BODY = request_body_schema({})
+DEPTH_BODY = request_body_schema({**_MODEL_FIELD})
 DESCRIBE_BODY = request_body_schema(
     {
+        **_MODEL_FIELD,
         "prompt": {
             "type": "string",
             "maxLength": _MAX_PROMPT_LENGTH,
             "default": _DEFAULT_PROMPT,
-        }
+        },
     }
 )
 
@@ -93,12 +107,13 @@ async def detect(request: Request, api_key: str = Depends(_valid_api_key)):
     confidence = _resolve_confidence(_option(fields, request, "confidence"))
     w, h = img.size
 
-    def _infer():
-        return state.adapter.predict(img)
-
     try:
-        result_data = await state.inference_queue.submit(_infer)
-    except QueueFullError:
+        result_data, model_name, info = await predict_image(
+            state, img, model=_option(fields, request, "model")
+        )
+    except UnknownModelError as exc:
+        return JSONResponse({"error": str(exc)}, status_code=404)
+    except (QueueFullError, ModelLoadError):
         return JSONResponse({"error": "Server busy"}, status_code=503)
     except Exception as exc:
         logger.error("Inference failed: %s", exc)
@@ -114,11 +129,11 @@ async def detect(request: Request, api_key: str = Depends(_valid_api_key)):
 
     credits_used = _CREDITS.get("detect", 1)
     ledger = _get_ledger(request)
-    ledger.record(api_key, state.model_name, "detect", credits_used)
+    ledger.record(api_key, model_name, "detect", credits_used)
 
     result = PredictionResult(
-        model=state.model_name,
-        task=state.model_info["task"],
+        model=model_name,
+        task=info.get("task", "unknown"),
         image=ImageInfo(width=w, height=h, source=source),
         **result_data,
     )
@@ -130,15 +145,16 @@ async def detect(request: Request, api_key: str = Depends(_valid_api_key)):
 async def depth(request: Request, api_key: str = Depends(_valid_api_key)):
     """Depth estimation, same image input as /v1/detect."""
     state = get_state(request)
-    img, _fields, _source = await _read_image(request)
+    img, fields, _source = await _read_image(request)
     w, h = img.size
 
-    def _infer():
-        return state.adapter.predict(img)
-
     try:
-        result_data = await state.inference_queue.submit(_infer)
-    except QueueFullError:
+        result_data, model_name, _info = await predict_image(
+            state, img, model=_option(fields, request, "model")
+        )
+    except UnknownModelError as exc:
+        return JSONResponse({"error": str(exc)}, status_code=404)
+    except (QueueFullError, ModelLoadError):
         return JSONResponse({"error": "Server busy"}, status_code=503)
     except Exception as exc:
         logger.error("Depth estimation failed: %s", exc)
@@ -146,11 +162,11 @@ async def depth(request: Request, api_key: str = Depends(_valid_api_key)):
 
     credits_used = _CREDITS.get("depth", 2)
     ledger = _get_ledger(request)
-    ledger.record(api_key, state.model_name, "depth", credits_used)
+    ledger.record(api_key, model_name, "depth", credits_used)
 
     return JSONResponse(
         {
-            "model": state.model_name,
+            "model": model_name,
             "image": {"width": w, "height": h},
             # Top-level width/height kept for backwards compatibility.
             "width": w,
@@ -177,14 +193,13 @@ async def describe(request: Request, api_key: str = Depends(_valid_api_key)):
         raise _upload_error(f"Prompt too long (max {_MAX_PROMPT_LENGTH} characters)")
     w, h = img.size
 
-    def _infer():
-        if hasattr(state.adapter, "predict_with_prompt"):
-            return state.adapter.predict_with_prompt(img, prompt)
-        return state.adapter.predict(img)
-
     try:
-        result_data = await state.inference_queue.submit(_infer)
-    except QueueFullError:
+        result_data, model_name, _info = await predict_image(
+            state, img, model=_option(fields, request, "model"), prompt=prompt
+        )
+    except UnknownModelError as exc:
+        return JSONResponse({"error": str(exc)}, status_code=404)
+    except (QueueFullError, ModelLoadError):
         return JSONResponse({"error": "Server busy"}, status_code=503)
     except Exception as exc:
         logger.error("Describe failed: %s", exc)
@@ -192,12 +207,12 @@ async def describe(request: Request, api_key: str = Depends(_valid_api_key)):
 
     credits_used = _CREDITS.get("describe", 3)
     ledger = _get_ledger(request)
-    ledger.record(api_key, state.model_name, "describe", credits_used)
+    ledger.record(api_key, model_name, "describe", credits_used)
 
     description = result_data.get("description", result_data.get("text", ""))
     return JSONResponse(
         {
-            "model": state.model_name,
+            "model": model_name,
             "description": description,
             "image": {"width": w, "height": h},
             "credits_used": credits_used,

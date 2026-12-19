@@ -33,6 +33,15 @@ class ModelAdapter(ABC):
             raise ModelNotLoadedError("Model not loaded. Call load() before predict().")
         return self._do_predict(image)
 
+    def predict_batch(self, images: list[Image.Image]) -> list[dict[str, Any]]:
+        """Run inference on several images; one result dict per image, in order.
+
+        The server's dynamic batching (``openeye serve --max-batch``) calls
+        this. The default loops over predict(); adapters whose backend takes
+        a real batch can override it.
+        """
+        return [self.predict(image) for image in images]
+
     @abstractmethod
     def _do_predict(self, image: Image.Image) -> dict[str, Any]:
         """Subclass hook: run inference.

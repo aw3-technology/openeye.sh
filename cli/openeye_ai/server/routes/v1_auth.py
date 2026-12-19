@@ -2,10 +2,11 @@ from __future__ import annotations
 
 import os
 
-from fastapi import Header
+from fastapi import Header, Request
 
 
 def _valid_api_key(
+    request: Request,
     authorization: str | None = Header(None),
     x_api_key: str | None = Header(None),
 ) -> str:
@@ -27,7 +28,10 @@ def _valid_api_key(
         raise _auth_error(
             "Missing API key (use 'Authorization: Bearer oe_...' or 'X-API-Key')"
         )
-    server_key = os.environ.get("OPENEYE_SERVER_API_KEY", "")
+    state = getattr(request.app.state, "server", None)
+    server_key = getattr(state, "api_key", None) or os.environ.get(
+        "OPENEYE_SERVER_API_KEY", ""
+    )
     if server_key:
         if token == server_key:
             return token

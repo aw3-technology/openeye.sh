@@ -17,7 +17,7 @@ openeye serve depth-anything
 | Flag | Description |
 |------|-------------|
 | MODEL | Model to serve (required) |
-| --host <addr> | Bind address (default: 0.0.0.0) |
+| --host <addr> | Bind address (default: 127.0.0.1; use 0.0.0.0 for other machines, with --api-key) |
 | --port <num> | Port number (default: 8000) |
 | --demo | Demo mode: warm up the model for zero cold-start, show a live status bar |
 | --vlm-model <id> | VLM model ID for perception (e.g. qwen/qwen3.5-9b) |

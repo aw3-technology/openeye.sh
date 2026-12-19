@@ -143,7 +143,7 @@ openeye serve yolov8 --vlm-model qwen/qwen3.5-9b
 
 **Options:**
 
-- `--host <addr>` — Bind address (default: `0.0.0.0`)
+- `--host <addr>` — Bind address (default: `127.0.0.1`; use `0.0.0.0` to accept other machines, and set `--api-key`)
 - `--port <num>` — Port number (default: `8000`)
 - `--demo` — Demo mode: warm up model for zero cold-start, show live status bar with uptime/requests/connections
 - `--vlm-model <id>` — VLM model ID for the `/ws/vlm` perception endpoint (e.g., `qwen/qwen3.5-9b`)
