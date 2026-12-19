@@ -103,7 +103,7 @@ def _yolo_line(cls_id: int, bbox: dict) -> str:
 
 
 def _read_names(data_yaml: Path) -> list[str]:
-    data = yaml.safe_load(data_yaml.read_text()) or {}
+    data = yaml.safe_load(data_yaml.read_text(encoding="utf-8")) or {}
     names = data.get("names", [])
     if isinstance(names, dict):
         return [names[k] for k in sorted(names)]
@@ -155,7 +155,8 @@ def build_yolo_dataset(
         dest = out_dir / "images" / split / f"{stem}{src.suffix}"
         shutil.copy2(src, dest)
         (out_dir / "labels" / split / f"{stem}.txt").write_text(
-            "\n".join(_yolo_line(names.index(lb), bb) for lb, bb in boxes) + "\n"
+            "\n".join(_yolo_line(names.index(lb), bb) for lb, bb in boxes) + "\n",
+            encoding="utf-8",
         )
         counts[split] += 1
         if split == "val":
@@ -195,10 +196,13 @@ def build_yolo_dataset(
                 "names": {i: n for i, n in enumerate(names)},
             },
             sort_keys=False,
-        )
+        ),
+        encoding="utf-8",
     )
     eval_path = out_dir / "eval.jsonl"
-    eval_path.write_text("".join(json.dumps(r) + "\n" for r in eval_rows))
+    eval_path.write_text(
+        "".join(json.dumps(r) + "\n" for r in eval_rows), encoding="utf-8"
+    )
     return {
         "data_yaml": str(data_yaml),
         "eval_jsonl": str(eval_path) if eval_rows else "",
@@ -251,7 +255,9 @@ def default_train(
 
         argv = [a.format(**ctx) for a in split_command(cfg.train_cmd)]
         proc = subprocess.run(argv, capture_output=True, text=True, timeout=3600 * 12)
-        (out_dir / "train.log").write_text(proc.stdout + "\n" + proc.stderr)
+        (out_dir / "train.log").write_text(
+            proc.stdout + "\n" + proc.stderr, encoding="utf-8"
+        )
         if proc.returncode != 0:
             raise RuntimeError(
                 f"train command exited {proc.returncode}: {proc.stderr[-500:]}"
@@ -337,7 +343,7 @@ def run_feedback_loop(
         if not cfg.dry_run:
             work.mkdir(parents=True, exist_ok=True)
             (work / "loop_report.json").write_text(
-                json.dumps(report.to_dict(), indent=2, default=str)
+                json.dumps(report.to_dict(), indent=2, default=str), encoding="utf-8"
             )
         return report
 
@@ -407,7 +413,7 @@ def run_feedback_loop(
         return finish("stopped")
     corrections = [
         json.loads(line)
-        for line in corrections_path.read_text().splitlines()
+        for line in corrections_path.read_text(encoding="utf-8").splitlines()
         if line.strip()
     ]
     report.add(
@@ -562,7 +568,9 @@ def _promote(
         cand = model_dir / "candidates" / version
         cand.mkdir(parents=True, exist_ok=True)
         shutil.copy2(weights, cand / weights.name)
-        (cand / "metrics.json").write_text(json.dumps(report.candidate, indent=2))
+        (cand / "metrics.json").write_text(
+            json.dumps(report.candidate, indent=2), encoding="utf-8"
+        )
         detail = f"staged {cand}"
         data = {"version": version, "path": str(cand)}
 

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import contextlib
 import json
 import os
 from pathlib import Path
@@ -44,6 +45,14 @@ def _auth_headers(required: bool = True) -> dict:
     return headers
 
 
+def _outgoing_image(image: Path) -> bytes:
+    """Image bytes to upload, with governance redaction applied if a
+    ``visual_redaction`` policy is active (OPENEYE_GOVERNANCE_CONFIG)."""
+    from openeye_ai.utils.redaction import redact_outgoing
+
+    return redact_outgoing(image.read_bytes())
+
+
 # ── api detect ────────────────────────────────────────────────────
 
 
@@ -64,7 +73,7 @@ def api_detect(
         rprint(f"[red]File not found: {image}[/red]")
         raise typer.Exit(code=1)
 
-    with open(image, "rb") as f:
+    with contextlib.nullcontext(_outgoing_image(image)) as f:
         r = http_request(
             "POST",
             f"{url}/v1/detect",
@@ -103,7 +112,7 @@ def api_depth(
         rprint(f"[red]File not found: {image}[/red]")
         raise typer.Exit(code=1)
 
-    with open(image, "rb") as f:
+    with contextlib.nullcontext(_outgoing_image(image)) as f:
         r = http_request(
             "POST",
             f"{url}/v1/depth",
@@ -158,7 +167,7 @@ def api_describe(
         rprint(f"[red]File not found: {image}[/red]")
         raise typer.Exit(code=1)
 
-    with open(image, "rb") as f:
+    with contextlib.nullcontext(_outgoing_image(image)) as f:
         r = http_request(
             "POST",
             f"{url}/v1/describe",

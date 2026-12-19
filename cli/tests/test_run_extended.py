@@ -945,8 +945,14 @@ def test_video_track_assigns_ids_and_events(tmp_openeye_home, tmp_path, monkeypa
     res = runner.invoke(
         app,
         [
-            "run", "yolov8", str(vid), "--track",
-            "--zone", "all:0,0,1,0,1,1,0,1", "--events", str(events),
+            "run",
+            "yolov8",
+            str(vid),
+            "--track",
+            "--zone",
+            "all:0,0,1,0,1,1,0,1",
+            "--events",
+            str(events),
         ],
     )
     assert res.exit_code == 0, res.output

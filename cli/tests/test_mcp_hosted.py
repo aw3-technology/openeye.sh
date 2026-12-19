@@ -180,3 +180,14 @@ async def test_embed_texts_only_and_empty(fake_http):
     assert json.loads(call["data"]["texts"]) == ["a cat", "a dog"]
     assert call["files"] is None
     assert (await server.openeye_api_embed()).startswith("Error")
+
+
+@pytest.mark.asyncio
+async def test_hosted_upload_is_redacted_when_policy_active(
+    fake_http, image, monkeypatch
+):
+    import openeye_ai.utils.redaction as red
+
+    monkeypatch.setattr(red, "redact_outgoing", lambda payload, *a, **k: b"REDACTED")
+    await server.openeye_api_detect(str(image))
+    assert fake_http.calls[0]["files"]["file"][1] == b"REDACTED"

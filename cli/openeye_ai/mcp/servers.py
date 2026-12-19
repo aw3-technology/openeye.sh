@@ -37,12 +37,28 @@ def registry_path() -> Path:
 def _locked() -> Iterator[None]:
     path = registry_path()
     path.parent.mkdir(parents=True, exist_ok=True)
+    lock_path = path.with_suffix(".lock")
     try:
         import fcntl
-    except ImportError:  # Windows: best effort, no lock
-        yield
+    except ImportError:  # Windows: lock the first byte with msvcrt
+        import msvcrt
+
+        with open(lock_path, "a+b") as lock:
+            lock.seek(0)
+            # LK_LOCK retries for ~10 s, then raises; loop until we get it.
+            while True:
+                try:
+                    msvcrt.locking(lock.fileno(), msvcrt.LK_LOCK, 1)
+                    break
+                except OSError:
+                    continue
+            try:
+                yield
+            finally:
+                lock.seek(0)
+                msvcrt.locking(lock.fileno(), msvcrt.LK_UNLCK, 1)
         return
-    with open(path.with_suffix(".lock"), "a") as lock:
+    with open(lock_path, "a") as lock:
         fcntl.flock(lock, fcntl.LOCK_EX)
         try:
             yield

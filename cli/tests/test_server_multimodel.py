@@ -566,6 +566,8 @@ def test_auth_query_token_only_on_ws_and_sse():
     # Any status but 401 means auth passed (the route may 404 if not mounted).
     assert client.get("/agent/stream?token=wrong").status_code == 401
     assert client.get("/agent/stream?token=s3cret").status_code != 401
+
+
 def test_no_sighup_platform_uses_http_reload(tmp_openeye_home, monkeypatch, tmp_path):
     """Windows has no signal.SIGHUP: serve must still start with --config, skip
     the handler, and point at POST /config/reload."""

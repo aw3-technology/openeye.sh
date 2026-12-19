@@ -210,7 +210,7 @@ def load_zones_file(path: str | Path) -> dict[str, Any]:
     """
     import yaml
 
-    data = yaml.safe_load(Path(path).read_text()) or {}
+    data = yaml.safe_load(Path(path).read_text(encoding="utf-8")) or {}
     if not isinstance(data, dict):
         raise ValueError(f"{path}: expected a mapping with 'zones' and/or 'lines'")
 

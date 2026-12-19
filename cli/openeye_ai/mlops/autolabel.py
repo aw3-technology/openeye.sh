@@ -349,7 +349,8 @@ def autolabel_dir(
         dest = out / "images" / split / f"{name}{path.suffix.lower()}"
         shutil.copy2(path, dest)
         (out / "labels" / split / f"{name}.txt").write_text(
-            "".join(_yolo_line(classes.index(o["label"]), o) + "\n" for o in objs)
+            "".join(_yolo_line(classes.index(o["label"]), o) + "\n" for o in objs),
+            encoding="utf-8",
         )
         summary.boxes += len(objs)
         for o in objs:
@@ -379,11 +380,12 @@ def autolabel_dir(
                 "names": {i: c for i, c in enumerate(classes)},
             },
             sort_keys=False,
-        )
+        ),
+        encoding="utf-8",
     )
     summary.data_yaml = str(data_yaml)
     (out / "autolabel.json").write_text(
-        json.dumps({"classes": classes, "images": records}, indent=1)
+        json.dumps({"classes": classes, "images": records}, indent=1), encoding="utf-8"
     )
     if review:
         rp = out / "review.html"

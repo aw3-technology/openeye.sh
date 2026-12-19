@@ -332,10 +332,14 @@ def run(
         False, "--track", help="Video: assign track IDs across frames (ByteTrack)"
     ),
     zone: list[str] | None = typer.Option(
-        None, "--zone", help="Video: polygon zone NAME:x1,y1,x2,y2,... (normalized; repeatable)"
+        None,
+        "--zone",
+        help="Video: polygon zone NAME:x1,y1,x2,y2,... (normalized; repeatable)",
     ),
     line: list[str] | None = typer.Option(
-        None, "--line", help="Video: counting line NAME:x1,y1,x2,y2 (normalized; repeatable)"
+        None,
+        "--line",
+        help="Video: counting line NAME:x1,y1,x2,y2 (normalized; repeatable)",
     ),
     zones_file: Path | None = typer.Option(
         None, "--zones-file", help="Video: YAML file of zones and lines"
@@ -556,7 +560,9 @@ def run(
     tracking_opts = None
     if track or zone or line or zones_file or events:
         if not is_video:
-            rprint("[red]--track/--zone/--line/--zones-file/--events need a video input[/red]")
+            rprint(
+                "[red]--track/--zone/--line/--zones-file/--events need a video input[/red]"
+            )
             raise typer.Exit(code=1)
         tracking_opts = {
             "zone_specs": zone or [],

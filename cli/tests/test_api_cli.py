@@ -362,3 +362,28 @@ def test_api_models_json(monkeypatch):
     result = runner.invoke(app, ["api", "models", "--json"])
     assert result.exit_code == 0
     assert json.loads(result.stdout) == payload
+
+
+def test_api_detect_uploads_redacted_bytes(tmp_path, monkeypatch):
+    """With a visual_redaction policy active, the upload is the redacted image."""
+    import openeye_ai.utils.redaction as red
+
+    img_path = _make_jpeg(tmp_path / "photo.jpg")
+    _set_key(monkeypatch)
+    monkeypatch.setattr(red, "redact_outgoing", lambda payload, *a, **k: b"REDACTED")
+    mock_resp = MagicMock(status_code=200)
+    mock_resp.json.return_value = {"objects": [], "credits_used": 1}
+    req = MagicMock(return_value=mock_resp)
+    monkeypatch.setattr("httpx.request", req)
+
+    result = runner.invoke(app, ["api", "detect", str(img_path)])
+    assert result.exit_code == 0, result.output
+    assert req.call_args.kwargs["files"]["file"][1] == b"REDACTED"
+
+
+def test_outgoing_image_unchanged_without_policy(tmp_path, monkeypatch):
+    from openeye_ai.commands.api_cli import _outgoing_image
+
+    monkeypatch.delenv("OPENEYE_GOVERNANCE_CONFIG", raising=False)
+    img_path = _make_jpeg(tmp_path / "photo.jpg")
+    assert _outgoing_image(img_path) == img_path.read_bytes()

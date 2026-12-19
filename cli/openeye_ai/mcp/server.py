@@ -260,7 +260,7 @@ def _serve_log_path(port: int) -> Path:
 
 def _tail(path: Path, max_chars: int = 2000) -> str:
     try:
-        text = path.read_text(errors="replace")
+        text = path.read_text(errors="replace", encoding="utf-8")
     except OSError:
         return ""
     return text[-max_chars:].strip()
@@ -714,7 +714,11 @@ async def _api_call(
         path_obj = Path(image).expanduser()
         if not path_obj.is_file():
             return f"Error: image not found: {path_obj}"
-        files = {"file": (path_obj.name, path_obj.read_bytes())}
+        from openeye_ai.utils.redaction import redact_outgoing
+
+        # Governance: blur faces/plates before the image leaves this machine
+        # when a visual_redaction policy is active (OPENEYE_GOVERNANCE_CONFIG).
+        files = {"file": (path_obj.name, redact_outgoing(path_obj.read_bytes()))}
 
     try:
         async with httpx.AsyncClient(timeout=timeout) as client:
