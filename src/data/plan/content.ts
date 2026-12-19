@@ -81,7 +81,7 @@ export const plan: PlanSection[] = [
         ["Website visitors, since 10 November", int(actuals2026.visitors)],
         ["Page views, since 10 November", int(actuals2026.pageViews)],
         ["Remote MCP server requests, since 23 November", int(actuals2026.mcpRequests)],
-        ["Completed hosted detection or description calls", int(actuals2026.hostedCalls)],
+        ["Hosted image calls completed by customers", int(actuals2026.hostedCalls)],
         ["Releases [[oe-github]]", int(actuals2026.releases)],
         ["GitHub stars and forks [[oe-github]]", "2 and 1"],
       ] },

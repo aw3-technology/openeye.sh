@@ -359,7 +359,7 @@ export const pitchSlides: DeckSlide[] = [
           </Panel>
         </div>
         <p className="pd-foot">
-          {actuals2026.releases} releases since March <S id="oe-github" />. The remote MCP server has answered {Math.round(actuals2026.mcpRequests / 1000)}K requests since 23 November, mostly automated. No hosted image call has completed yet. The precedent: Ollama does this for language models and reports over 8.9 million developers a month <S id="ollama-tc" />.
+          {actuals2026.releases} releases since March <S id="oe-github" />. The remote MCP server has answered {Math.round(actuals2026.mcpRequests / 1000)}K requests since 23 November, mostly automated. No customer has completed a hosted image call yet. The precedent: Ollama does this for language models and reports over 8.9 million developers a month <S id="ollama-tc" />.
         </p>
       </Slide>
     ),
