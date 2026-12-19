@@ -36,7 +36,7 @@ export interface LandingPage {
 }
 
 const LOCAL_MCP_TOOLS =
-  "`openeye_list`, `openeye_pull`, `openeye_run`, `openeye_serve`, `openeye_health`, `openeye_bench`, `openeye_remove`";
+  "`openeye_list`, `openeye_pull`, `openeye_run`, `openeye_serve`, `openeye_servers`, `openeye_stop`, `openeye_health`, `openeye_bench`, `openeye_remove`, `openeye_screenshot_detect`, `openeye_camera_snapshot`, `openeye_recall`, `openeye_memory_stats`";
 
 export const landingPages: LandingPage[] = [
   {

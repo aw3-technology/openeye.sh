@@ -20,7 +20,7 @@ pipx install "openeye-sh[mcp]"         # MCP server (openeye-mcp)
 pipx install "openeye-sh[all]"         # YOLO + depth + grounding + VLM + camera
 ```
 
-Other extras: `sam`, `rfdetr`, `smolvla`, `ocr`, `face`, `embedding`, `grounded-sam`, `onnx`, `onnx-gpu`, `tensorrt`, `vlm`, `cloud`. Requires Python 3.12+. Quote the brackets in zsh/fish.
+Other extras: `sam`, `rfdetr`, `smolvla`, `ocr`, `face`, `embedding`, `grounded-sam`, `onnx`, `onnx-gpu`, `tensorrt`, `vlm`, `cloud`, `screen` (mss, for the MCP screenshot tool). Requires Python 3.12+. Quote the brackets in zsh/fish. Run `openeye doctor` to check the install; it prints a fix for each problem.
 
 ## Models
 
@@ -149,7 +149,7 @@ openeye api usage --days 7
 - **Model management** — pull, list, and run vision models (detection, depth, segmentation, pose, OCR, faces, classification, embeddings)
 - **REST & WebSocket API** — FastAPI server with `/predict`, `/v1/*`, and streaming WebSocket endpoints; the [openeye.sh dashboard](https://openeye.sh/dashboard) can connect to it
 - **Hosted API client** — `openeye api` for `https://openeye.sh/v1`
-- **MCP server** — `openeye-mcp` (stdio) for MCP-capable agents; run it without installing via `uvx --from "openeye-sh[mcp]" openeye-mcp`
+- **MCP server** — `openeye-mcp` (stdio) for MCP-capable agents: run models on image paths, URLs or base64 (optionally returning an annotated PNG), screenshots and camera frames, recall agent memory, and start/list/stop servers; run it without installing via `uvx --from "openeye-sh[mcp]" openeye-mcp`
 - **Live perception** — real-time camera inference with VLM reasoning
 - **Fleet management** — `openeye fleet` client and device agent for the self-hosted fleet control plane
 - **Agentic loop** — continuous perception + reasoning + planning pipeline

@@ -152,7 +152,7 @@ Multi-stage processing: detection -> depth -> tracking -> 3D -> scene graph -> s
 
 ## MCP
 
-For MCP clients, the `openeye-mcp` server (install `openeye-sh[mcp]`) exposes the same local commands plus `openeye_api_detect`, `openeye_api_describe`, `openeye_api_models` and `openeye_api_usage`. Set `OPENEYE_API_KEY` in its environment for the hosted tools.
+For MCP clients, the `openeye-mcp` server (install `openeye-sh[mcp]`) exposes the same local commands plus `openeye_api_detect`, `openeye_api_describe`, `openeye_api_models` and `openeye_api_usage`, screen and camera capture (`openeye_screenshot_detect`, `openeye_camera_snapshot`), agent memory (`openeye_recall`, `openeye_memory_stats`) and server control (`openeye_servers`, `openeye_stop`). Images can be passed as `image_path`, `image_url` or `image_base64`; `annotate: true` returns an annotated PNG. Set `OPENEYE_API_KEY` in its environment for the hosted tools. If something doesn't work, `openeye doctor` lists each problem with a fix.
 
 ## Notes
 

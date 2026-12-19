@@ -30,6 +30,7 @@ Notation: `ARG` required, `ARG?` optional, `--opt=default`.
 | `openeye server-config-get` | `-s/--server` | Runtime config of a running server |
 | `openeye server-config-set` | `KEY VALUE` `-s/--server` | Update a runtime config value |
 | `openeye docs` | `-j/--json` | Full CLI reference for agents and humans |
+| `openeye doctor` | `--json` `--online` `--quick` `--camera` `--port=8000` | Check Python, extras, GPU, OpenCV/camera, model cache + checksums, port, `OPENEYE_API_KEY` (verified with `--online`), MCP wiring, stale `openeye` binaries; prints a fix per problem, exits 1 on failures |
 | `openeye --version` / `-v` | | Version |
 
 `--server` defaults to `OPENEYE_SERVER_URL` (`http://localhost:8000`).
@@ -141,6 +142,7 @@ pipx install "openeye-sh[smolvla]"      # SmolVLA (lerobot)
 pipx install "openeye-sh[onnx]"         # ONNX Runtime   ([onnx-gpu] for GPU)
 pipx install "openeye-sh[tensorrt]"     # TensorRT
 pipx install "openeye-sh[camera]"       # OpenCV for watch/live camera
+pipx install "openeye-sh[screen]"       # mss for openeye_screenshot_detect (falls back to Pillow / screencapture)
 pipx install "openeye-sh[vlm]"          # OpenAI-compatible VLM client
 pipx install "openeye-sh[cloud]"        # S3 / GCS
 pipx install "openeye-sh[mcp]"          # MCP server (openeye-mcp)
@@ -154,17 +156,25 @@ Stdio server in `cli/openeye_ai/mcp/server.py`. Local tools shell out to the `op
 | Tool | Wraps |
 |---|---|
 | `openeye_list()` | `openeye list` |
-| `openeye_pull(model)` | `openeye pull` |
-| `openeye_run(model, image, prompt?, pretty?)` | `openeye run` |
-| `openeye_serve(model, port=8000)` | `openeye serve` in the background |
+| `openeye_pull(model)` | `openeye pull`; sends MCP progress notifications parsed from the download bars |
+| `openeye_run(model, image_path \| image_url \| image_base64, prompt?, confidence?, pretty?, annotate?)` | `openeye run` (`image` is an alias of `image_path`); `annotate` adds a PNG with boxes/masks (depth: the depth map) |
+| `openeye_serve(model, port=8000)` | `openeye serve` in the background; PID recorded in `~/.openeye/mcp-servers.json` |
+| `openeye_servers(check_health=true)` | servers started by `openeye_serve`: PID, port, model, `/health` |
+| `openeye_stop(port? \| pid?, any_session=false)` | stops a server `openeye_serve` started (by recorded PID, after checking it is still that process) |
 | `openeye_health(port=8000)` | `GET /health` |
-| `openeye_bench(model, runs=10)` | `openeye bench` |
+| `openeye_bench(model, runs=10)` | `openeye bench`; sends progress notifications |
 | `openeye_remove(model)` | `openeye remove` |
 | `openeye_nebius_stats()` | `openeye nebius-stats` |
-| `openeye_api_detect(image_path, confidence)` | hosted `POST /v1/detect` (needs `OPENEYE_API_KEY`) |
-| `openeye_api_describe(image_path, prompt)` | hosted `POST /v1/describe` (needs `OPENEYE_API_KEY`) |
+| `openeye_screenshot_detect(model="yolov8", region?, display=0, prompt?, confidence?, annotate=true)` | screen capture (mss / Pillow / `screencapture`) → `openeye run`, or `model="api"` for hosted detect, or `model=null` for just the image |
+| `openeye_camera_snapshot(source="0", model?, prompt?, confidence?, annotate=true)` | one OpenCV frame from a camera index or rtsp/http(s) URL, optionally → a model |
+| `openeye_recall(query, time_range?, significance_min, limit, summarize)` | `ObservationMemoryStore.recall` on `~/.openeye/memory/observations.jsonl` (override with `OPENEYE_MEMORY_PATH`) |
+| `openeye_memory_stats()` | count, time span, top labels/tags of the observation memory |
+| `openeye_api_detect(image_path \| image_url \| image_base64, confidence, annotate?)` | hosted `POST /v1/detect` (needs `OPENEYE_API_KEY`) |
+| `openeye_api_describe(image_path \| image_url \| image_base64, prompt)` | hosted `POST /v1/describe` (needs `OPENEYE_API_KEY`) |
 | `openeye_api_models()` | hosted `GET /v1/models` (public, no key needed) |
 | `openeye_api_usage(days)` | hosted `GET /v1/usage` (needs `OPENEYE_API_KEY`) |
+
+Image input: exactly one of `image_path`, `image_url` (http/https only; hosts resolving to private, loopback or link-local addresses are refused unless `OPENEYE_MCP_ALLOW_PRIVATE_URLS=1`; 15 s timeout; 20 MB cap, 4 MB for hosted tools) or `image_base64` (raw or `data:` URL). Code: `cli/openeye_ai/mcp/{images,capture,servers,progress}.py`.
 
 ```json
 { "mcpServers": { "openeye": { "command": "openeye-mcp", "env": { "OPENEYE_API_KEY": "oe_..." } } } }
@@ -188,3 +198,4 @@ In this repo, `.mcp.json` launches `uv run --quiet --directory cli --extra mcp o
 | `cli/openeye_ai/adapters/base.py` | `ModelAdapter` ABC |
 | `cli/openeye_ai/server/app.py` | FastAPI server factory |
 | `cli/openeye_ai/mcp/server.py` | MCP tools |
+| `~/.openeye/mcp-servers.json` | Servers started by `openeye_serve` (read by `openeye_servers` / `openeye_stop`) |

@@ -138,3 +138,9 @@ app.command("server-config-set")(server_config_set)
 from openeye_ai.commands.docs import docs
 
 app.command("docs")(docs)
+
+# ── Doctor command ───────────────────────────────────────────────
+
+from openeye_ai.commands.doctor import doctor
+
+app.command("doctor")(doctor)

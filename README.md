@@ -75,6 +75,16 @@ claude mcp add openeye -- openeye-mcp
 
 Then ask: *"Run yolov8 on ~/Pictures/desk.jpg and tell me what's on my desk."* Setup for Claude Desktop, Cursor, VS Code and Windsurf: [MCP server for vision](https://openeye.sh/mcp-server-for-vision) and [docs/claude-skill](https://openeye.sh/docs/claude-skill).
 
+What the local server can do:
+
+- **Images in and out.** `openeye_run`, `openeye_api_detect` and `openeye_api_describe` take `image_path`, `image_url` (public http/https only) or `image_base64`. Pass `annotate: true` and the tool also returns a PNG with the boxes or masks drawn, so the agent can see what the model saw.
+- **Look at the screen or a camera.** `openeye_screenshot_detect` captures the screen or a region and runs a model on it (`pip install "openeye-sh[screen]"` for the fastest capture; macOS needs Screen Recording permission). `openeye_camera_snapshot` grabs one frame from a webcam index or an RTSP/HTTP stream (`[camera]` extra).
+- **Recall.** `openeye_recall` and `openeye_memory_stats` search what `openeye agent` has stored in its observation memory.
+- **Servers.** `openeye_serve` starts a server, `openeye_servers` lists the ones it started with their health, and `openeye_stop` stops one by port. Only servers that `openeye_serve` started are ever stopped.
+- **Progress.** `openeye_pull` and `openeye_bench` send progress notifications while they run.
+
+Something not working? `openeye doctor` checks Python, extras, GPU, camera access, downloaded models, port 8000, your API key (`--online`) and the MCP config, and prints the command that fixes each problem.
+
 No install needed for the hosted tools: connect any remote-capable MCP client to `https://openeye.sh/mcp` with your API key.
 
 ```bash
