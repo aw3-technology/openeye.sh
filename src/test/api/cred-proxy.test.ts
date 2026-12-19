@@ -118,6 +118,45 @@ describe("cred proxy", () => {
     });
   });
 
+  describe("credit packs (CRED_CREDIT_TYPE_ID)", () => {
+    const tiers = (list: unknown[]) =>
+      fetchMock.mockImplementation(async () => new Response(JSON.stringify({ pricing_tiers: list }), { status: 200 }));
+    const ids = (body: string) => JSON.parse(body).pricing_tiers.map((t: { id: string }) => t.id);
+
+    beforeEach(() => {
+      process.env.CRED_CREDIT_TYPE_ID = "ct-openeye";
+    });
+    afterEach(() => {
+      delete process.env.CRED_CREDIT_TYPE_ID;
+      fetchMock.mockImplementation(async () => new Response(JSON.stringify({ ok: true }), { status: 200 }));
+    });
+
+    it("lists only OpenEye's packs", async () => {
+      tiers([
+        { id: "all", credit_type_ids: [] },
+        { id: "ours", credit_type_ids: ["ct-openeye"] },
+        { id: "other-app", credit_type_ids: ["ct-other"] },
+      ]);
+      const res = await call("GET", "/api/cred/pricing-tiers?credit_type_id=ct-other");
+      const url = new URL(String(fetchMock.mock.calls[0][0]));
+      expect(url.searchParams.getAll("credit_type_id")).toEqual(["ct-openeye"]);
+      expect(ids(res.body)).toEqual(["ours"]);
+    });
+
+    it("falls back to all-types packs, never another app's", async () => {
+      const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+      tiers([{ id: "all", credit_type_ids: [] }, { id: "other-app", credit_type_ids: ["ct-other"] }]);
+      expect(ids((await call("GET", "/api/cred/pricing-tiers")).body)).toEqual(["all"]);
+      expect(warn).toHaveBeenCalledOnce();
+      warn.mockRestore();
+    });
+
+    it("buys OpenEye credits whatever type the browser names", async () => {
+      await call("POST", "/api/cred/checkout", { pricing_tier_id: "t", credit_type_id: "ct-other" });
+      expect(JSON.parse(String((fetchMock.mock.calls[0][1] as RequestInit).body)).credit_type_id).toBe("ct-openeye");
+    });
+  });
+
   describe("POST bodies", () => {
     it("forwards only the tier and same-origin return URLs to checkout", async () => {
       await call("POST", "/api/cred/checkout", {
