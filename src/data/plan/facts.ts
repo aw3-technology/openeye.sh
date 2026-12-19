@@ -48,3 +48,37 @@ export const bottomUp = {
     return this.developerValue + this.siteValue;
   },
 };
+
+/**
+ * What actually happened in 2026, as of 19 December. Accounts are counted in the
+ * production database; downloads are PyPI's, mirrors excluded, which only go
+ * back to 21 June. Visitors, page views and MCP requests come from Viziera, the
+ * site's analytics. Neither database holds an order or a payment, but the
+ * payment processor itself wasn't checked.
+ */
+export const actuals2026 = {
+  revenue: 0,
+  payingCustomers: 0,
+  contracts: 0,
+  /** Excludes the 12 sign-ups made by automated testers. */
+  accounts: 12,
+  accountsAll: 24,
+  releases: 4,
+  /** Unique browsers since 10 November, known bots excluded. */
+  visitors: 776,
+  pageViews: 1019,
+  /** Successful requests since 23 November. Flat at about 1,200 a day, at all hours, so mostly monitors. */
+  mcpRequests: 24953,
+  /** Hosted detection or description calls that succeeded. The log holds 36 failed ones. */
+  hostedCalls: 0,
+  downloadsSinceJune: 481,
+  downloadsByMonth: [
+    { label: "Jun", value: 14 },
+    { label: "Jul", value: 23 },
+    { label: "Aug", value: 11 },
+    { label: "Sep", value: 6 },
+    { label: "Oct", value: 10 },
+    { label: "Nov", value: 226 },
+    { label: "Dec", value: 191 },
+  ],
+};

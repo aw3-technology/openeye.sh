@@ -1,14 +1,16 @@
-import type { ReactNode } from "react";
+import type { CSSProperties, ReactNode } from "react";
 import type { DeckSlide } from "@/components/deck/DeckPlayer";
 import { Cite } from "@/components/plan/CitedText";
-import { ArrChart, BottomUpChart, FundsChart, MarketChart, PriceChart } from "@/components/plan/charts";
+import { ArrChart, FundsChart, MarketChart } from "@/components/plan/charts";
 import { citationNumber } from "@/data/plan/citations";
 import { PLAN_DATE } from "@/data/plan/content";
-import { bottomUp } from "@/data/plan/facts";
+import { actuals2026, bottomUp } from "@/data/plan/facts";
 import { byYear, cashOutQuarter, runScenario, scenarios, shared, usd } from "@/data/plan/model";
 import { getSource, type SourceId } from "@/data/plan/sources";
 import logo from "@/assets/openeye-logo-horizontal-dark.png";
-import logoLight from "@/assets/openeye-logo-horizontal.png";
+import warehouse from "@/assets/demo/scene-warehouse.jpg";
+import kitchen from "@/assets/demo/scene-kitchen.jpg";
+import workspace from "@/assets/demo/safety-workspace.jpg";
 
 /** Absolute, so links also work from the PDF. */
 const planSource = (id: string) => `https://openeye.sh/business-plan#source-${id}`;
@@ -18,37 +20,94 @@ export const deckSources: SourceId[] = [
   "oe-github", "oe-pypi", "mcp-registry", "ollama-tc", "rf-vlm", "rf-counting", "spatialab",
   "register-trust", "voxel-survey", "npm-prior", "npm-now", "rfdetr", "yolov8-docs", "so-agents", "panorama", "azure-ia",
   "gartner-cancel", "fbi-cv", "gvr-cv", "mordor-cv", "mordor-edge", "gmi-edge", "mm-edge",
-  "slash-edge", "census-cbp", "rf-pricing", "aws-price", "azure-price", "google-price", "rf-mcp", "ul-mcp", "viam-mcp",
+  "slash-edge", "census-cbp", "rf-pricing", "google-price", "rf-mcp", "ul-mcp", "viam-mcp",
   "ul-license", "conversion", "chartmogul", "crv-a", "carta-saastr", "ai-draft",
 ];
 
 const S = ({ id }: { id: SourceId }) => <Cite id={id} href={planSource(id)} />;
 
-function Slide({ title, children, className = "" }: { title?: ReactNode; children: ReactNode; className?: string }) {
+/** Unedited output of `openeye run rfdetr` (0.3.2) on the photos used here: x, y, w, h from 0 to 1. */
+type Box = { label: string; score: number; box: [number, number, number, number]; tag?: "inside" | "below" | "left" };
+const SEEN: Record<"warehouse" | "kitchen" | "workspace", Box[]> = {
+  warehouse: [
+    { label: "person", score: 0.9581, box: [0.6118, 0.0756, 0.2688, 0.9153], tag: "inside" },
+  ],
+  kitchen: [
+    { label: "apple", score: 0.9439, box: [0.3039, 0.3692, 0.0844, 0.1419] },
+    { label: "apple", score: 0.939, box: [0.4705, 0.4373, 0.0787, 0.1396] },
+    { label: "cup", score: 0.9244, box: [0.689, 0.4832, 0.1528, 0.2695] },
+    { label: "bottle", score: 0.8964, box: [0.8214, 0.2421, 0.1689, 0.3501], tag: "below" },
+    { label: "person", score: 0.8284, box: [0.9458, 0.082, 0.0542, 0.224], tag: "left" },
+    { label: "knife", score: 0.7967, box: [0.2433, 0.3619, 0.0501, 0.2699], tag: "below" },
+  ],
+  workspace: [
+    { label: "cup", score: 0.5657, box: [0.6709, 0.7263, 0.0602, 0.1063] },
+    { label: "cup", score: 0.5633, box: [0.4394, 0.703, 0.0591, 0.1023] },
+  ],
+};
+
+function Boxes({ items }: { items: Box[] }) {
   return (
-    <div className={`pitch-slide ${className}`}>
-      {title && <h2 className="pitch-title">{title}</h2>}
-      <div className="pitch-content">{children}</div>
+    <>
+      {items.map(({ label, score, tag, box: [x, y, w, h] }) => (
+        <div
+          key={`${label}${x}`}
+          className="pd-box"
+          data-tag={tag}
+          style={{ left: `${x * 100}%`, top: `${y * 100}%`, width: `${w * 100}%`, height: `${h * 100}%` }}
+        >
+          <i /><i /><i /><i />
+          <span>{label} {score.toFixed(2)}</span>
+        </div>
+      ))}
+    </>
+  );
+}
+
+/** Full-bleed photo, pushed right so the headline sits on black. */
+function Scene({ src, shift, boxes }: { src: string; shift: number; boxes: Box[] }) {
+  const at = { transform: `translateX(${shift}px)` };
+  return (
+    <div className="pd-scene">
+      <img src={src} alt="" style={at} />
+      <div className="pd-shade" style={{ "--pd-edge": `${shift}px` } as CSSProperties} />
+      <div className="pd-scene-boxes" style={at}><Boxes items={boxes} /></div>
     </div>
   );
 }
 
-/** A figure held in a detection box; the tab names where it came from. */
-function Lock({ value, tag, children }: { value: ReactNode; tag: ReactNode; children: ReactNode }) {
+function Frame() {
+  return <div className="pd-frame" aria-hidden="true"><i /><i /><i /><i /></div>;
+}
+
+function Slide({ title, children, scene, className = "" }: { title?: ReactNode; children: ReactNode; scene?: ReactNode; className?: string }) {
   return (
-    <div className="pitch-lock">
-      <span className="pitch-lock-tag">{tag}</span>
-      <i /><i /><i /><i />
-      <div className="pitch-lock-value">{value}</div>
+    <div className={`pd ${className}`}>
+      {scene}
+      <Frame />
+      {title && <h2 className="pd-title">{title}</h2>}
+      <div className="pd-content">{children}</div>
+    </div>
+  );
+}
+
+const Panel = ({ children, className = "" }: { children: ReactNode; className?: string }) => (
+  <div className={`pd-panel ${className}`}>{children}</div>
+);
+
+function Point({ head, children }: { head: ReactNode; children: ReactNode }) {
+  return (
+    <div className="pd-point">
+      <h3>{head}</h3>
       <p>{children}</p>
     </div>
   );
 }
 
-function Point({ head, children }: { head: ReactNode; children: ReactNode }) {
+function Figure({ value, children, hot }: { value: ReactNode; children: ReactNode; hot?: boolean }) {
   return (
-    <div className="pitch-point">
-      <h3>{head}</h3>
+    <div className={hot ? "pd-figure pd-hot" : "pd-figure"}>
+      <div>{value}</div>
       <p>{children}</p>
     </div>
   );
@@ -57,51 +116,58 @@ function Point({ head, children }: { head: ReactNode; children: ReactNode }) {
 const base = byYear(runScenario("base"));
 const up = byYear(runScenario("upside"));
 const baseCashOut = cashOutQuarter(runScenario("base"));
-const raise = usd(shared.raise);
+const raise = usd(shared.raise).replace(".0M", "M");
+const maxDownloads = Math.max(...actuals2026.downloadsByMonth.map((m) => m.value));
 
 export const pitchSlides: DeckSlide[] = [
   {
     id: "title",
     content: (
-      <Slide className="pitch-cover">
-        <img src={logo} alt="OpenEye" className="logo-dark" />
-        <img src={logoLight} alt="OpenEye" className="logo-light" />
-        <h1>Measurable sight for AI agents and robots</h1>
-        <p>Pitch deck, {PLAN_DATE}. AW3 Technology, Inc.</p>
+      <Slide className="pd-cover" scene={<Scene src={warehouse} shift={110} boxes={SEEN.warehouse} />}>
+        <img src={logo} alt="OpenEye" className="pd-logo" />
+        <h1>Open-source eyes <em>for the agent era.</em></h1>
+        <p>Pitch deck, {PLAN_DATE}</p>
       </Slide>
     ),
   },
   {
     id: "problem",
     content: (
-      <Slide title="Agents can describe an image. Measuring one is slow, costly and off-site.">
-        <div className="pitch-cols-2">
-          <Lock value="23.8 s" tag="General model, per image">
-            to find pallets in a photo, against 409 ms for a small detector trained for the job, at about 43 times the cost <S id="rf-vlm" />
-          </Lock>
-          <Lock value="55%" tag="Best model, spatial reasoning">
-            on a 2026 benchmark that covers depth and layout. People scored 88% <S id="spatialab" />
-          </Lock>
+      <Slide title={<>Agents can see. <em>They're slow at it.</em></>}>
+        <div className="pd-race">
+          <div>
+            <p>General AI model finding pallets in one photo</p>
+            <div className="pd-race-row"><span style={{ width: "100%" }} /><strong>23.8 s</strong></div>
+          </div>
+          <div className="pd-race-fast">
+            <p>Small detector trained for the same job, drawn to the same scale</p>
+            <div className="pd-race-row"><span style={{ width: `${(0.409 / 23.8) * 100}%` }} /><strong>0.41 s</strong></div>
+          </div>
         </div>
-        <p className="pitch-foot">
-          General models have closed much of the gap on counting, where the best now pass 90% <S id="rf-counting" />. Speed, cost, local
-          control and checkable answers are what's left, and 48% of developers trust AI output only when they can easily verify it <S id="register-trust" />.
-        </p>
+        <div className="pd-cols-3">
+          <Figure value="43×">the cost per image of the general model in the same test <S id="rf-vlm" /></Figure>
+          <Figure value="55%">best model on a 2026 spatial reasoning test. People scored 88% <S id="spatialab" /></Figure>
+          <Figure value="48%">of developers trust AI output only when they can easily verify it <S id="register-trust" /></Figure>
+        </div>
+        <p className="pd-foot">Counting is no longer the gap: the best general models now pass 90% <S id="rf-counting" />.</p>
       </Slide>
     ),
   },
   {
     id: "gap",
     content: (
-      <Slide title="The right models exist. Getting them into a working system is the hard part.">
-        <div className="pitch-split">
-          <Lock value="34%" tag="Vision deployments in production">
-            in a 2026 survey of more than 700 practitioners. The rest were still in testing or research <S id="voxel-survey" />
-          </Lock>
-          <div className="pitch-stack">
-            <Point head="Every model is its own project">Detection, depth and segmentation each bring a runtime, weights, input size and output format.</Point>
-            <Point head="Agents can't reach them">Without a tool interface, an agent falls back on guessing from pixels.</Point>
-            <Point head="Licenses differ by model and by size">Teams often find out after they ship.</Point>
+      <Slide title={<>Good vision models exist. <em>Most aren't in use yet.</em></>}>
+        <div className="pd-split-gap">
+          <div className="pd-hundred" role="img" aria-label="34 of 100 squares lit">
+            {Array.from({ length: 100 }, (_, i) => <i key={i} className={i < 34 ? "on" : undefined} />)}
+          </div>
+          <div>
+            <div className="pd-giant">34%</div>
+            <p className="pd-lead">of vision deployments had reached production in a 2026 survey of more than 700 practitioners <S id="voxel-survey" /></p>
+            <div className="pd-stack">
+              <Point head="Every model is its own project">Each brings its own runtime, weights, input size and output format.</Point>
+              <Point head="Agents can't reach them">Without a tool interface, an agent falls back on guessing from pixels.</Point>
+            </div>
           </div>
         </div>
       </Slide>
@@ -110,30 +176,30 @@ export const pitchSlides: DeckSlide[] = [
   {
     id: "solution",
     content: (
-      <Slide title="OpenEye makes a vision model as easy to use as a package">
-        <div className="pitch-split pitch-split-code">
-          <pre>
-            <code>{`$ openeye pull rfdetr
-$ openeye run rfdetr dock.jpg
-
-{
-  "model": "rfdetr",
-  "objects": [
-    {
-      "label": "person",
-      "confidence": 0.94,
-      "bbox": { "x": 0.41, "y": 0.22,
-                "w": 0.08, "h": 0.31 }
-    }
-  ]
-}`}</code>
-            <span className="pitch-caption">Illustrative output</span>
-          </pre>
-          <div className="pitch-stack">
-            <Point head="One command, one format">Seven models answer in the same JSON, so swapping one doesn't break your code.</Point>
-            <Point head="Built for agents">Claude, Cursor and other MCP clients can pull, run and serve models themselves.</Point>
-            <Point head="Runs where the images are">On a laptop, a server or an edge device. A hosted API covers everyone else.</Point>
+      <Slide className="pd-solution" title={<>One command. <em>Answers you can check.</em></>}>
+        <div className="pd-demo">
+          <div className="pd-photo">
+            <img src={kitchen} alt="Kitchen counter with two apples, a knife, a cup and a bottle" />
+            <Boxes items={SEEN.kitchen} />
           </div>
+          <Panel className="pd-terminal">
+            <pre>
+              <b>$ openeye run rfdetr kitchen.jpg -c 0.7</b>{`
+
+"objects": [
+  { "label": "apple",
+    "confidence": 0.9439,
+    "bbox": { "x": 0.3039, "y": 0.3692,
+              "w": 0.0844, "h": 0.1419 } },
+  `}<u>5 more</u>{`
+]`}
+            </pre>
+          </Panel>
+        </div>
+        <div className="pd-cols-3">
+          <Point head="Seven models, one format">Swap the model without changing the code that reads it.</Point>
+          <Point head="Built for agents">Claude, Cursor and other MCP clients call it directly.</Point>
+          <Point head="Runs where the images are">Laptop, server or edge device, with a hosted API if you'd rather not.</Point>
         </div>
       </Slide>
     ),
@@ -141,36 +207,44 @@ $ openeye run rfdetr dock.jpg
   {
     id: "product",
     content: (
-      <Slide title="The product is built and public. Production use isn't proven yet.">
-        <table className="pitch-table">
-          <thead><tr><th>Area</th><th>Available now</th><th>Not yet</th></tr></thead>
-          <tbody>
-            <tr><th>Models</th><td>Detection, open-vocabulary detection, segmentation, depth, robot actions</td><td>Training and labelling</td></tr>
-            <tr><th>Agent access</th><td>Local MCP server with 12 tools, remote server with 4</td><td>OAuth sign-in</td></tr>
-            <tr><th>Hosted API</th><td>Detection and scene description</td><td>Depth, segmentation, streaming</td></tr>
-            <tr><th>Deployment</th><td>Fleet control plane, policy presets, audit log</td><td>A reference customer</td></tr>
-          </tbody>
-        </table>
-        <p className="pitch-foot">MIT licensed, on GitHub and PyPI <S id="oe-github" /></p>
+      <Slide title={<>Built and public today. <em>Next, proof in production.</em></>}>
+        <div className="pd-cols-4">
+          {[
+            ["Models", "Detection, open-vocabulary detection, segmentation, depth and robot actions", "Training stays with partner tools"],
+            ["Agent access", "Local MCP server with 12 tools, remote server with 4", "OAuth sign-in"],
+            ["Hosted API", "Detection on RF-DETR Nano, and scene description", "Depth, segmentation and streaming"],
+            ["Deployment", "Fleet control plane, policy presets and an audit log", "A reference customer"],
+          ].map(([name, now, next]) => (
+            <Panel key={name}>
+              <h3 className="pd-serif">{name}</h3>
+              <p>{now}</p>
+              <p className="pd-next"><strong>Not yet</strong>{next}</p>
+            </Panel>
+          ))}
+        </div>
+        <p className="pd-foot">MIT licensed, on GitHub and PyPI <S id="oe-github" /></p>
       </Slide>
     ),
   },
   {
     id: "why-now",
     content: (
-      <Slide title="Agents now have a standard socket for tools, and few of those tools can see">
-        <div className="pitch-cols-2">
-          <Lock value="10×" tag="MCP package downloads, one year">
-            from 40.8 million <S id="npm-prior" /> to 415.9 million <S id="npm-now" /> in comparable 30-day windows
-          </Lock>
-          <Lock value="34 of 97,522" tag="Registry servers matching vision terms">
-            by our keyword count of the official registry on 19 December 2026 <S id="mcp-registry" />
-          </Lock>
-        </div>
-        <div className="pitch-cols-3">
-          <Point head="Agents are at work">59% of surveyed developers use them, up from 31% <S id="so-agents" /></Point>
-          <Point head="Small models got good">RF-DETR Nano scores 48.4 on COCO under Apache 2.0 <S id="rfdetr" />; YOLOv8n scores 37.3 <S id="yolov8-docs" /></Point>
-          <Point head="Cloud vision is being retired">AWS Panorama ended in May 2026 <S id="panorama" />; Azure Image Analysis ends in 2028 <S id="azure-ia" /></Point>
+      <Slide title={<>Agents got a standard socket. <em>Few of the tools can see.</em></>}>
+        <div className="pd-why">
+          <div className="pd-growth">
+            <div><strong>40.8M</strong><span style={{ height: (40.8 / 415.9) * 360 }} /><p>Dec 2025 <S id="npm-prior" /></p></div>
+            <div className="on"><strong>415.9M</strong><span style={{ height: 360 }} /><p>Dec 2026 <S id="npm-now" /></p></div>
+            <p>Downloads of the main MCP package in 30 days</p>
+          </div>
+          <div>
+            <div className="pd-giant pd-giant-sm">34 <small>of 97,522</small></div>
+            <p className="pd-lead">servers in the official MCP registry match vision terms, by our own count in December 2026 <S id="mcp-registry" /></p>
+            <div className="pd-stack">
+              <Point head="59% of developers use agents at work">Up from 31% in 2025 <S id="so-agents" /></Point>
+              <Point head="Small open models got good">RF-DETR Nano scores 48.4 on COCO <S id="rfdetr" />, YOLOv8n 37.3 <S id="yolov8-docs" /></Point>
+              <Point head="Big clouds are stepping back">AWS Panorama ended in May 2026 <S id="panorama" />; Azure Image Analysis ends in 2028 <S id="azure-ia" /></Point>
+            </div>
+          </div>
         </div>
       </Slide>
     ),
@@ -178,21 +252,25 @@ $ openeye run rfdetr dock.jpg
   {
     id: "market",
     content: (
-      <Slide title={`We count buyers: about ${usd(bottomUp.total)} a year in our first regions`}>
-        <div className="pitch-cols-2 pitch-top">
-          <div className="pitch-chart">
-            <h3>Bottom-up</h3>
-            <BottomUpChart />
-            <p>
+      <Slide title={<>A market we counted, <em>buyer by buyer.</em></>}>
+        <div className="pd-cols-2">
+          <div>
+            <div className="pd-giant">{usd(bottomUp.total)}</div>
+            <p className="pd-lead">a year in our first regions</p>
+            <div className="pd-splitbar">
+              <span style={{ flexGrow: bottomUp.siteValue }}><b>{usd(bottomUp.siteValue)}</b>US factories and warehouses</span>
+              <span style={{ flexGrow: bottomUp.developerValue }}><b>{usd(bottomUp.developerValue)}</b>Developers</span>
+            </div>
+            <p className="pd-foot">
               {bottomUp.sitesUs.toLocaleString("en-US")} sites with 20+ staff <S id="census-cbp" /> × {bottomUp.siteShare * 100}% × {usd(shared.contractValue)}.{" "}
-              {(bottomUp.developersNorthAmerica / 1e6).toFixed(1)} million developers <S id="slash-edge" /> × {bottomUp.payingShare * 100}% × {usd(bottomUp.apiYear)}. Shares and prices are our assumptions.
+              {(bottomUp.developersNorthAmerica / 1e6).toFixed(1)} million North American edge AI developers <S id="slash-edge" /> × {bottomUp.payingShare * 100}% × {usd(bottomUp.apiYear)}. Shares and prices are our assumptions.
             </p>
           </div>
-          <div className="pitch-chart">
+          <Panel className="pd-chart">
             <h3>Analyst estimates for 2026</h3>
             <MarketChart citeHref={planSource} />
-            <p>They disagree up to ninefold, so nothing in this deck depends on them.</p>
-          </div>
+            <p>They differ by up to nine times, so nothing in this deck depends on them.</p>
+          </Panel>
         </div>
       </Slide>
     ),
@@ -200,41 +278,34 @@ $ openeye run rfdetr dock.jpg
   {
     id: "model",
     content: (
-      <Slide title="Local use is free. Customers pay for hosting, teams and deployments.">
-        <div className="pitch-cols-2 pitch-top">
-          <table className="pitch-table">
-            <thead><tr><th>Stream</th><th>Price assumed</th><th>Status</th></tr></thead>
-            <tbody>
-              <tr><th>Hosted API</th><td>{usd(shared.apiSpendPerMonth)} a month, average account</td><td>Live, pre-revenue</td></tr>
-              <tr><th>Team plan</th><td>{usd(shared.teamPricePerMonth)} a month</td><td>Proposed</td></tr>
-              <tr><th>Deployment</th><td>{usd(shared.contractValue)} a year</td><td>Proposed</td></tr>
-            </tbody>
-          </table>
-          <div className="pitch-chart">
-            <h3>Detection is a commodity: list price per 1,000 images</h3>
-            <PriceChart citeHref={planSource} />
-            <p>The API is the way in. Contracts carry {Math.round((base[2].revenueContracts / base[2].revenue) * 100)}% of base-case revenue in 2029.</p>
-          </div>
+      <Slide title={<>Free to run. <em>Paid when we carry the load.</em></>}>
+        <div className="pd-stairs">
+          <div style={{ height: 300 }}><h3>Local</h3><strong>$0</strong><p>CLI, models and MCP server</p></div>
+          <div style={{ height: 370 }}><h3>Hosted API</h3><strong>{usd(shared.apiSpendPerMonth)}<small>/month</small></strong><p>Assumed average account. Live, pre-revenue</p></div>
+          <div style={{ height: 440 }}><h3>Team plan</h3><strong>{usd(shared.teamPricePerMonth)}<small>/month</small></strong><p>Shared devices, history and keys. Proposed</p></div>
+          <div style={{ height: 510 }} className="on"><h3>Deployment</h3><strong>{usd(shared.contractValue)}<small>/year</small></strong><p>Per site. Proposed, and {Math.round((base[2].revenueContracts / base[2].revenue) * 100)}% of base-case revenue in 2029</p></div>
         </div>
+        <p className="pd-foot">
+          Plain detection is a commodity, from $0.49 <S id="rf-pricing" /> to $2.25 <S id="google-price" /> per 1,000 images at list price. The API is the way in, not the business.
+        </p>
       </Slide>
     ),
   },
   {
     id: "competition",
     content: (
-      <Slide title="Strong rivals already ship vision tools for agents. They start from a hosted account.">
-        <table className="pitch-table">
+      <Slide title={<>Rivals start from a hosted account. <em>We start on your machine.</em></>}>
+        <table className="pd-table">
           <thead><tr><th /><th>Local agent tools, no account</th><th>Several model families</th><th>Hosted inference</th><th>Device fleet</th></tr></thead>
           <tbody>
-            <tr className="pitch-own"><th>OpenEye</th><td>Yes</td><td>Yes</td><td>Two endpoints</td><td>Early</td></tr>
+            <tr className="pd-own"><th>OpenEye</th><td>Yes</td><td>Yes</td><td>Two endpoints</td><td>Early</td></tr>
             <tr><th>Roboflow</th><td>Hosted MCP server <S id="rf-mcp" /></td><td>Yes</td><td>Yes</td><td>Enterprise add-on <S id="rf-pricing" /></td></tr>
             <tr><th>Ultralytics</th><td>Hosted MCP server <S id="ul-mcp" /></td><td>YOLO first</td><td>Yes</td><td>Not established</td></tr>
             <tr><th>Viam</th><td>Hosted MCP server <S id="viam-mcp" /></td><td>Through its platform</td><td>Yes</td><td>Yes</td></tr>
           </tbody>
         </table>
-        <p className="pitch-foot">
-          What could last: being the tool agents reach for by default, staying neutral between model makers, and holding the deployment record.
-          None of these is in place yet.
+        <p className="pd-foot">
+          What could last: being the tool agents reach for by default, staying neutral between model makers, and holding the deployment record. None is in place yet.
         </p>
       </Slide>
     ),
@@ -242,25 +313,25 @@ $ openeye run rfdetr dock.jpg
   {
     id: "gtm",
     content: (
-      <Slide title="Win agent developers first, then teams with devices, then sites">
-        <ol className="pitch-steps">
+      <Slide title={<>Agent developers first. <em>Then teams. Then sites.</em></>}>
+        <ol className="pd-path">
           <li>
             <span>First half of 2027</span>
-            <h3>Agent developers</h3>
+            <h3 className="pd-serif">Agent developers</h3>
             <p>Publish a benchmark of agents with and without vision tools. Get setup under a minute in four major clients.</p>
           </li>
           <li>
             <span>Second half of 2027</span>
-            <h3>Robotics and edge teams</h3>
+            <h3 className="pd-serif">Robotics and edge teams</h3>
             <p>ROS 2 adapter, multi-camera support and a Team plan, built with five design partners.</p>
           </li>
           <li>
             <span>From late 2027</span>
-            <h3>Warehouses and factories</h3>
+            <h3 className="pd-serif">Warehouses and factories</h3>
             <p>Fixed-scope pilots on existing cameras, sold with robot integrators, converting to annual contracts.</p>
           </li>
         </ol>
-        <p className="pitch-foot">
+        <p className="pd-foot">
           The base case assumes {scenarios.base.apiConversion * 100}% of sign-ups pay. The median for developer products was 5% in a 2023 survey <S id="conversion" />.
         </p>
       </Slide>
@@ -269,14 +340,26 @@ $ openeye run rfdetr dock.jpg
   {
     id: "traction",
     content: (
-      <Slide title="It's early: the code has shipped, and adoption is the thing to prove">
-        <div className="pitch-cols-3 pitch-locks">
-          <Lock value="247" tag="Package downloads, last month">from PyPI, including automated installs <S id="oe-pypi" /></Lock>
-          <Lock value="3" tag="Published releases">since March 2026, plus a hosted API, a remote MCP server and a registry listing <S id="oe-github" /></Lock>
-          <Lock value="$0" tag="Revenue">OpenEye is pre-revenue, with no signed contracts</Lock>
+      <Slide title={<>2026: the product shipped. <em>Adoption starts now.</em></>}>
+        <div className="pd-split-traction">
+          <div className="pd-cols-2 pd-figures">
+            <Figure value={usd(actuals2026.revenue)} hot>revenue in 2026, with no paying customers or signed contracts</Figure>
+            <Figure value={actuals2026.visitors}>website visitors since 10 November, with {actuals2026.pageViews.toLocaleString("en-US")} page views</Figure>
+            <Figure value={actuals2026.downloadsSinceJune}>PyPI downloads since 21 June, some of them automated <S id="oe-pypi" /></Figure>
+            <Figure value={actuals2026.accounts}>accounts on openeye.sh, not counting {actuals2026.accountsAll - actuals2026.accounts} made by automated testers</Figure>
+          </div>
+          <Panel className="pd-months">
+            <h3>PyPI downloads by month, 2026</h3>
+            <div>
+              {actuals2026.downloadsByMonth.map((m) => (
+                <span key={m.label}><b>{m.value}</b><i style={{ height: (m.value / maxDownloads) * 240 }} />{m.label}</span>
+              ))}
+            </div>
+            <p>June from the 21st, December to the 18th. The hosted API launched in November.</p>
+          </Panel>
         </div>
-        <p className="pitch-foot">
-          The category has a precedent. Ollama does for language models what OpenEye does for vision models, and reports over 8.9 million developers a month <S id="ollama-tc" />.
+        <p className="pd-foot">
+          {actuals2026.releases} releases since March <S id="oe-github" />. The remote MCP server has answered {Math.round(actuals2026.mcpRequests / 1000)}K requests since 23 November, mostly automated. No hosted image call has completed yet. The precedent: Ollama does this for language models and reports over 8.9 million developers a month <S id="ollama-tc" />.
         </p>
       </Slide>
     ),
@@ -284,43 +367,65 @@ $ openeye run rfdetr dock.jpg
   {
     id: "financials",
     content: (
-      <Slide title={`Base case: ${usd(base[2].arr)} of recurring revenue by the end of 2029`}>
-        <div className="pitch-split pitch-split-chart">
-          <div className="pitch-chart"><ArrChart /></div>
-          <div className="pitch-stack">
-            <Point head="Base is deliberately modest">Only 13.4% of software companies reach $1 million of recurring revenue in under three years <S id="chartmogul" /></Point>
-            <Point head="Upside is the venture case">{usd(up[2].arr)} approaches the $2 million to $5 million where Series A talks generally start <S id="crv-a" /></Point>
+      <Slide title={<>From {usd(actuals2026.revenue)} today <em>to {usd(base[2].arr)} in the base case.</em></>}>
+        <div className="pd-split-chart">
+          <Panel className="pd-chart"><h3>Projected annual recurring revenue (ARR)</h3><ArrChart /></Panel>
+          <div className="pd-stack">
+            <Point head="The base case is modest on purpose">Only 13.4% of software companies reach $1 million of ARR in under three years <S id="chartmogul" /></Point>
+            <Point head="The upside is the venture case">{usd(up[2].arr)} nears the $2 million to $5 million where Series A talks generally start <S id="crv-a" /></Point>
             <Point head="What moves it">Sign-up growth and the number of deployment contracts</Point>
           </div>
         </div>
-        <p className="pitch-foot">Projections from stated assumptions. OpenEye has no revenue history.</p>
+        <dl className="pd-years">
+          <div><dt>2026 actual</dt><dd>{usd(actuals2026.revenue)}</dd></div>
+          {base.map((y) => <div key={y.year}><dt>End of {y.year}, projected</dt><dd>{usd(y.arr)}</dd></div>)}
+        </dl>
       </Slide>
     ),
   },
   {
     id: "risks",
     content: (
-      <Slide title="What could stop us, and what we do about it">
-        <table className="pitch-table">
-          <thead><tr><th>Risk</th><th>Response</th></tr></thead>
-          <tbody>
-            <tr><th>Agents don't need it. Gartner expects over 40% of agentic projects to be cancelled by the end of 2027 <S id="gartner-cancel" /></th><td>Test demand with the benchmark and user interviews before hiring</td></tr>
-            <tr><th>YOLO models are AGPL-3.0 or need a paid license <S id="ul-license" /></th><td>The hosted API runs RF-DETR Nano, which is Apache 2.0. Show a notice when YOLO is installed locally</td></tr>
-            <tr><th>Draft EU guidance treats vision that stops a robot as a safety component <S id="ai-draft" /></th><td>Only ever supplement certified protection, and say so everywhere</td></tr>
-            <tr><th>Rivals add local, account-free agent tools</th><td>Support their models, stay neutral, win on setup time</td></tr>
-          </tbody>
-        </table>
+      <Slide title={<>What could stop us, <em>and our answer.</em></>}>
+        <div className="pd-grid-2">
+          <Panel>
+            <h3 className="pd-serif">Agents may not need it</h3>
+            <p>Gartner expects over 40% of agentic projects to be cancelled by the end of 2027 <S id="gartner-cancel" />.</p>
+            <p className="pd-answer">We test demand with the benchmark and user interviews before hiring.</p>
+          </Panel>
+          <Panel>
+            <h3 className="pd-serif">Rivals go local</h3>
+            <p>Roboflow and Ultralytics could ship local, account-free agent tools.</p>
+            <p className="pd-answer">We support their models, stay neutral and win on setup time.</p>
+          </Panel>
+          <Panel>
+            <h3 className="pd-serif">Model licenses</h3>
+            <p>YOLO models are AGPL-3.0 or need a paid license <S id="ul-license" />.</p>
+            <p className="pd-answer">The hosted API runs RF-DETR Nano, which is Apache 2.0.</p>
+          </Panel>
+          <Panel>
+            <h3 className="pd-serif">Safety rules</h3>
+            <p>Draft EU guidance treats vision that stops a robot as a safety component <S id="ai-draft" />.</p>
+            <p className="pd-answer">We only ever supplement certified protection, and say so everywhere.</p>
+          </Panel>
+        </div>
       </Slide>
     ),
   },
   {
     id: "team",
     content: (
-      <Slide title="One founder today, with the first hire already planned around that risk">
-        <div className="pitch-cols-3 pitch-team">
-          <Point head="William Schulz, founder and lead">Previously worked in software engineering across ML infrastructure and robotics systems.</Point>
-          <Point head="Founding engineer, Q3 2027">Owns the runtime and models, and removes the single point of failure.</Point>
-          <Point head="Solutions engineer, Q4 2028">Joins once pilots are repeatable enough to hand over.</Point>
+      <Slide title={<>One founder today. <em>The first hire fixes that.</em></>}>
+        <div className="pd-team">
+          <Panel className="pd-founder">
+            <div className="pd-box pd-box-static"><i /><i /><i /><i /><span>founder</span></div>
+            <h3 className="pd-serif">William Schulz</h3>
+            <p>Founder and lead. Previously worked in software engineering across ML infrastructure and robotics systems.</p>
+          </Panel>
+          <div className="pd-stack">
+            <Panel><span>Q3 2027</span><h3 className="pd-serif">Founding engineer</h3><p>Owns the runtime and models, and removes the single point of failure.</p></Panel>
+            <Panel><span>Q4 2028</span><h3 className="pd-serif">Solutions engineer</h3><p>Joins once pilots are repeatable enough to hand over.</p></Panel>
+          </div>
         </div>
       </Slide>
     ),
@@ -328,42 +433,39 @@ $ openeye run rfdetr dock.jpg
   {
     id: "funding",
     content: (
-      <Slide title={`${raise} funds the base case until ${baseCashOut}`}>
-        <div className="pitch-cols-2 pitch-top">
-          <div className="pitch-chart">
+      <Slide title={<>Raising {raise} <em>to prove it.</em></>}>
+        <div className="pd-cols-2">
+          <Panel className="pd-chart">
             <h3>Planned spending, Q2 2027 to Q4 2028</h3>
             <FundsChart />
-            <p>The rest of the round and gross profit carry the company into 2029.</p>
-          </div>
-          <div className="pitch-stack">
-            <Point head="By the end of 2027">Published benchmark, Team plan, first paid deployment</Point>
-            <Point head="By the end of 2028">{usd(base[1].arr)} of recurring revenue and {Math.round(base[1].contracts)} active contracts</Point>
+            <p>The rest of the round and gross profit carry the base case until {baseCashOut}.</p>
+          </Panel>
+          <div className="pd-stack pd-miles">
+            <Point head="By the end of 2027">Published benchmark, Team plan and first paid deployment</Point>
+            <Point head="By the end of 2028">{usd(base[1].arr)} of ARR and {Math.round(base[1].contracts)} active contracts</Point>
             <Point head="Room for delay">Companies that reached Series A took a median of 22 months after seed <S id="carta-saastr" /></Point>
           </div>
         </div>
-        <p className="pitch-foot">
-          For information only. This isn't an offer to sell securities or a solicitation of an offer to buy them.
-        </p>
+        <p className="pd-foot">For information only. This isn't an offer to sell securities or a solicitation of an offer to buy them.</p>
       </Slide>
     ),
   },
   {
     id: "close",
     content: (
-      <Slide className="pitch-cover">
-        <img src={logo} alt="OpenEye" className="logo-dark" />
-        <img src={logoLight} alt="OpenEye" className="logo-light" />
-        <h1>Try it, then tell us what your agent couldn't see</h1>
-        <p className="pitch-command">pipx install openeye-sh</p>
-        <p>contact@aw3.tech. The full plan is at openeye.sh/business-plan.</p>
+      <Slide className="pd-cover" scene={<Scene src={workspace} shift={380} boxes={SEEN.workspace} />}>
+        <img src={logo} alt="OpenEye" className="pd-logo" />
+        <h1>Give your agent <em>something to see with.</em></h1>
+        <p className="pd-command">$ pipx install openeye-sh</p>
+        <p>contact@aw3.tech<br />openeye.sh/business-plan</p>
       </Slide>
     ),
   },
   {
     id: "sources",
     content: (
-      <Slide title="Sources">
-        <ol className="pitch-sources">
+      <Slide title="Sources" className="pd-sources-slide">
+        <ol className="pd-sources">
           {[...deckSources]
             .sort((a, b) => citationNumber(a) - citationNumber(b))
             .map((id) => {
@@ -376,7 +478,7 @@ $ openeye run rfdetr dock.jpg
               );
             })}
         </ol>
-        <p className="pitch-foot">Numbers match the business plan, which adds dates and notes on each source.</p>
+        <p className="pd-foot">Numbers match the business plan, which adds dates and notes. Account, revenue, traffic and release figures are OpenEye's own records on {PLAN_DATE}. Boxes on photos are real OpenEye output.</p>
       </Slide>
     ),
   },
