@@ -9,6 +9,7 @@ from . import (
     devices,  # noqa: F401
     groups,  # noqa: F401
     maintenance,  # noqa: F401
+    rollout,  # noqa: F401
 )
 from ._helpers import fleet_app
 

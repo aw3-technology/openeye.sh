@@ -20,6 +20,10 @@ from .deployment import (
     DeploymentCreateRequest,
     DeploymentDeviceStatusResponse,
     DeploymentResponse,
+    MetricGate,
+    RolloutCreateRequest,
+    RolloutEvaluation,
+    RolloutPolicy,
     RolloutStage,
 )
 from .device import (
@@ -84,6 +88,10 @@ __all__ = [
     "DeploymentCreateRequest",
     "DeploymentResponse",
     "DeploymentDeviceStatusResponse",
+    "MetricGate",
+    "RolloutCreateRequest",
+    "RolloutEvaluation",
+    "RolloutPolicy",
     # groups
     "AutoScalingPolicy",
     "DeviceGroupCreateRequest",
