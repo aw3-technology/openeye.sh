@@ -63,13 +63,13 @@ export const actuals2026 = {
   /** Excludes the 12 sign-ups made by automated testers. */
   accounts: 12,
   accountsAll: 24,
-  releases: 4,
+  releases: 5,
   /** Unique browsers since 10 November, known bots excluded. */
   visitors: 776,
   pageViews: 1019,
   /** Successful requests since 23 November. Flat at about 1,200 a day, at all hours, so mostly monitors. */
   mcpRequests: 24953,
-  /** Hosted detection or description calls that succeeded. The log holds 36 failed ones. */
+  /** Hosted calls completed by customers. Our own test succeeded on 19 December; 36 earlier calls failed. */
   hostedCalls: 0,
   downloadsSinceJune: 481,
   downloadsByMonth: [
