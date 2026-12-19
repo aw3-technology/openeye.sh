@@ -315,3 +315,15 @@ def test_autolabel_cli_requires_grounding_dino(tmp_path):
         ],
     )
     assert r.exit_code == 1 and "openeye pull grounding-dino" in r.output
+
+
+def test_balanced_splits_never_empty():
+    from openeye_ai.mlops.feedback_loop import _balanced_splits
+
+    for n in range(2, 12):
+        for frac in (0.01, 0.2, 0.99):
+            keys = [f"/tmp/run{n}-{frac}/img{i}.jpg" for i in range(n)]
+            splits = _balanced_splits(keys, frac)
+            assert "train" in splits and "val" in splits, (n, frac, splits)
+            assert splits == _balanced_splits(keys, frac)  # stable
+    assert _balanced_splits(["only.jpg"], 0.2) in (["train"], ["val"])

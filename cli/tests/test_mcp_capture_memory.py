@@ -238,7 +238,7 @@ async def test_recall_summary_and_validation(memory_file):
 async def test_recall_without_memory_file(tmp_path, monkeypatch):
     monkeypatch.setenv("OPENEYE_MEMORY_PATH", str(tmp_path / "none.jsonl"))
     out = json.loads(await server.openeye_recall())
-    assert out["total_matches"] == 0 and "No memory file" in out["note"]
+    assert out["total_matches"] == 0 and "No memory at" in out["note"]
     stats = json.loads(await server.openeye_memory_stats())
     assert stats == {
         "path": str(tmp_path / "none.jsonl"),
@@ -249,11 +249,9 @@ async def test_recall_without_memory_file(tmp_path, monkeypatch):
 
 @pytest.mark.asyncio
 async def test_memory_stats(memory_file):
-    with open(memory_file, "a") as f:
-        f.write("{not json\n")
     stats = json.loads(await server.openeye_memory_stats())
     assert stats["observations"] == 3
-    assert stats["corrupt_lines"] == 1
+    assert stats["path"].endswith(".db")  # the legacy JSONL was migrated
     assert stats["recent"] == {"last_1h": 2, "last_24h": 3, "last_7d": 3}
     assert stats["top_labels"]["person"] == 2
     assert stats["top_tags"] == {"person": 2, "cup": 1}
@@ -274,3 +272,32 @@ def test_new_tools_registered():
     tools = {t.name: t for t in server.mcp._tool_manager.list_tools()}
     assert "ctx" not in tools["openeye_pull"].parameters["properties"]
     assert isinstance(TextContent(type="text", text="x"), TextContent)
+
+
+@pytest.mark.asyncio
+async def test_recall_reads_sqlite_under_openeye_home(tmp_path, monkeypatch):
+    """Default path follows OPENEYE_HOME at call time and reads the SQLite store."""
+    from openeye_ai import config
+    from openeye_ai.memory.store import ObservationMemoryStore
+
+    monkeypatch.delenv("OPENEYE_MEMORY_PATH", raising=False)
+    monkeypatch.delenv("OPENEYE_MEMORY_DB", raising=False)
+    monkeypatch.setattr(config, "OPENEYE_HOME", tmp_path)
+    store = ObservationMemoryStore()
+    store.store(_obs(7, "Red mug on the desk", minutes_ago=5, sig=0.7, labels=["cup"]))
+    store.close()
+    assert (tmp_path / "memory" / "observations.db").exists()
+
+    stats = json.loads(await server.openeye_memory_stats())
+    assert stats["observations"] == 1
+    out = json.loads(await server.openeye_recall(query="mug"))
+    assert [o["tick"] for o in out["observations"]] == [7]
+
+
+@pytest.mark.asyncio
+async def test_recall_question_uses_semantic_answer(memory_file):
+    out = json.loads(
+        await server.openeye_recall(question="when was the cup last seen?")
+    )
+    assert {"answer", "hits", "intent"} <= out.keys()
+    assert out["hits"] and out["hits"][0]["tick"] == 3

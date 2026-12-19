@@ -25,6 +25,10 @@ openeye api detect photo.jpg
 openeye api detect photo.jpg --confidence 0.5
 openeye api detect photo.jpg --pretty
 openeye api describe photo.jpg --prompt "what hazards are present?"
+openeye api detect photo.jpg --prompt "hard hat, vest"
+openeye api segment photo.jpg --boxes '[{"x":0.1,"y":0.1,"w":0.3,"h":0.4}]'
+openeye api ocr receipt.jpg
+openeye api embed photo.jpg --text "a forklift" --text "a person"
 openeye api models
 openeye api usage --days 7
 ```

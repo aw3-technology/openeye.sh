@@ -387,3 +387,54 @@ def test_outgoing_image_unchanged_without_policy(tmp_path, monkeypatch):
     monkeypatch.delenv("OPENEYE_GOVERNANCE_CONFIG", raising=False)
     img_path = _make_jpeg(tmp_path / "photo.jpg")
     assert _outgoing_image(img_path) == img_path.read_bytes()
+
+
+def _ok(payload):
+    resp = MagicMock(status_code=200)
+    resp.json.return_value = payload
+    return MagicMock(return_value=resp)
+
+
+def test_api_detect_model_and_prompt(tmp_path, monkeypatch):
+    img_path = _make_jpeg(tmp_path / "photo.jpg")
+    _set_key(monkeypatch)
+    req = _ok({"objects": [], "credits_used": 3})
+    monkeypatch.setattr("httpx.request", req)
+    result = runner.invoke(
+        app,
+        ["api", "detect", str(img_path), "--model", "rfdetr-nano", "--prompt", "mug"],
+    )
+    assert result.exit_code == 0, result.output
+    data = req.call_args.kwargs["data"]
+    assert data["model"] == "rfdetr-nano" and data["prompt"] == "mug"
+
+
+def test_api_segment_ocr_embed(tmp_path, monkeypatch):
+    img_path = _make_jpeg(tmp_path / "photo.jpg")
+    _set_key(monkeypatch)
+
+    req = _ok({"masks": []})
+    monkeypatch.setattr("httpx.request", req)
+    boxes = '[{"x":0.1,"y":0.1,"w":0.2,"h":0.2}]'
+    result = runner.invoke(app, ["api", "segment", str(img_path), "--boxes", boxes])
+    assert result.exit_code == 0, result.output
+    assert req.call_args.args[1].endswith("/v1/segment")
+    assert req.call_args.kwargs["data"] == {
+        "boxes": '[{"x": 0.1, "y": 0.1, "w": 0.2, "h": 0.2}]'
+    }
+
+    bad = runner.invoke(app, ["api", "segment", str(img_path), "--boxes", "{nope"])
+    assert bad.exit_code == 1
+
+    monkeypatch.setattr("httpx.request", _ok({"text": "HELLO WORLD"}))
+    result = runner.invoke(app, ["api", "ocr", str(img_path)])
+    assert result.exit_code == 0 and "HELLO WORLD" in result.output
+
+    req = _ok({"texts": [[0.1, 0.2]]})
+    monkeypatch.setattr("httpx.request", req)
+    result = runner.invoke(app, ["api", "embed", "--text", "a cat", "--text", "a dog"])
+    assert result.exit_code == 0, result.output
+    assert req.call_args.kwargs["files"] is None
+    assert req.call_args.kwargs["data"] == {"texts": '["a cat", "a dog"]'}
+
+    assert runner.invoke(app, ["api", "embed"]).exit_code == 1

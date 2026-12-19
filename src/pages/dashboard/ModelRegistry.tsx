@@ -35,21 +35,27 @@ import type { ModelEntry } from "@/components/dashboard/model-registry/types";
 // ── Registry data helpers ────────────────────────────────────────────────────
 
 const MODEL_SIZES: Record<string, { size_mb?: number; extras?: string; adapter: string }> = {
-  YOLOv8: { size_mb: 22, extras: "pipx install openeye-sh[yolo]", adapter: "yolov8" },
-  YOLO26: { size_mb: 5, extras: "pipx install openeye-sh[yolo]", adapter: "yolo26" },
-  "RF-DETR": { size_mb: 39, extras: "pipx install openeye-sh[rfdetr]", adapter: "rf_detr" },
+  // Sizes and extras follow cli/openeye_ai/models.yaml.
+  YOLOv8: { size_mb: 6, extras: "pipx install 'openeye-sh[yolo]'", adapter: "yolov8" },
+  YOLO26: { size_mb: 6, extras: "pipx install 'openeye-sh[yolo]'", adapter: "yolo26" },
+  "YOLO26 Pose": { size_mb: 8, extras: "pipx install 'openeye-sh[yolo]'", adapter: "yolo26-pose" },
+  "YOLO26 Classify": { size_mb: 6, extras: "pipx install 'openeye-sh[yolo]'", adapter: "yolo26-cls" },
+  "RF-DETR": { size_mb: 120, extras: "pipx install 'openeye-sh[rfdetr]'", adapter: "rfdetr" },
   YOLOWorld: { adapter: "yoloworld" },
-  "SAM 2": { size_mb: 38, extras: "pipx install openeye-sh[sam]", adapter: "sam2" },
-  "Grounded-SAM": { adapter: "grounded_sam" },
+  "SAM 2": { size_mb: 150, extras: "pipx install 'openeye-sh[sam]'", adapter: "sam2" },
+  "Grounded SAM 2": { size_mb: 845, extras: "pipx install 'openeye-sh[grounded-sam]'", adapter: "grounded-sam2" },
   FastSAM: { adapter: "fastsam" },
-  "Qwen2.5-VL": { adapter: "qwen_vl", extras: "pipx install openeye-sh[vlm]" },
+  "Qwen2.5-VL": { adapter: "qwen_vl", extras: "pipx install 'openeye-sh[vlm]'" },
   "InternVL 2.5": { adapter: "internvl" },
   "Phi-3 Vision": { adapter: "phi3_vision" },
-  "Grounding DINO": { size_mb: 694, extras: "pipx install openeye-sh[grounding]", adapter: "grounding_dino" },
+  "Grounding DINO": { size_mb: 341, extras: "pipx install 'openeye-sh[grounding]'", adapter: "grounding-dino" },
   OWLv2: { adapter: "owlv2" },
-  "Depth Anything V2": { size_mb: 97, extras: "pipx install openeye-sh[depth]", adapter: "depth_anything" },
+  "Depth Anything V2": { size_mb: 98, extras: "pipx install 'openeye-sh[depth]'", adapter: "depth-anything" },
   DUSt3R: { adapter: "dust3r" },
-  SmolVLA: { size_mb: 500, extras: "pipx install openeye-sh[vla]", adapter: "smolvla" },
+  SmolVLA: { size_mb: 500, extras: "pipx install 'openeye-sh[smolvla]'", adapter: "smolvla" },
+  RapidOCR: { size_mb: 32, extras: "pipx install 'openeye-sh[ocr]'", adapter: "rapidocr" },
+  "YuNet Face": { size_mb: 0.3, extras: "pipx install 'openeye-sh[face]'", adapter: "yunet" },
+  "CLIP ViT-B/32": { size_mb: 605, extras: "pipx install 'openeye-sh[embedding]'", adapter: "clip" },
 };
 
 function buildRegistryModels(): ModelEntry[] {
@@ -95,16 +101,13 @@ export default function ModelRegistry() {
   const [statusFilter, setStatusFilter] = useState<"all" | "integrated" | "planned">("all");
   const [models, setModels] = useState<ModelEntry[]>(buildRegistryModels);
 
-  // Mark active model as downloaded
+  // Mark every model the connected server serves (`openeye serve a,b,c`).
   useEffect(() => {
     if (!healthData?.model) return;
-    setModels((prev) =>
-      prev.map((m) =>
-        healthData.model.toLowerCase().includes(m.key.replace(/_/g, ""))
-          ? { ...m, downloaded: true }
-          : m,
-      ),
+    const served = new Set(
+      [healthData.model, ...(healthData.models ?? [])].map((id) => id.toLowerCase()),
     );
+    setModels((prev) => prev.map((m) => (served.has(m.key) ? { ...m, downloaded: true } : m)));
   }, [healthData]);
 
   const categories = useMemo(

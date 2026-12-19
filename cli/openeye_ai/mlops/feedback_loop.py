@@ -97,6 +97,19 @@ def _split_for(key: str, val_fraction: float) -> str:
     return "val" if h < val_fraction else "train"
 
 
+def _balanced_splits(keys: list[str], val_fraction: float) -> list[str]:
+    """Stable hash split, but never all-val or all-train once there are two
+    or more images: a small feedback batch must still train and evaluate."""
+    splits = [_split_for(k, val_fraction) for k in keys]
+    if len(keys) >= 2 and val_fraction > 0:
+        hashes = [hashlib.sha1(k.encode()).hexdigest() for k in keys]
+        if "train" not in splits:
+            splits[max(range(len(keys)), key=hashes.__getitem__)] = "train"
+        if "val" not in splits:
+            splits[min(range(len(keys)), key=hashes.__getitem__)] = "val"
+    return splits
+
+
 def _yolo_line(cls_id: int, bbox: dict) -> str:
     x, y, w, h = (float(bbox[k]) for k in ("x", "y", "w", "h"))
     return f"{cls_id} {x + w / 2:.6f} {y + h / 2:.6f} {w:.6f} {h:.6f}"
@@ -148,9 +161,10 @@ def build_yolo_dataset(
 
     counts = {"train": 0, "val": 0}
     eval_rows: list[dict] = []
-    for i, (src_s, boxes) in enumerate(sorted(by_image.items())):
+    items = sorted(by_image.items())
+    splits = _balanced_splits([k for k, _ in items], val_fraction)
+    for i, ((src_s, boxes), split) in enumerate(zip(items, splits)):
         src = Path(src_s)
-        split = _split_for(src_s, val_fraction)
         stem = f"fb_{i:05d}_{src.stem}"
         dest = out_dir / "images" / split / f"{stem}{src.suffix}"
         shutil.copy2(src, dest)

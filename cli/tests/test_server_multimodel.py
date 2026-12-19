@@ -595,3 +595,15 @@ def test_no_sighup_platform_uses_http_reload(tmp_openeye_home, monkeypatch, tmp_
     assert r.exit_code == 0, r.output
     assert "POST /config/reload" in r.output
     assert "kill -HUP" not in r.output
+
+
+def test_v1_models_lists_every_served_model():
+    app, _, _ = make_app(api_key="s3cret")
+    client = TestClient(app)
+    r = client.get("/v1/models", headers={"Authorization": "Bearer s3cret"})
+    assert r.status_code == 200, r.text
+    models = {m["name"]: m for m in r.json()["models"]}
+    assert set(models) == {"yolov8", "sam2", "depth-anything"}
+    assert models["yolov8"]["default"] and models["yolov8"]["loaded"]
+    assert not models["sam2"]["loaded"]
+    assert all("task" in m and "credits_per_call" in m for m in models.values())

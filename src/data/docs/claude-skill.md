@@ -49,7 +49,7 @@ The CLI ships an MCP server, openeye-mcp, that lets Claude call OpenEye directly
 |-------|--------------|-------|
 | `openeye_list`, `openeye_pull`, `openeye_remove`, `openeye_run`, `openeye_serve`, `openeye_servers`, `openeye_stop`, `openeye_health`, `openeye_bench`, `openeye_nebius_stats` | Run the local CLI: manage models, run inference, start, list and stop servers, check health, benchmark, read Nebius stats. `openeye_pull` and `openeye_bench` report progress | The model extras you use (e.g. `[yolo]`) |
 | `openeye_screenshot_detect`, `openeye_camera_snapshot` | Capture the screen (or a region) or one camera frame and run a model on it | `[screen]` (optional) or `[camera]`; Screen Recording / Camera permission on macOS |
-| `openeye_recall`, `openeye_memory_stats` | Search and summarise what the `openeye agent` loop has stored in memory | Nothing |
+| `openeye_recall`, `openeye_memory_stats` | Ask about or search what the `openeye agent` loop has stored in memory (e.g. "when was the red mug last seen?") | Nothing |
 | `openeye_api_detect`, `openeye_api_describe`, `openeye_api_depth`, `openeye_api_segment`, `openeye_api_ocr`, `openeye_api_embed`, `openeye_api_usage` | Call the hosted API at `https://openeye.sh/v1`: detect (1 credit, 3 with a `prompt`), describe (3), depth (2), segment (4), OCR (2), embed (1 per input), and your balance and usage | `OPENEYE_API_KEY` in the server's environment |
 | `openeye_api_models` | List hosted models, credit costs and which are available right now | Nothing (public) |
 

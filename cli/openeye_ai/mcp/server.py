@@ -8,6 +8,7 @@ OPENEYE_API_KEY in the server's environment.
 from __future__ import annotations
 
 import asyncio
+import contextlib
 import json
 import os
 from pathlib import Path
@@ -544,10 +545,23 @@ async def openeye_camera_snapshot(
 
 
 def _memory_path() -> Path:
+    """The agent's SQLite memory, resolved at call time (follows OPENEYE_HOME).
+
+    OPENEYE_MEMORY_DB (or the older OPENEYE_MEMORY_PATH) overrides it.
+    """
     from openeye_ai.memory import store
 
-    env = os.environ.get("OPENEYE_MEMORY_PATH")
-    return Path(env).expanduser() if env else store.DEFAULT_MEMORY_PATH
+    env = os.environ.get("OPENEYE_MEMORY_DB") or os.environ.get("OPENEYE_MEMORY_PATH")
+    return Path(env).expanduser() if env else store._default_db_path()
+
+
+def _memory_exists(path: Path) -> bool:
+    """A database, or a legacy JSONL file the store will migrate on first use."""
+    if path.suffix == ".jsonl":
+        return path.exists() or path.with_suffix(".db").exists()
+    from openeye_ai.memory.store import LEGACY_JSONL_NAME
+
+    return path.exists() or path.with_name(LEGACY_JSONL_NAME).exists()
 
 
 @mcp.tool()
@@ -557,13 +571,19 @@ async def openeye_recall(
     significance_min: float = 0.0,
     limit: int = 10,
     summarize: bool = False,
+    question: str | None = None,
 ) -> str:
     """Search the observations the OpenEye agent loop has stored in memory.
 
-    Matches any keyword against each observation's scene summary, change
-    description and tags; most recent first.
+    Two modes, sharing the local SQLite memory with `openeye agent recall`:
+    - question: a natural-language question ("when was the red mug last
+      seen?", "what did you see in the last hour?"), answered by semantic
+      search with label and time filters. Returns an answer plus the hits.
+    - query: keywords matched against each observation's scene summary,
+      change description and tags; most recent first.
 
     Args:
+        question: Natural-language question (takes precedence over query).
         query: Space-separated keywords; empty matches everything.
         time_range: last_5m, last_15m, last_1h, last_6h, last_24h or last_7d.
         significance_min: Only observations at least this significant (0-1).
@@ -579,16 +599,26 @@ async def openeye_recall(
         return "Error: significance_min must be between 0 and 1."
     limit = max(1, min(limit, 100))
     path = _memory_path()
-    if not path.exists():
+    if not _memory_exists(path):
         return json.dumps(
             {
                 "observations": [],
-                "query": query,
+                "query": question or query,
                 "total_matches": 0,
-                "note": f"No memory file at {path}. Run `openeye agent run` to "
+                "note": f"No memory at {path}. Run `openeye agent run` to "
                 "start storing observations.",
             }
         )
+    if question:
+        try:
+            store = ObservationMemoryStore(path)
+            answer = await asyncio.to_thread(store.ask, question, limit=limit)
+        except Exception as e:
+            return f"Error: could not read {path}: {e}"
+        finally:
+            with contextlib.suppress(Exception):
+                store.close()
+        return json.dumps(answer.to_dict(), indent=2, default=str)
     q = RecallQuery(
         query=query,
         time_range=time_range,
@@ -612,25 +642,22 @@ def _memory_stats(path: Path) -> dict:
     from collections import Counter
     from datetime import datetime, timedelta, timezone
 
+    from openeye_ai.memory.store import ObservationMemoryStore
     from openeye_ai.schema import Observation
 
-    stats: dict[str, Any] = {"path": str(path), "exists": path.exists()}
-    if not path.exists():
+    stats: dict[str, Any] = {"path": str(path), "exists": _memory_exists(path)}
+    if not stats["exists"]:
         stats["observations"] = 0
         return stats
-    stats["size_bytes"] = path.stat().st_size
-    obs: list[Observation] = []
-    corrupt = 0
-    with open(path, encoding="utf-8", errors="replace") as f:
-        for line in f:
-            if not line.strip():
-                continue
-            try:
-                obs.append(Observation.model_validate_json(line))
-            except ValueError:
-                corrupt += 1
+    store = ObservationMemoryStore(path)
+    try:
+        obs: list[Observation] = store._load_all()
+    finally:
+        store.close()
+    if store.path.exists():
+        stats["path"] = str(store.path)
+        stats["size_bytes"] = store.path.stat().st_size
     stats["observations"] = len(obs)
-    stats["corrupt_lines"] = corrupt
     if not obs:
         return stats
 

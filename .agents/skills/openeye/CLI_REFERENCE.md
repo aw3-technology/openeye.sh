@@ -49,13 +49,16 @@ Needs `OPENEYE_API_KEY=oe_...`. Base URL: `--server`, else `OPENEYE_API_URL`, el
 
 | Command | Arguments / options | Endpoint |
 |---|---|---|
-| `openeye api detect` | `IMAGE` `-c/--confidence=0.25` `-s/--server` `-p/--pretty` | `POST /v1/detect` (1 credit) |
+| `openeye api detect` | `IMAGE` `-c/--confidence=0.25` `-m/--model` `--prompt` `-s/--server` `-p/--pretty` | `POST /v1/detect` (1 credit; `--prompt` open-vocabulary, 3) |
+| `openeye api segment` | `IMAGE` `--boxes JSON` `--points JSON` `-s/--server` | `POST /v1/segment` (4 credits) |
+| `openeye api ocr` | `IMAGE` `-p/--pretty` `-s/--server` | `POST /v1/ocr` (2 credits) |
+| `openeye api embed` | `IMAGE?` `-t/--text` (repeatable) `-s/--server` | `POST /v1/embed` (1 credit per input) |
 | `openeye api depth` | `IMAGE` `-o/--output` `-s/--server` | `POST /v1/depth` (2 credits; 503 until the hosted depth model is configured, see `api models`) |
 | `openeye api describe` | `IMAGE` `-p/--prompt="Describe what you see in this image."` `-s/--server` | `POST /v1/describe` (3 credits) |
 | `openeye api models` | `-s/--server` `--json` | `GET /v1/models` (public, no key needed) |
 | `openeye api usage` | `-d/--days=30` `-s/--server` | `GET /v1/usage` |
 
-The CLI has no `segment`, `ocr`, `embed` or `batch` subcommands and `api detect` has no `--model`/`--prompt`; use the MCP tools, the SDKs or curl for those `/v1` endpoints (see API_REFERENCE.md).
+Segment, OCR, embed and prompted detect are gated on the hosted side (503, no charge, until configured; see `api models`). For `/v1/batch` and `/v1/uploads` use the SDKs or curl (see API_REFERENCE.md). Images go through the governance `visual_redaction` policy before upload when one is active.
 
 ## `openeye config`
 
@@ -190,7 +193,7 @@ Stdio server in `cli/openeye_ai/mcp/server.py`. Local tools shell out to the `op
 | `openeye_nebius_stats(port=8000)` | `openeye nebius-stats` |
 | `openeye_screenshot_detect(model="yolov8", region?, display=0, prompt?, confidence?, annotate=true)` | screen capture (mss / Pillow / `screencapture`) → `openeye run`, or `model="api"` for hosted detect, or `model=null` for just the image |
 | `openeye_camera_snapshot(source="0", model?, prompt?, confidence?, annotate=true)` | one OpenCV frame from a camera index or rtsp/http(s) URL, optionally → a model |
-| `openeye_recall(query, time_range?, significance_min, limit, summarize)` | `ObservationMemoryStore.recall` on `~/.openeye/memory/observations.db` (SQLite; override with `OPENEYE_MEMORY_PATH`); `time_range` is `last_5m`…`last_7d` |
+| `openeye_recall(question?, query, time_range?, significance_min, limit, summarize)` | `question`: natural-language answer via `ObservationMemoryStore.ask` (same as `openeye agent recall`); `query`: keyword `recall`. Reads `$OPENEYE_HOME/memory/observations.db` (SQLite; override with `OPENEYE_MEMORY_DB`); `time_range` is `last_5m`…`last_7d` |
 | `openeye_memory_stats()` | count, time span, top labels/tags of the observation memory |
 | `openeye_api_detect(image_path \| image_url \| image_base64, confidence, model?, prompt?, annotate?)` | hosted `POST /v1/detect` (1 credit; 3 with `prompt`) |
 | `openeye_api_describe(image_path \| image_url \| image_base64, prompt)` | hosted `POST /v1/describe` (3 credits) |

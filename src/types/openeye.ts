@@ -46,6 +46,10 @@ export interface PredictionResult {
 export interface HealthResponse {
   status: string;
   model: string;
+  /** Every model the server serves (`openeye serve a,b,c`); the first is `model`. */
+  models?: string[];
+  /** The served models currently in memory. */
+  loaded_models?: string[];
 }
 
 export interface ModelParameters {

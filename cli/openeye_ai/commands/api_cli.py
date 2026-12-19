@@ -66,6 +66,14 @@ def api_detect(
     pretty: bool = typer.Option(
         False, "--pretty", "-p", help="Pretty-print JSON output"
     ),
+    model: str | None = typer.Option(
+        None, "--model", "-m", help="Hosted detector id (see `openeye api models`)"
+    ),
+    prompt: str | None = typer.Option(
+        None,
+        "--prompt",
+        help="Comma-separated labels for open-vocabulary detection (more credits)",
+    ),
 ) -> None:
     """Run object detection on an image via the hosted API."""
     url = _api_url(server)
@@ -79,8 +87,12 @@ def api_detect(
             f"{url}/v1/detect",
             headers=_auth_headers(),
             files={"file": (image.name, f, "image/*")},
-            data={"confidence": str(confidence)},
-            timeout=30,
+            data={
+                "confidence": str(confidence),
+                **({"model": model} if model else {}),
+                **({"prompt": prompt} if prompt else {}),
+            },
+            timeout=60 if prompt else 30,
         )
     result = r.json()
 
@@ -93,6 +105,110 @@ def api_detect(
         )
         for obj in objects:
             rprint(f"  {obj.get('label', '?')} ({obj.get('confidence', 0):.0%})")
+
+
+# ── api segment / ocr / embed ─────────────────────────────────────
+
+
+def _post(
+    url: str,
+    path: str,
+    image: Path | None,
+    data: dict,
+    timeout: float = 60,
+) -> dict:
+    files = None
+    if image is not None:
+        if not image.exists():
+            rprint(f"[red]File not found: {image}[/red]")
+            raise typer.Exit(code=1)
+        files = {"file": (image.name, _outgoing_image(image), "image/*")}
+    r = http_request(
+        "POST",
+        f"{url}{path}",
+        headers=_auth_headers(),
+        files=files,
+        data=data,
+        timeout=timeout,
+    )
+    return r.json()
+
+
+def _json_list(raw: str | None, name: str) -> str | None:
+    if not raw:
+        return None
+    try:
+        value = json.loads(raw)
+    except ValueError as e:
+        rprint(f"[red]--{name} must be a JSON array: {e}[/red]")
+        raise typer.Exit(code=1)
+    if not isinstance(value, list):
+        rprint(f"[red]--{name} must be a JSON array[/red]")
+        raise typer.Exit(code=1)
+    return json.dumps(value)
+
+
+@api_app.command("segment")
+def api_segment(
+    image: Path = typer.Argument(help="Path to image file"),
+    boxes: str | None = typer.Option(
+        None,
+        "--boxes",
+        help='JSON prompts, e.g. \'[{"x":0.1,"y":0.1,"w":0.3,"h":0.4}]\'',
+    ),
+    points: str | None = typer.Option(
+        None, "--points", help='JSON prompts, e.g. \'[{"x":0.5,"y":0.5,"label":1}]\''
+    ),
+    server: str | None = typer.Option(None, "--server", "-s", help="API server URL"),
+) -> None:
+    """Segment an image with SAM 2 via the hosted API (no prompts = everything)."""
+    data = {
+        k: v
+        for k, v in (
+            ("boxes", _json_list(boxes, "boxes")),
+            ("points", _json_list(points, "points")),
+        )
+        if v
+    }
+    result = _post(_api_url(server), "/v1/segment", image, data, timeout=120)
+    print(json.dumps(result, indent=2))
+
+
+@api_app.command("ocr")
+def api_ocr(
+    image: Path = typer.Argument(help="Path to image file"),
+    server: str | None = typer.Option(None, "--server", "-s", help="API server URL"),
+    pretty: bool = typer.Option(False, "--pretty", "-p", help="Print the full JSON"),
+) -> None:
+    """Read the text in an image via the hosted API."""
+    result = _post(_api_url(server), "/v1/ocr", image, {})
+    if pretty:
+        print(json.dumps(result, indent=2))
+        return
+    text = result.get("text")
+    if text is None:
+        text = "\n".join(
+            str(b.get("text", ""))
+            for b in result.get("text_blocks") or result.get("lines") or []
+        )
+    print(text)
+
+
+@api_app.command("embed")
+def api_embed(
+    image: Path | None = typer.Argument(None, help="Image to embed (optional)"),
+    text: list[str] | None = typer.Option(
+        None, "--text", "-t", help="Text to embed in the same space (repeatable)"
+    ),
+    server: str | None = typer.Option(None, "--server", "-s", help="API server URL"),
+) -> None:
+    """CLIP embeddings for an image and/or texts via the hosted API (1 credit per input)."""
+    if image is None and not text:
+        rprint("[red]Give an image, --text, or both.[/red]")
+        raise typer.Exit(code=1)
+    data = {"texts": json.dumps(text)} if text else {}
+    result = _post(_api_url(server), "/v1/embed", image, data)
+    print(json.dumps(result))
 
 
 # ── api depth ─────────────────────────────────────────────────────

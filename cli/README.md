@@ -161,11 +161,15 @@ export OPENEYE_API_KEY=oe_your_key_here
 openeye api detect photo.jpg            # 1 credit
 openeye api describe photo.jpg -p "What's on the desk?"   # 3 credits
 openeye api depth photo.jpg -o depth.png                 # 2 credits
+openeye api detect photo.jpg --prompt "mug, laptop"     # open-vocabulary, 3 credits
+openeye api segment photo.jpg                            # SAM 2, 4 credits
+openeye api ocr receipt.jpg                              # 2 credits
+openeye api embed photo.jpg -t "a cat" -t "a dog"        # 1 credit per input
 openeye api models                      # credit costs and which models are available
 openeye api usage --days 7
 ```
 
-`detect` and `describe` are live. Depth and the other hosted tasks (segment, OCR, embed) answer `503` without charging until the deployment has a provider configured for them; `openeye api models` shows `available` per model. The CLI covers detect, describe, depth, models and usage; call `/v1/segment`, `/v1/ocr`, `/v1/embed`, `/v1/batch` and `/v1/uploads` over HTTP or with the SDKs in `sdk/`. Pointing `--server` at `http://localhost:8000` runs the same commands against your own `openeye serve` (nothing is charged).
+`detect` and `describe` are live. Depth and the other hosted tasks (segment, OCR, embed) answer `503` without charging until the deployment has a provider configured for them; `openeye api models` shows `available` per model. Call `/v1/batch` and `/v1/uploads` over HTTP or with the SDKs in `sdk/`. With a governance `visual_redaction` policy active (`OPENEYE_GOVERNANCE_CONFIG`), faces and plates are blurred before images are uploaded. Pointing `--server` at `http://localhost:8000` runs the same commands against your own `openeye serve` (nothing is charged).
 
 ## Environment Variables
 

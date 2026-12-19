@@ -579,6 +579,10 @@ export OPENEYE_API_KEY=oe_your_key_here
 openeye api detect photo.jpg
 openeye api detect photo.jpg --confidence 0.5 --pretty
 openeye api describe photo.jpg --prompt "what hazards are present?"
+openeye api detect photo.jpg --prompt "hard hat, vest"
+openeye api segment photo.jpg --boxes '[{"x":0.1,"y":0.1,"w":0.3,"h":0.4}]'
+openeye api ocr receipt.jpg
+openeye api embed photo.jpg --text "a forklift" --text "a person"
 openeye api models
 openeye api usage --days 7
 ```
@@ -594,7 +598,7 @@ openeye api usage --days 7
 Every subcommand takes `--server, -s <url>` (default `$OPENEYE_API_URL`, or `https://openeye.sh`). The key is read from `OPENEYE_API_KEY` and sent as `Authorization: Bearer`; `models` works without one.
 
 !!! note "Hosted availability"
-    `detect` and `describe` are live. Depth (and the hosted segment, OCR and embed endpoints) answer `503` without charging until the deployment has a provider configured for that model; `openeye api models` shows `available` for each. You can also point `--server` at a local `openeye serve depth-anything`, where nothing is charged. The CLI has no subcommands for `/v1/segment`, `/v1/ocr`, `/v1/embed`, `/v1/batch` or `/v1/uploads`, and `detect` has no `--model`/`--prompt`; use HTTP or the SDKs in `sdk/` for those.
+    `detect` and `describe` are live. Depth (and the hosted segment, OCR and embed endpoints) answer `503` without charging until the deployment has a provider configured for that model; `openeye api models` shows `available` for each. You can also point `--server` at a local `openeye serve depth-anything`, where nothing is charged. `detect --model/--prompt`, `segment`, `ocr` and `embed` have subcommands; use HTTP or the SDKs in `sdk/` for `/v1/batch` and `/v1/uploads`.
 
 ## MCP Server
 
