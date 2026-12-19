@@ -1,6 +1,6 @@
 /**
  * Depth Anything V2 (Small) on CPU via onnxruntime-web, the same in-function
- * path as YOLO detection (yolo.ts). Weights: models/depth-anything-v2-small.onnx
+ * path as RF-DETR detection (detector.ts). Weights: models/depth-anything-v2-small.onnx
  * or OPENEYE_MODEL_BASE_URL (model-files.ts). Any export taking a
  * [1, 3, 518, 518] ImageNet-normalized tensor and returning relative inverse
  * depth as [1, H, W] or [1, 1, H, W] works (onnx-community and
@@ -8,7 +8,7 @@
  */
 import * as ort from "onnxruntime-web";
 import { PNG } from "pngjs";
-import { getOnnxSession, type DecodedImage } from "./yolo.js";
+import { getOnnxSession, type DecodedImage } from "./detector.js";
 
 export const DEPTH_MODEL_FILE = "depth-anything-v2-small.onnx";
 const INPUT_SIZE = 518;

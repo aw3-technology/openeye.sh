@@ -54,7 +54,7 @@ The self-hosted control plane's streaming endpoint uses API key authentication a
 - 1. Connect to `ws://<your-control-plane>/v1/stream`
 - 2. Send auth: `{"api_key": "oe_xxx"}`
 - 3. Server responds: `{"status": "authenticated"}`
-- 4. Optionally send config: `{"model": "yolov8", "confidence": 0.3}` (server replies `{"status": "configured", "model": ...}`)
+- 4. Optionally send config: `{"model": "rfdetr-nano", "confidence": 0.3}` (or `"depth"`, `"describe"`) (server replies `{"status": "configured", "model": ...}`)
 - 5. Send base64-encoded image frames as text messages
 - 6. Receive detection JSON for each frame, with `credits_used`
 

@@ -90,7 +90,7 @@ const OPERATIONS: Record<string, Record<string, unknown>> = {
   "/detect": {
     post: {
       operationId: "detect",
-      summary: "Object detection (YOLO, 80 COCO classes) or open-vocabulary detection with prompt",
+      summary: "Object detection (RF-DETR, 80 COCO classes) or open-vocabulary detection with prompt",
       description:
         "Options may also be passed as query parameters (needed for raw image bodies). With prompt, detection is open-vocabulary " +
         `(OWLv2) and costs ${CREDIT_COSTS.detect_grounded} credits.`,
@@ -98,12 +98,12 @@ const OPERATIONS: Record<string, Record<string, unknown>> = {
       parameters: [
         IDEMPOTENCY_KEY,
         { name: "confidence", in: "query", schema: { type: "number", minimum: 0, maximum: 1, default: 0.25 } },
-        { name: "model", in: "query", schema: modelParam("Detection model id from GET /v1/models (default yolov8n)") },
+        { name: "model", in: "query", schema: modelParam("Detection model id from GET /v1/models (default rfdetr-nano)") },
         { name: "prompt", in: "query", schema: { type: "string", maxLength: 2000 } },
       ],
       requestBody: imageBody({
         confidence: { type: "number", minimum: 0, maximum: 1, default: 0.25, description: "Default 0.1 with prompt" },
-        model: modelParam("yolov8n (default), yolov8s, yolov8m, yolo11n, yolo11s, yolo11m; owlv2 with prompt"),
+        model: modelParam("rfdetr-nano (default), rfdetr-small, rfdetr-medium, rfdetr-base; owlv2 with prompt"),
         prompt: { type: "string", maxLength: 2000, description: "Things to find, separated by commas, e.g. \"red car, dog\" (max 32)" },
       }),
       responses: { "200": json({ $ref: "#/components/schemas/DetectResult" }), ...errors(...METERED_ERRORS) },

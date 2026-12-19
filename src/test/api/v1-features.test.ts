@@ -55,7 +55,7 @@ const detect = vi.fn(async (_img: unknown, _conf: number, _file?: string) => ({
   objects: [{ label: "cat", confidence: 0.9, bbox: { x: 0, y: 0, w: 1, h: 1 } }],
   inferenceMs: 5,
 }));
-vi.mock("../../../api/_lib/yolo.js", () => ({ decodeImage: vi.fn(() => ({ width: 4, height: 2, data: new Uint8Array(32) })), detect }));
+vi.mock("../../../api/_lib/detector.js", () => ({ decodeImage: vi.fn(() => ({ width: 4, height: 2, data: new Uint8Array(32) })), detect }));
 const estimateDepth = vi.fn(async () => ({
   png: Buffer.from("png"),
   size: { width: 4, height: 2 },
@@ -142,49 +142,50 @@ afterEach(() => {
 });
 
 describe("detect model choice", () => {
-  it("keeps the default model and its old name", async () => {
+  it("runs the bundled RF-DETR Nano by default", async () => {
     const res = await call("POST", "detect", { image_base64: PNG_B64 });
     expect(res.statusCode).toBe(200);
-    expect(res.json.model).toBe("yolov8");
-    expect(detect.mock.calls[0][2]).toBe("yolov8n.onnx");
+    expect(res.json.model).toBe("rfdetr-nano");
+    expect(detect.mock.calls[0][2]).toBe("rfdetr-nano.onnx");
   });
 
   it("rejects an unknown model with the valid ids, before charging", async () => {
-    const res = await call("POST", "detect", { image_base64: PNG_B64, model: "yolov99" });
+    const res = await call("POST", "detect", { image_base64: PNG_B64, model: "yolov8" });
     expect(res.statusCode).toBe(400);
-    expect(res.json.error).toMatch(/yolov8s/);
+    expect(res.json.error).toMatch(/rfdetr-small/);
     expect(deduct).not.toHaveBeenCalled();
   });
 
   it("answers 503 without charging for a catalog model that isn't hosted", async () => {
-    const res = await call("POST", "detect", { image_base64: PNG_B64, model: "yolov8s" });
+    const res = await call("POST", "detect", { image_base64: PNG_B64, model: "rfdetr-small" });
     expect(res.statusCode).toBe(503);
     expect(deduct).not.toHaveBeenCalled();
   });
 
   it("runs a non-bundled size on the GPU host when one is configured", async () => {
-    withGpu(() => ({ model: "yolov8s", objects: [], image: { width: 4, height: 2 }, inference_ms: 3 }));
-    const res = await call("POST", "detect", { image_base64: PNG_B64, model: "yolov8s", confidence: 0.4 });
+    withGpu(() => ({ model: "rfdetr-small", objects: [], image: { width: 4, height: 2 }, inference_ms: 3 }));
+    const res = await call("POST", "detect", { image_base64: PNG_B64, model: "rfdetr-small", confidence: 0.4 });
     expect(res.statusCode).toBe(200);
-    expect(res.json.model).toBe("yolov8s");
+    expect(res.json.model).toBe("rfdetr-small");
     const [url, init] = gpuFetch.mock.calls[0];
     expect(url).toBe("https://gpu.example.com/internal/infer/detect");
     expect(init.headers.Authorization).toBe("Bearer secret");
-    expect(JSON.parse(init.body).options).toEqual({ model: "yolov8s", confidence: 0.4 });
+    expect(JSON.parse(init.body).options).toEqual({ model: "rfdetr-small", confidence: 0.4 });
   });
 
   it("loads a non-bundled size in-function when OPENEYE_MODEL_BASE_URL is set", async () => {
     vi.stubEnv("OPENEYE_MODEL_BASE_URL", "https://models.example.com/onnx");
-    const res = await call("POST", "detect", { image_base64: PNG_B64, model: "yolo11n" });
+    const res = await call("POST", "detect", { image_base64: PNG_B64, model: "rfdetr-medium" });
     expect(res.statusCode).toBe(200);
-    expect(detect.mock.calls[0][2]).toBe("yolo11n.onnx");
+    expect(detect.mock.calls[0][2]).toBe("rfdetr-medium.onnx");
   });
 
   it("lists every detection size in the catalog", async () => {
     const res = await call("GET", "models");
     const ids = res.json.filter((m: Row) => m.task === "detection").map((m: Row) => m.id);
-    expect(ids).toEqual(["yolov8", "yolov8n", "yolov8s", "yolov8m", "yolo11n", "yolo11s", "yolo11m"]);
-    const n = res.json.find((m: Row) => m.id === "yolov8n");
+    expect(ids).toEqual(["rfdetr-nano", "rfdetr-small", "rfdetr-medium", "rfdetr-base"]);
+    expect(res.json.some((m: Row) => /yolo/i.test(String(m.id)))).toBe(false);
+    const n = res.json.find((m: Row) => m.id === "rfdetr-nano");
     expect(n).toMatchObject({ available: true, default: true, endpoint: "/v1/detect", provider: "onnx" });
     expect(res.json.find((m: Row) => m.id === "sam2").available).toBe(false);
   });
@@ -324,7 +325,7 @@ describe("batch", () => {
     expect(deduct.mock.calls[0][1]).toBe(3); // ceil(3 * 0.8)
     expect(refund.mock.calls[0][1]).toBe(1);
     const log = query.mock.calls.find(([sql]) => String(sql).includes("insert into api_usage_log"));
-    expect(log?.[1]?.slice(2, 5)).toEqual(["/v1/batch", "yolov8n", 2]);
+    expect(log?.[1]?.slice(2, 5)).toEqual(["/v1/batch", "rfdetr-nano", 2]);
   });
 
   it("rejects a bad envelope before charging", async () => {

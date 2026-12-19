@@ -8,7 +8,7 @@ Calls to the hosted API at https://openeye.sh/v1 are paid for with credits, hand
 
 | Endpoint | Model | Credits | Status |
 |----------|-------|---------|--------|
-| POST /v1/detect | YOLOv8 Nano (default) or another YOLO size via `model` | 1 | Live (other sizes when listed available) |
+| POST /v1/detect | RF-DETR Nano (default) or a larger RF-DETR size via `model` | 1 | Live (other sizes when listed available) |
 | POST /v1/detect with `prompt` | OWLv2 (grounded detection) | 3 | When listed available |
 | POST /v1/describe | Qwen2.5-VL | 3 | Live |
 | POST /v1/depth | Depth Anything V2 | 2 | When listed available |

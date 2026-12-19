@@ -1,6 +1,6 @@
 /**
  * Locates ONNX weights for the models that run inside the Vercel function
- * (YOLO detectors, Depth Anything V2). A file bundled at models/<file>
+ * (RF-DETR detectors, Depth Anything V2 Small). A file bundled at models/<file>
  * (vercel.json includeFiles) wins; otherwise, when OPENEYE_MODEL_BASE_URL is
  * set (e.g. a public Vercel Blob folder), the file is downloaded once per warm
  * instance to /tmp. Without either, the model isn't hosted and callers answer 503.

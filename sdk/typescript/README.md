@@ -1,7 +1,7 @@
 # @openeye/client
 
 Official TypeScript client for the [OpenEye](https://openeye.sh) hosted vision API
-(`https://openeye.sh/v1`): detection (YOLO family and open-vocabulary), depth, scene description,
+(`https://openeye.sh/v1`): detection (RF-DETR, Apache 2.0, and open-vocabulary), depth, scene description,
 SAM 2 segmentation, OCR, CLIP embeddings, batches, uploads up to 20 MB, and usage. ESM, typed, zero
 dependencies; runs on Node 18+, Deno, Bun, edge runtimes and browsers (it uses `fetch`).
 
@@ -25,8 +25,8 @@ const client = new OpenEye();              // apiKey defaults to process.env.OPE
 
 const image = await readFile("street.jpg"); // Uint8Array, ArrayBuffer or Blob
 
-// Detection (1 credit). model: yolov8n (default), yolov8s, yolov8m, yolo11n, yolo11s, yolo11m
-const det = await client.detect({ image, confidence: 0.3, model: "yolo11n" });
+// Detection (1 credit). model: rfdetr-nano (default), rfdetr-small, rfdetr-medium, rfdetr-base
+const det = await client.detect({ image, confidence: 0.3, model: "rfdetr-small" });
 det.objects.forEach((o) => console.log(o.label, o.confidence, o.bbox)); // bbox normalized 0-1
 
 // Open-vocabulary detection (3 credits)

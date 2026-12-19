@@ -55,7 +55,7 @@ export const landingPages: LandingPage[] = [
         blocks: [
           {
             type: "p",
-            text: "Multimodal LLMs can describe a picture, but they're unreliable at counting objects, returning exact coordinates or processing hundreds of frames cheaply. A detector does those jobs in milliseconds and returns structured JSON. With OpenEye's MCP server the agent decides what to look for and calls a real model: boxes, labels and confidence scores come back as data it can reason about.",
+            text: "The best multimodal LLMs can now count and locate everyday objects, but they take seconds and cost more per image, and the picture has to leave your machine. A small detector does the same job faster and cheaper, locally if you like, and returns structured JSON you can check. With OpenEye's MCP server the agent decides what to look for and calls a real model: boxes, labels and confidence scores come back as data it can reason about.",
           },
         ],
       },
@@ -97,7 +97,7 @@ export const landingPages: LandingPage[] = [
         blocks: [
           {
             type: "p",
-            text: "Clients that support remote servers can connect to `https://openeye.sh/mcp` (Streamable HTTP) with an API key header. It exposes `openeye_api_detect` (YOLOv8, 1 credit; open-vocabulary with a prompt, 3), `openeye_api_describe` (Qwen2.5-VL scene description, 3 credits), `openeye_api_models` (no key needed) and `openeye_api_usage`, plus `openeye_api_depth` (2), `openeye_api_segment` (4), `openeye_api_ocr` (2) and `openeye_api_embed` (1 per input) once their models are available on the hosted API (`tools/list` only offers what can run). Because it can't read your disk, images go in as `image_url` or `image_base64`.",
+            text: "Clients that support remote servers can connect to `https://openeye.sh/mcp` (Streamable HTTP) with an API key header. It exposes `openeye_api_detect` (RF-DETR Nano, 1 credit; open-vocabulary with a prompt, 3), `openeye_api_describe` (Qwen2.5-VL scene description, 3 credits), `openeye_api_models` (no key needed) and `openeye_api_usage`, plus `openeye_api_depth` (2), `openeye_api_segment` (4), `openeye_api_ocr` (2) and `openeye_api_embed` (1 per input) once their models are available on the hosted API (`tools/list` only offers what can run). Because it can't read your disk, images go in as `image_url` or `image_base64`.",
           },
           {
             type: "code",
@@ -131,7 +131,7 @@ export const landingPages: LandingPage[] = [
             rows: [
               ["Install", "pipx install \"openeye-sh[mcp]\"", "None"],
               ["Cost", "Free, your hardware", "Credits per call"],
-              ["Models", "YOLOv8, YOLO26 (detect, pose, classify), RF-DETR, Grounding DINO, Grounded SAM 2, SAM 2, Depth Anything V2, RapidOCR, YuNet, CLIP, SmolVLA, or your own weights", "YOLO detection and Qwen2.5-VL description; depth, segmentation, OCR, embeddings and open-vocabulary detection as configured"],
+              ["Models", "YOLOv8, YOLO26 (detect, pose, classify), RF-DETR, Grounding DINO, Grounded SAM 2, SAM 2, Depth Anything V2, RapidOCR, YuNet, CLIP, SmolVLA, or your own weights", "RF-DETR detection and Qwen2.5-VL description; depth, segmentation, OCR, embeddings and open-vocabulary detection as configured"],
               ["Images", "Paths on your disk", "image_url or image_base64"],
               ["Transport", "stdio", "Streamable HTTP"],
               ["Best for", "Coding agents on your laptop, private images", "Hosted agents, no Python environment"],
@@ -515,11 +515,11 @@ curl -X POST http://localhost:8000/predict -F "file=@photo.jpg"`,
     slug: "object-detection-api",
     title: "Object Detection API for AI Agents | OpenEye",
     description:
-      "A hosted object detection API at openeye.sh/v1: send an image, get labeled boxes as JSON. YOLOv8 for 1 credit per call, OpenAPI spec, curl and Python.",
+      "A hosted object detection API at openeye.sh/v1: send an image, get labeled boxes as JSON. RF-DETR Nano for 1 credit per call, OpenAPI spec, curl and Python.",
     eyebrow: "Hosted API",
     h1: "An object detection API built for agents",
     answer:
-      "OpenEye's hosted API at https://openeye.sh/v1 takes an image (upload, URL or base64) and returns YOLOv8 detections as JSON, with labels, confidence scores and normalized boxes, for 1 credit per call, plus Qwen2.5-VL scene descriptions for 3 credits.",
+      "OpenEye's hosted API at https://openeye.sh/v1 takes an image (upload, URL or base64) and returns RF-DETR Nano detections as JSON, with labels, confidence scores and normalized boxes, for 1 credit per call, plus Qwen2.5-VL scene descriptions for 3 credits.",
     sections: [
       {
         heading: "Endpoints",
@@ -528,7 +528,7 @@ curl -X POST http://localhost:8000/predict -F "file=@photo.jpg"`,
             type: "table",
             columns: ["Endpoint", "What it does", "Cost"],
             rows: [
-              ["POST /v1/detect", "YOLOv8 Nano object detection, 80 COCO classes", "1 credit"],
+              ["POST /v1/detect", "RF-DETR Nano object detection, 80 COCO classes", "1 credit"],
               ["POST /v1/describe", "Scene description or visual Q&A with Qwen2.5-VL", "3 credits"],
               ["POST /v1/detect + prompt", "Open-vocabulary detection with OWLv2 (when available)", "3 credits"],
               ["POST /v1/depth", "Depth Anything V2 depth map (when available)", "2 credits"],
@@ -569,7 +569,7 @@ curl -X POST http://localhost:8000/predict -F "file=@photo.jpg"`,
             type: "code",
             label: "Response",
             code: `{
-  "model": "yolov8",
+  "model": "rfdetr-nano",
   "objects": [
     { "label": "person", "confidence": 0.9512,
       "bbox": { "x": 0.1234, "y": 0.2345, "w": 0.3456, "h": 0.4567 } }
@@ -680,7 +680,7 @@ console.log(data.objects.map((o) => o.label));`,
               "The same tools are available over MCP at `https://openeye.sh/mcp`, so Claude Code, Cursor and other clients can call detection directly. See the [MCP server for vision](/mcp-server-for-vision).",
               "The [OpenAPI spec](/openapi.json) lets agent frameworks generate a client automatically.",
               "From the terminal: `openeye api detect photo.jpg` with `OPENEYE_API_KEY` set.",
-              "Need more models or no per-call cost? Run the same YOLOv8 locally with `openeye serve yolov8`, which exposes compatible `/v1` routes.",
+              "Need more models or no per-call cost? Run a detector locally with `openeye serve rfdetr` or `openeye serve yolov8`, which expose compatible `/v1` routes.",
             ],
           },
         ],
@@ -693,7 +693,7 @@ console.log(data.objects.map((o) => o.label));`,
       },
       {
         q: "What objects can it detect?",
-        a: "The 80 COCO classes that YOLOv8 is trained on, such as person, car, bicycle, dog, chair, laptop and cup. For arbitrary objects, pass a `prompt` (open-vocabulary detection, 3 credits, when GET /v1/models lists owlv2 as available) or self-host Grounding DINO with the OpenEye CLI.",
+        a: "The 80 COCO classes that RF-DETR Nano is trained on, such as person, car, bicycle, dog, chair, laptop and cup. For arbitrary objects, pass a `prompt` (open-vocabulary detection, 3 credits, when GET /v1/models lists owlv2 as available) or self-host Grounding DINO with the OpenEye CLI.",
       },
       {
         q: "Can I call it from the browser?",

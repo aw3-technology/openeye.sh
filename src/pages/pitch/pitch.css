@@ -1,0 +1,62 @@
+/* Pitch deck slides: fixed 1920x1080 stage, scaled by the player. */
+.pitch-slide { position: relative; width: 1920px; height: 1080px; padding: 96px 120px 84px; display: flex; flex-direction: column; background: hsl(var(--background)); color: hsl(var(--foreground)); font-size: 30px; line-height: 1.45; user-select: text; }
+.pitch-title { font-family: Newsreader, Georgia, serif; font-weight: 300; font-size: 68px; line-height: 1.1; letter-spacing: -0.015em; max-width: 1560px; text-wrap: balance; }
+.pitch-content { flex: 1; display: flex; flex-direction: column; justify-content: center; gap: 56px; padding-top: 40px; min-height: 0; }
+.pitch-slide p { color: hsl(var(--foreground) / 0.78); text-wrap: pretty; }
+.pitch-slide h3 { font-size: 32px; font-weight: 600; letter-spacing: -0.015em; line-height: 1.3; }
+.pitch-foot { font-size: 26px; max-width: 1500px; }
+
+.pitch-cover .pitch-content { align-items: flex-start; gap: 60px; padding-top: 0; }
+.pitch-cover img { height: 76px; width: auto; }
+.pitch-cover h1 { font-family: Newsreader, Georgia, serif; font-weight: 300; font-size: 132px; line-height: 1.02; letter-spacing: -0.02em; max-width: 1500px; text-wrap: balance; }
+.pitch-cover p { font-size: 34px; }
+.pitch-slide .pitch-command { font-family: "JetBrains Mono", ui-monospace, monospace; font-size: 40px; color: hsl(var(--primary)); }
+
+.pitch-cols-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 88px; align-items: stretch; }
+.pitch-locks { align-items: stretch !important; }
+.pitch-cols-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 64px; align-items: start; }
+.pitch-top { align-items: start; }
+.pitch-split { display: grid; grid-template-columns: 720px 1fr; gap: 100px; align-items: center; }
+.pitch-split-code, .pitch-split-chart { grid-template-columns: 980px 1fr; gap: 84px; }
+.pitch-stack { display: grid; gap: 44px; }
+.pitch-point h3 { margin-bottom: 10px; }
+.pitch-team .pitch-point { border-top: 2px solid hsl(var(--primary)); padding-top: 28px; }
+
+/* The one flourish: figures sit in a detection box, tagged with what was measured. */
+.pitch-lock { position: relative; padding: 48px 48px 44px; }
+.pitch-lock > i { position: absolute; width: 44px; height: 44px; border: 0 solid hsl(var(--primary)); }
+.pitch-lock > i:nth-of-type(1) { top: 0; left: 0; border-top-width: 3px; border-left-width: 3px; }
+.pitch-lock > i:nth-of-type(2) { top: 0; right: 0; border-top-width: 3px; border-right-width: 3px; }
+.pitch-lock > i:nth-of-type(3) { bottom: 0; left: 0; border-bottom-width: 3px; border-left-width: 3px; }
+.pitch-lock > i:nth-of-type(4) { bottom: 0; right: 0; border-bottom-width: 3px; border-right-width: 3px; }
+.pitch-lock-tag { position: absolute; top: -46px; left: 0; font-size: 25px; font-weight: 500; white-space: nowrap; color: hsl(var(--primary)); }
+.pitch-lock-value { font-family: Newsreader, Georgia, serif; font-weight: 300; font-size: 128px; line-height: 1; letter-spacing: -0.025em; margin-bottom: 22px; white-space: nowrap; }
+.pitch-cols-2, .pitch-locks { padding-top: 24px; }
+.pitch-top { padding-top: 0; }
+
+.pitch-slide pre { position: relative; font-family: "JetBrains Mono", ui-monospace, monospace; font-size: 27px; line-height: 1.5; padding: 44px 48px; border-radius: 12px; background: hsl(var(--card)); color: hsl(var(--foreground) / 0.9); }
+.pitch-caption { position: absolute; right: 32px; bottom: 24px; font-family: Inter, system-ui, sans-serif; font-size: 22px; color: hsl(var(--muted-foreground)); }
+
+.pitch-table { width: 100%; border-collapse: collapse; font-size: 29px; line-height: 1.4; }
+.pitch-table th, .pitch-table td { text-align: left; vertical-align: top; padding: 26px 36px 26px 0; border-bottom: 1px solid hsl(var(--foreground) / 0.14); }
+.pitch-table thead th { padding-top: 0; font-weight: 500; font-size: 25px; color: hsl(var(--muted-foreground)); border-bottom-color: hsl(var(--foreground) / 0.4); }
+.pitch-table tbody th { font-weight: 500; }
+.pitch-table td { color: hsl(var(--foreground) / 0.8); }
+.pitch-own th, .pitch-own td { color: hsl(var(--primary)) !important; font-weight: 600; }
+
+.pitch-steps { display: grid; grid-template-columns: repeat(3, 1fr); gap: 64px; }
+.pitch-steps li { border-top: 2px solid hsl(var(--primary)); padding-top: 28px; }
+.pitch-steps span { font-size: 25px; color: hsl(var(--primary)); }
+.pitch-steps h3 { font-size: 40px; font-weight: 500; margin: 12px 0 16px; }
+
+.pitch-chart { font-size: 25px; }
+.pitch-chart h3 { font-size: 28px; margin-bottom: 28px; }
+.pitch-chart > p { margin-top: 32px; }
+.pitch-chart .plan-bar-row { grid-template-columns: 15.5em minmax(0, 1fr); line-height: 1.25; }
+.pitch-chart .plan-bars { gap: 0.75em; }
+
+.pitch-sources { columns: 3; column-gap: 56px; font-size: 20px; line-height: 1.32; }
+.pitch-sources li { display: flex; gap: 14px; break-inside: avoid; padding-bottom: 8px; }
+.pitch-sources span { flex: none; width: 34px; text-align: right; font-weight: 600; font-variant-numeric: tabular-nums; color: hsl(var(--primary)); }
+.pitch-sources a { color: hsl(var(--foreground) / 0.82); }
+.pitch-sources a:hover { text-decoration: underline; }

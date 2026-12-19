@@ -4,12 +4,18 @@ import { credApi } from "@/lib/cred-api";
 import { isCredSystemConfigured } from "@/lib/deployment-env";
 import { toastMutationError } from "@/lib/utils";
 
+/** The demo user has no session, so every /api/cred call would answer 401. */
+function useHasCreditAccount() {
+  const { user, isDemo } = useAuth();
+  return !!user && !isDemo;
+}
+
 export function useCreditBalance() {
-  const { user } = useAuth();
+  const enabled = useHasCreditAccount();
   return useQuery({
     queryKey: ["credits", "balance"],
     queryFn: () => credApi.getBalance(),
-    enabled: !!user,
+    enabled,
     refetchInterval: 30_000,
     refetchIntervalInBackground: false,
   });
@@ -26,21 +32,21 @@ export function useCreateCheckout() {
 }
 
 export function usePricingTiers() {
-  const { user } = useAuth();
+  const enabled = useHasCreditAccount();
   return useQuery({
     queryKey: ["credits", "tiers"],
     queryFn: () => credApi.getPricingTiers(),
-    enabled: !!user,
+    enabled,
     staleTime: 5 * 60 * 1000,
   });
 }
 
 export function useCreditTransactions(page = 0, pageSize = 20) {
-  const { user } = useAuth();
+  const enabled = useHasCreditAccount();
   return useQuery({
     queryKey: ["credits", "transactions", page, pageSize],
     queryFn: () => credApi.getTransactions(page, pageSize),
-    enabled: !!user,
+    enabled,
   });
 }
 
@@ -53,11 +59,11 @@ export function useSyncCredUser() {
 }
 
 export function useReferral() {
-  const { user } = useAuth();
+  const enabled = useHasCreditAccount();
   return useQuery({
     queryKey: ["credits", "referral"],
     queryFn: () => credApi.getReferral(),
-    enabled: !!user,
+    enabled,
     staleTime: 10 * 60 * 1000,
     retry: 1,
   });

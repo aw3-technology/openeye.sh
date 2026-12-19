@@ -68,7 +68,7 @@ class _Inference:
             raise self.fail_with
         return {**result, "inference_ms": 1.0}
 
-    async def detect(self, image, confidence=0.25, model="yolov8n"):
+    async def detect(self, image, confidence=0.25, model="rfdetr-nano"):
         return await self._ret(
             "detect", {"confidence": confidence, "model": model}, {"model": model, "objects": []}
         )
@@ -133,24 +133,24 @@ def env(monkeypatch):
 
 def test_detect_model_choice(env):
     client, credits, inference = env
-    r = client.post("/v1/detect", json={"image_base64": B64, "model": "yolo11s"})
+    r = client.post("/v1/detect", json={"image_base64": B64, "model": "rfdetr-small"})
     assert r.status_code == 200, r.text
-    assert inference.calls == [("detect", {"confidence": 0.25, "model": "yolo11s"})]
+    assert inference.calls == [("detect", {"confidence": 0.25, "model": "rfdetr-small"})]
     assert r.json()["credits_used"] == 1 and credits.charged == 1
-    assert _RateLimit.logged[-1]["model"] == "yolo11s"
+    assert _RateLimit.logged[-1]["model"] == "rfdetr-small"
 
 
 def test_detect_default_model_unchanged(env):
     client, _, inference = env
     client.post("/v1/detect", files={"file": ("a.png", PNG, "image/png")})
-    assert inference.calls[0][1]["model"] == "yolov8n"
+    assert inference.calls[0][1]["model"] == "rfdetr-nano"
 
 
 def test_detect_unknown_model_is_400_and_uncharged(env):
     client, credits, inference = env
     r = client.post("/v1/detect", json={"image_base64": B64, "model": "yolov99"})
     assert r.status_code == 400
-    assert "yolov8n" in r.json()["detail"]
+    assert "rfdetr-nano" in r.json()["detail"]
     assert credits.charged == 0 and not inference.calls
 
 
@@ -162,10 +162,10 @@ def test_grounded_detect_cost_and_classes(env):
     assert r.json()["credits_used"] == 3 and credits.charged == 3
 
 
-def test_grounded_detect_rejects_yolo_model(env):
+def test_grounded_detect_rejects_detector_model(env):
     client, credits, _ = env
     r = client.post(
-        "/v1/detect", json={"image_base64": B64, "prompt": "cat", "model": "yolov8s"}
+        "/v1/detect", json={"image_base64": B64, "prompt": "cat", "model": "rfdetr-small"}
     )
     assert r.status_code == 400 and credits.charged == 0
 
@@ -287,10 +287,11 @@ def test_models_catalog(env, monkeypatch):
     client, _, _ = env
     monkeypatch.setattr(v1_api, "missing_packages", lambda task: ["x"] if task == "ocr" else [])
     models = {m["id"]: m for m in client.get("/v1/models").json()}
-    for mid in ("yolov8", "yolov8n", "yolov8s", "yolo11n", "owlv2", "depth-anything-v2",
-                "sam2", "rapidocr", "clip-vit-b-32"):
+    for mid in ("rfdetr-nano", "rfdetr-small", "rfdetr-medium", "rfdetr-base", "owlv2",
+                "depth-anything-v2", "sam2", "rapidocr", "clip-vit-b-32"):
         assert mid in models
-    assert models["yolov8n"]["default"] is True and models["yolov8s"]["default"] is False
+    assert not any("yolo" in mid for mid in models)
+    assert models["rfdetr-nano"]["default"] is True and models["rfdetr-small"]["default"] is False
     assert models["owlv2"]["credits_per_call"] == 3
     assert models["owlv2"]["endpoint"] == "/v1/detect"
     assert models["sam2"]["task"] == "segmentation"
@@ -383,10 +384,10 @@ def test_internal_dispatch(internal):
 
     r = client.post(
         "/internal/infer/detect",
-        json={"image_base64": B64, "options": {"model": "yolov8m"}},
+        json={"image_base64": B64, "options": {"model": "rfdetr-medium"}},
         headers=AUTH,
     )
-    assert r.json()["model"] == "yolov8m"
+    assert r.json()["model"] == "rfdetr-medium"
 
     r = client.post("/internal/infer/embed", json={"options": {"texts": ["hi"]}}, headers=AUTH)
     assert r.status_code == 200
@@ -479,6 +480,30 @@ def test_service_segment_box_prompt(monkeypatch):
     )
     assert seen["bboxes"] == [[0, 0, 4.0, 3.0]]
     assert out["masks"][0]["score"] == 0.9 and out["masks"][0]["area"] == 0.25
+
+
+def test_service_detect_maps_rfdetr_output(monkeypatch):
+    monkeypatch.setattr(inf, "ensure_available", lambda task: None)
+    seen = {}
+
+    class FakeDetector:
+        def predict(self, image, threshold):
+            seen["threshold"] = threshold
+            return SimpleNamespace(
+                xyxy=np.array([[0.0, 0.0, 2.0, 2.0], [1.0, 1.0, 5.0, 4.0]]),
+                class_id=np.array([90, 1]),
+                confidence=np.array([0.6, 0.9]),
+            )
+
+    monkeypatch.setattr(inf, "_get_detector", lambda model: FakeDetector())
+    out = asyncio.run(
+        InferenceService().detect(Image.new("RGB", (4, 4)), confidence=0.4, model="rfdetr-small")
+    )
+    assert seen["threshold"] == 0.4
+    assert out["model"] == "rfdetr-small"
+    # COCO category ids -> names, sorted by confidence, boxes clipped and normalized.
+    assert [o["label"] for o in out["objects"]] == ["person", "toothbrush"]
+    assert out["objects"][0]["bbox"] == {"x": 0.25, "y": 0.25, "w": 0.75, "h": 0.75}
 
 
 def test_service_detect_unknown_model_never_loads(monkeypatch):

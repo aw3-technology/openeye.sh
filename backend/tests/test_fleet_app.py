@@ -10,6 +10,7 @@ from types import SimpleNamespace
 import pytest
 from fastapi.testclient import TestClient
 
+from fleet import app as fleet_app
 from fleet import offline_sweeper
 from fleet.app import create_fleet_app
 from fleet.services.heartbeat_service import HeartbeatService
@@ -40,11 +41,16 @@ def test_rate_limit_exempts_health():
         assert client.get("/health").status_code == 200
 
 
-def test_rate_limit_window_expires():
-    client = TestClient(create_fleet_app(rate_limit=1, rate_window=0.2))
+def test_rate_limit_window_expires(monkeypatch):
+    # A fake clock: with real sleeps, a slow CI runner could outlast the window
+    # between the first two requests.
+    now = 1000.0
+    monkeypatch.setattr(fleet_app, "time", SimpleNamespace(monotonic=lambda: now))
+    client = TestClient(create_fleet_app(rate_limit=1, rate_window=60))
     assert client.get("/nope").status_code != 429
+    now += 59
     assert client.get("/nope").status_code == 429
-    time.sleep(0.25)
+    now += 2
     assert client.get("/nope").status_code != 429
 
 

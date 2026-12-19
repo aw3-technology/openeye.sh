@@ -128,7 +128,7 @@ openeye api usage
 
 | Endpoint | Status | Credits |
 |----------|--------|---------|
-| `POST /v1/detect` | Live (YOLOv8n by default; `model` picks another YOLO size when listed available) | 1 |
+| `POST /v1/detect` | Live (RF-DETR Nano by default, Apache 2.0; `model` picks a larger RF-DETR size when listed available) | 1 |
 | `POST /v1/detect` with `prompt` | Open-vocabulary (OWLv2) detection, when listed available | 3 |
 | `POST /v1/describe` | Live (Qwen2.5-VL scene description, optional `prompt`) | 3 |
 | `POST /v1/depth` | Depth Anything V2: stats + PNG depth map, when listed available | 2 |

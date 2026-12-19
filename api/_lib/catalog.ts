@@ -32,27 +32,30 @@ export interface CatalogEntry {
   vlm?: boolean;
 }
 
-const yolo = (id: string, name: string, description: string, extra: Partial<CatalogEntry> = {}): CatalogEntry => ({
+const rfdetr = (id: string, name: string, description: string, extra: Partial<CatalogEntry> = {}): CatalogEntry => ({
   id,
   name,
   task: "detection",
   endpoint: "/v1/detect",
   credits_per_call: CREDIT_COSTS.detect,
   description,
-  file: `${id === "yolov8" ? "yolov8n" : id}.onnx`,
+  file: `${id}.onnx`,
   gpu: true,
   ...extra,
 });
 
+/** The hosted model id /v1/detect uses when no `model` is given. */
+export const DETECT_MODEL = "rfdetr-nano";
+
+// Every hosted model is under a permissive license (Apache 2.0 or MIT), since the
+// API is paid. Ultralytics YOLO (AGPL-3.0 or a paid license) is local-only.
 export const CATALOG: CatalogEntry[] = [
-  // Listed first and under its old id so existing clients keep finding it.
-  yolo("yolov8", "YOLOv8 Nano", "Real-time object detection with 80 COCO classes. Alias of yolov8n."),
-  yolo("yolov8n", "YOLOv8 Nano", "Fastest YOLOv8, 80 COCO classes. The default for /v1/detect.", { default: true }),
-  yolo("yolov8s", "YOLOv8 Small", "More accurate than nano, about 3x the compute. 80 COCO classes."),
-  yolo("yolov8m", "YOLOv8 Medium", "Higher accuracy for small or crowded objects. 80 COCO classes."),
-  yolo("yolo11n", "YOLO11 Nano", "Ultralytics YOLO11, nano size. 80 COCO classes."),
-  yolo("yolo11s", "YOLO11 Small", "Ultralytics YOLO11, small size. 80 COCO classes."),
-  yolo("yolo11m", "YOLO11 Medium", "Ultralytics YOLO11, medium size. 80 COCO classes."),
+  rfdetr(DETECT_MODEL, "RF-DETR Nano", "Real-time object detection with 80 COCO classes. Apache 2.0. The default for /v1/detect.", {
+    default: true,
+  }),
+  rfdetr("rfdetr-small", "RF-DETR Small", "More accurate than nano, about 2x the compute. 80 COCO classes. Apache 2.0."),
+  rfdetr("rfdetr-medium", "RF-DETR Medium", "Higher accuracy for small or crowded objects. 80 COCO classes. Apache 2.0."),
+  rfdetr("rfdetr-base", "RF-DETR Base", "The original RF-DETR size. 80 COCO classes. Apache 2.0."),
   {
     id: "owlv2",
     name: "OWLv2",

@@ -110,7 +110,7 @@ def test_stream_dispatches_on_configured_model(env):
         ("describe", "what colour?"),
     ]
     assert credits.charges == [1, 2, 3]
-    assert _RateLimit.logged == ["yolov8", "depth-anything-v2", "gpt-4o"]
+    assert _RateLimit.logged == ["rfdetr-nano", "depth-anything-v2", "gpt-4o"]
 
 
 def test_stream_rejects_bad_config(env):

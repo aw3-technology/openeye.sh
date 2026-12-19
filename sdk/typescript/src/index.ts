@@ -58,7 +58,7 @@ export interface ImageSource {
 
 export interface DetectOptions extends ImageSource {
   confidence?: number;
-  /** yolov8n (default), yolov8s, yolov8m, yolo11n, yolo11s, yolo11m; see models(). */
+  /** rfdetr-nano (default), rfdetr-small, rfdetr-medium, rfdetr-base; see models(). */
   model?: string;
   /** Open-vocabulary classes, e.g. "red car, dog" (grounded detection, 3 credits). */
   prompt?: string;

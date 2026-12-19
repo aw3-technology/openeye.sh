@@ -14,7 +14,7 @@ vi.mock("../../../api/_lib/auth.js", () => {
   throw new Error("api/mcp.ts must not import Better Auth");
 });
 const detect = vi.fn(async () => ({ objects: [{ label: "cat", confidence: 0.9 }], inferenceMs: 12 }));
-vi.mock("../../../api/_lib/yolo.js", () => ({ decodeImage: vi.fn(() => ({ width: 2, height: 2 })), detect }));
+vi.mock("../../../api/_lib/detector.js", () => ({ decodeImage: vi.fn(() => ({ width: 2, height: 2 })), detect }));
 const deduct = vi.fn(async () => true);
 vi.mock("../../../api/_lib/credits.js", () => ({
   CREDIT_COSTS: { detect: 1, depth: 2, describe: 3 },
@@ -123,7 +123,7 @@ describe("remote MCP server", () => {
   it("serves the model catalog without a key", async () => {
     const res = await call(rpc(3, "tools/call", { name: "openeye_api_models", arguments: {} }));
     expect(res.json.result.isError).toBeUndefined();
-    expect(res.json.result.structuredContent.models[0].id).toBe("yolov8");
+    expect(res.json.result.structuredContent.models[0].id).toBe("rfdetr-nano");
   });
 
   it("returns a readable tool error, not an HTTP 401, when the key is missing", async () => {

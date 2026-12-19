@@ -26,11 +26,11 @@ MAX_TEXT_LENGTH = 1000
 DEFAULT_CONFIDENCE = 0.25
 DEFAULT_GROUNDED_CONFIDENCE = 0.1
 
-# Detection model ids from the hosted catalog; "yolov8" is the original id,
-# kept as an alias of yolov8n.
-DETECTION_MODELS = ("yolov8n", "yolov8s", "yolov8m", "yolo11n", "yolo11s", "yolo11m")
-DETECTION_ALIASES = {"yolov8": "yolov8n"}
-DEFAULT_DETECTION_MODEL = "yolov8n"
+# Detection model ids from the hosted catalog (api/_lib/catalog.ts): RF-DETR,
+# Apache 2.0. Ultralytics YOLO (AGPL-3.0 or a paid license) isn't offered by the
+# API; run it locally with the openeye CLI instead.
+DETECTION_MODELS = ("rfdetr-nano", "rfdetr-small", "rfdetr-medium", "rfdetr-base")
+DEFAULT_DETECTION_MODEL = "rfdetr-nano"
 SEGMENTATION_MODELS = ("sam2",)
 OCR_MODELS = ("rapidocr",)
 
@@ -71,13 +71,13 @@ def parse_confidence(raw: Any, default: float = DEFAULT_CONFIDENCE) -> float:
 
 
 def parse_detection_model(raw: Any) -> str:
-    """The requested detection model id (aliases kept as given); 400 if unknown."""
+    """The requested detection model id; 400 if unknown."""
     if raw is None or raw == "":
         return DEFAULT_DETECTION_MODEL
     if not isinstance(raw, str):
         raise _bad("model must be a string")
     model = raw.strip().lower()
-    if model not in DETECTION_MODELS and model not in DETECTION_ALIASES:
+    if model not in DETECTION_MODELS:
         valid = ", ".join(DETECTION_MODELS)
         raise _bad(f"Unknown detection model {raw!r}. Valid models: {valid}")
     return model

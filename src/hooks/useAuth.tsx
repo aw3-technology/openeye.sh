@@ -51,21 +51,31 @@ function toAppUser(u: SessionUser): AppUser {
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const { data: sessionData, isPending } = authClient.useSession();
-  const [isDemo, setIsDemo] = useState(() => localStorage.getItem(DEMO_USER_KEY) === "true");
+  const [demoFlag, setDemoFlag] = useState(() => localStorage.getItem(DEMO_USER_KEY) === "true");
+  // A real session always wins over a demo flag left from an earlier visit.
+  const hasSession = !!sessionData?.user;
+  const isDemo = demoFlag && !hasSession;
 
   const signInAsDemo = () => {
     localStorage.setItem(DEMO_USER_KEY, "true");
-    setIsDemo(true);
+    setDemoFlag(true);
   };
 
   useEffect(() => {
     // Sync demo mode across browser tabs
     const handleStorageChange = (e: StorageEvent) => {
-      if (e.key === DEMO_USER_KEY) setIsDemo(e.newValue === "true");
+      if (e.key === DEMO_USER_KEY) setDemoFlag(e.newValue === "true");
     };
     window.addEventListener("storage", handleStorageChange);
     return () => window.removeEventListener("storage", handleStorageChange);
   }, []);
+
+  // Signed in for real: forget the demo, so signing out later doesn't return to it.
+  useEffect(() => {
+    if (!hasSession) return;
+    localStorage.removeItem(DEMO_USER_KEY);
+    setDemoFlag(false);
+  }, [hasSession]);
 
   const signOut = async () => {
     try {
@@ -74,7 +84,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       // Sign out even if the API call fails
     }
     localStorage.removeItem(DEMO_USER_KEY);
-    setIsDemo(false);
+    setDemoFlag(false);
   };
 
   const user = isDemo ? DEMO_USER : sessionData?.user ? toAppUser(sessionData.user) : null;

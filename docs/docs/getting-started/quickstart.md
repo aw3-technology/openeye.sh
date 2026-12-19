@@ -59,7 +59,7 @@ What the hosted API offers:
 
 | Endpoint | Status | Credits |
 |----------|--------|---------|
-| `POST /v1/detect` | Live: YOLOv8 Nano (80 COCO classes) by default; `model` picks another YOLOv8/YOLO11 size when listed available | 1 |
+| `POST /v1/detect` | Live: RF-DETR Nano (80 COCO classes, Apache 2.0) by default; `model` picks a larger RF-DETR size when listed available | 1 |
 | `POST /v1/detect` with `prompt` | Open-vocabulary detection (OWLv2), when listed available | 3 |
 | `POST /v1/describe` | Live: Qwen2.5-VL scene description, optional `prompt` | 3 |
 | `POST /v1/depth` | Depth Anything V2: statistics + PNG depth map, when listed available | 2 |

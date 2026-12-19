@@ -764,7 +764,7 @@ async def openeye_api_detect(
         image_url: Public http(s) URL of an image.
         image_base64: Base64-encoded image bytes, or a data:image/...;base64 URL.
         annotate: Also return a PNG with the boxes drawn.
-        model: Hosted detector id (see openeye_api_models); default yolov8n.
+        model: Hosted detector id (see openeye_api_models); default rfdetr-nano.
         prompt: Comma-separated labels for open-vocabulary detection.
     """
     data = {"confidence": str(confidence)}

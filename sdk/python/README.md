@@ -1,7 +1,7 @@
 # openeye-client
 
 Official Python client for the [OpenEye](https://openeye.sh) hosted vision API (`https://openeye.sh/v1`):
-object detection (YOLO family and open-vocabulary), depth, scene description, segmentation (SAM 2),
+object detection (RF-DETR, Apache 2.0, and open-vocabulary), depth, scene description, segmentation (SAM 2),
 OCR, CLIP embeddings, batches, uploads up to 20 MB, and usage reporting. Sync and async, typed
 results, one dependency (`httpx`).
 
@@ -41,8 +41,8 @@ Every image method takes exactly one of:
 ## Endpoints
 
 ```python
-# Object detection (1 credit). model: yolov8n (default), yolov8s, yolov8m, yolo11n, yolo11s, yolo11m
-res = client.detect("street.jpg", confidence=0.3, model="yolo11n")
+# Object detection (1 credit). model: rfdetr-nano (default), rfdetr-small, rfdetr-medium, rfdetr-base
+res = client.detect("street.jpg", confidence=0.3, model="rfdetr-small")
 for obj in res.objects:
     print(obj.label, obj.confidence, obj.bbox)        # bbox normalized 0-1, top-left origin
 

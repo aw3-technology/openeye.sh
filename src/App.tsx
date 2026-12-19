@@ -8,6 +8,7 @@ import { AuthProvider } from "@/hooks/useAuth";
 import { ThemeProvider } from "@/hooks/useTheme";
 import { OpenEyeConnectionProvider } from "@/hooks/useOpenEyeConnection";
 import { ScrollToTop } from "@/components/ScrollToTop";
+import { ChatWidget } from "@/components/ChatWidget";
 import { ProtectedRoute } from "@/components/ProtectedRoute";
 import { DashboardErrorBoundary } from "@/components/DashboardErrorBoundary";
 const DashboardLayout = lazy(() =>
@@ -58,6 +59,8 @@ const AgenticDemo = lazy(() => import("./pages/dashboard/AgenticDemo.tsx"));
 const Governance = lazy(() => import("./pages/dashboard/Governance.tsx"));
 const Profile = lazy(() => import("./pages/dashboard/Profile.tsx"));
 import Presentation from "./pages/Presentation.tsx";
+import PitchDeck from "./pages/PitchDeck.tsx";
+import BusinessPlan from "./pages/BusinessPlan.tsx";
 import LiveDemo from "./pages/LiveDemo.tsx";
 import HackathonDemo from "./pages/HackathonDemo.tsx";
 
@@ -106,6 +109,8 @@ export const AppRoutes = () => (
           <Route key={p.slug} path={`/${p.slug}`} element={<LandingPage slug={p.slug} />} />
         ))}
         <Route path="/presentation" element={<Presentation />} />
+        <Route path="/pitch-deck" element={<PitchDeck />} />
+        <Route path="/business-plan" element={<BusinessPlan />} />
         <Route path="/demo" element={<LiveDemo />} />
         <Route path="/hackathon" element={<HackathonDemo />} />
         <Route path="/terms" element={<TermsOfService />} />
@@ -162,6 +167,7 @@ export const AppRoutes = () => (
         {/* ADD ALL CUSTOM ROUTES ABOVE THE CATCH-ALL "*" ROUTE */}
         <Route path="*" element={<NotFound />} />
       </Routes>
+      <ChatWidget />
     </AuthProvider>
   </>
 );

@@ -34,7 +34,7 @@ Always 200 once the batch itself is valid:
   "task": "detect",
   "results": [
     { "index": 0, "ok": true, "status": 200,
-      "result": { "model": "yolov8n", "objects": [], "image": { "width": 640, "height": 480 }, "inference_ms": 15.2 } },
+      "result": { "model": "rfdetr-nano", "objects": [], "image": { "width": 640, "height": 480 }, "inference_ms": 15.2 } },
     { "index": 1, "ok": false, "status": 400, "error": "Fetching image_url returned HTTP 404" }
   ],
   "succeeded": 1,
