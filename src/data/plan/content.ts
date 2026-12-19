@@ -4,7 +4,7 @@
  * computed (src/data/plan/model.ts), never typed in.
  */
 import { byYear, cashOutQuarter, runScenario, scenarios, shared, usd } from "./model";
-import { bottomUp } from "./facts";
+import { actuals2026, bottomUp } from "./facts";
 
 export const PLAN_DATE = "19 December 2026";
 
@@ -52,7 +52,7 @@ export const plan: PlanSection[] = [
       { type: "p", text: "The opening is narrower than \"AI can't see\". The best general models now find and count everyday objects well. They still take seconds and cents per image, need the image sent to a third party, and fall well short of people on depth and occlusion. Specialised models answer in milliseconds, on hardware the customer owns." },
       { type: "list", items: [
         "**Product today:** seven models behind one command, a local and a remote MCP server, a hosted detection and description API, and early fleet and governance tools. All of it is public under the MIT license [[oe-github]].",
-        "**Stage:** pre-revenue, with one founder and very early adoption: 247 package downloads in the last month [[oe-pypi]].",
+        `**Stage:** pre-revenue, with one founder and very early adoption: $0 revenue, ${int(actuals2026.accounts)} accounts and ${int(actuals2026.downloadsSinceJune)} package downloads since June 2026 [[oe-pypi]].`,
         "**Business model:** free local software, pay-per-call hosted API, a proposed Team plan, and annual contracts for sites that run cameras and robots.",
         `**Plan:** a ${raise} round funds about two and a half years in the base case and takes OpenEye to ${usd(base29.arr)} of annual recurring revenue (ARR) by the end of 2029. The upside case reaches ${usd(up29.arr)}.`,
         "**Biggest risks:** adoption is unproven, well-funded rivals already ship vision MCP servers, and two of the local models carry an AGPL license that customers may need to buy out of.",
@@ -63,7 +63,7 @@ export const plan: PlanSection[] = [
     id: "company",
     title: "Company and current status",
     blocks: [
-      { type: "p", text: "OpenEye is built by AW3 Technology, Inc. It was first shown at the Nebius.Build hackathon in San Francisco in March 2026 and open-sourced the same month. Version 0.3.0 added the hosted API in November, and 0.3.1 added the remote MCP server, a listing in the official MCP registry and Windows support in December [[oe-github]]." },
+      { type: "p", text: "OpenEye is built by AW3 Technology, Inc. It was first shown at the Nebius.Build hackathon in San Francisco in March 2026 and open-sourced the same month. Version 0.3.0 added the hosted API in November, 0.3.1 added the remote MCP server, a listing in the official MCP registry and Windows support in December, and 0.3.2 followed on 19 December [[oe-github]]." },
       { type: "table", caption: "What exists and what doesn't, December 2026", columns: ["Area", "Available now", "Not yet"], rows: [
         ["Models", "YOLOv8, YOLO11 (listed as yolo26), RF-DETR, Grounding DINO, Depth Anything V2 Small, SAM 2, SmolVLA", "Training and labelling, which stay with partner tools"],
         ["Agent access", "Local MCP server with 12 tools; remote server with 4", "OAuth sign-in for the remote server"],
@@ -71,7 +71,21 @@ export const plan: PlanSection[] = [
         ["Deployment", "Local server, fleet control plane, policy presets, audit log", "A reference customer running them in production"],
         ["Business", "Accounts, API keys, credits and referrals", "Revenue, Team plan, signed contracts"],
       ] },
-      { type: "p", text: "Public adoption is small. On 19 December 2026 the repository had 2 stars and 1 fork [[oe-github]], and the package had 247 downloads in the last month [[oe-pypi]]. We treat these as a starting line. The plan's first job is to find out whether agents and their developers want this, before spending on sales." },
+      { type: "table", numeric: true, caption: "2026 actuals, to 19 December", columns: ["", "2026"], rows: [
+        ["Revenue", usd(actuals2026.revenue)],
+        ["Paying customers", int(actuals2026.payingCustomers)],
+        ["Signed contracts", int(actuals2026.contracts)],
+        ["Accounts on openeye.sh, automated testers excluded", `${int(actuals2026.accounts)} (${int(actuals2026.accountsAll)} in all)`],
+        ["PyPI downloads, 21 June to 18 December [[oe-pypi]]", int(actuals2026.downloadsSinceJune)],
+        ["of which in November and December", int(actuals2026.downloadsByMonth[5].value + actuals2026.downloadsByMonth[6].value)],
+        ["Website visitors, since 10 November", int(actuals2026.visitors)],
+        ["Page views, since 10 November", int(actuals2026.pageViews)],
+        ["Remote MCP server requests, since 23 November", int(actuals2026.mcpRequests)],
+        ["Completed hosted detection or description calls", int(actuals2026.hostedCalls)],
+        ["Releases [[oe-github]]", int(actuals2026.releases)],
+        ["GitHub stars and forks [[oe-github]]", "2 and 1"],
+      ] },
+      { type: "p", text: "Figures without a source are OpenEye's own database and analytics; 2026 costs haven't been compiled. Public adoption is small. MCP requests run at about 1,200 a day at every hour, which points to automated monitors rather than people, and some downloads and visits are automated too. We treat these as a starting line. The plan's first job is to find out whether agents and their developers want this, before spending on sales." },
     ],
   },
   {
@@ -264,7 +278,7 @@ export const plan: PlanSection[] = [
     id: "financials",
     title: "Financial plan",
     blocks: [
-      { type: "note", text: "OpenEye has no revenue history. Everything in this section is a projection built from stated assumptions. Read it as a test of what has to be true." },
+      { type: "note", text: "OpenEye has no revenue history. Every figure from 2027 on is a projection built from stated assumptions. Read it as a test of what has to be true." },
       { type: "chart", chart: "arr" },
       { type: "table", numeric: true, caption: "Three scenarios", columns: ["", "2027", "2028", "2029"], rows: (["downside", "base", "upside"] as const).flatMap((id) => [
         [`**${scenarios[id].label}:** revenue`, ...years[id].map((y) => usd(y.revenue))],
@@ -274,19 +288,19 @@ export const plan: PlanSection[] = [
       { type: "list", items: (["downside", "base", "upside"] as const).map((id) => `**${scenarios[id].label}.** ${scenarios[id].summary} Cash ${runsOut(cashOut[id])}.`) },
       { type: "h3", text: "Base case in detail" },
       { type: "chart", chart: "revenue" },
-      { type: "table", numeric: true, caption: "Base case, USD", columns: ["", "2027", "2028", "2029"], rows: [
-        ["Sign-ups", ...years.base.map((y) => int(y.signups))],
-        ["Paying self-serve accounts, year end", ...years.base.map((y) => int(y.payingAccounts))],
-        ["Active contracts, year end", ...years.base.map((y) => int(y.contracts))],
-        ["Hosted API revenue", ...years.base.map((y) => usd(y.revenueApi))],
-        ["Team plan revenue", ...years.base.map((y) => usd(y.revenueTeam))],
-        ["Contract revenue", ...years.base.map((y) => usd(y.revenueContracts))],
-        ["**Total revenue**", ...years.base.map((y) => usd(y.revenue))],
-        ["Gross profit", ...years.base.map((y) => usd(y.grossProfit))],
-        ["Gross margin", ...years.base.map((y) => pct(y.grossMargin))],
-        ["Operating costs", ...years.base.map((y) => usd(y.operatingCost))],
-        ["Net cash before funding", ...years.base.map((y) => usd(y.netCash))],
-        ["People", ...years.base.map((y) => int(y.headcount))],
+      { type: "table", numeric: true, caption: "Base case, USD. 2026 is actual, later years are projected", columns: ["", "2026", "2027", "2028", "2029"], rows: [
+        ["Sign-ups", int(actuals2026.accounts), ...years.base.map((y) => int(y.signups))],
+        ["Paying self-serve accounts, year end", int(actuals2026.payingCustomers), ...years.base.map((y) => int(y.payingAccounts))],
+        ["Active contracts, year end", int(actuals2026.contracts), ...years.base.map((y) => int(y.contracts))],
+        ["Hosted API revenue", usd(0), ...years.base.map((y) => usd(y.revenueApi))],
+        ["Team plan revenue", usd(0), ...years.base.map((y) => usd(y.revenueTeam))],
+        ["Contract revenue", usd(0), ...years.base.map((y) => usd(y.revenueContracts))],
+        ["**Total revenue**", usd(actuals2026.revenue), ...years.base.map((y) => usd(y.revenue))],
+        ["Gross profit", usd(0), ...years.base.map((y) => usd(y.grossProfit))],
+        ["Gross margin", "n/a", ...years.base.map((y) => pct(y.grossMargin))],
+        ["Operating costs", "Not compiled", ...years.base.map((y) => usd(y.operatingCost))],
+        ["Net cash before funding", "Not compiled", ...years.base.map((y) => usd(y.netCash))],
+        ["People", "1", ...years.base.map((y) => int(y.headcount))],
       ] },
       { type: "h3", text: "Assumptions" },
       { type: "table", numeric: true, caption: "Inputs that differ by scenario", columns: ["Input", "Downside", "Base", "Upside"], rows: [

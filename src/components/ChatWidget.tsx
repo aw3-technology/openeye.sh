@@ -1,14 +1,12 @@
-import { useEffect, useRef, useState } from "react";
-import { Link, useLocation } from "react-router-dom";
-import { MessageCircle } from "lucide-react";
+import { useEffect } from "react";
+import { useLocation } from "react-router-dom";
 import { useAuth } from "@/hooks/useAuth";
 
 /**
  * AngelSend support chat for signed-out visitors on the public pages.
  *
- * The launcher is ours; AngelSend's script loads only when it's clicked. The
- * script is third party and stores a visitor ID in localStorage, so visitors
- * who never open the chat don't download it and nothing is stored for them.
+ * AngelSend's script draws its own launcher, so we only load it: a launcher of
+ * ours on top would sit over theirs and take two clicks to start a chat.
  */
 
 // Public ID (it ships in the embed URL). Unset = no widget.
@@ -20,8 +18,7 @@ const READY_TIMEOUT_MS = 10_000;
 const EXCLUDED = ["/dashboard", "/login", "/reset-password", "/presentation", "/pitch-deck", "/hackathon"];
 
 type AngelSendWindow = Window & {
-  __ANGELSEND_CHAT_LOADED__?: boolean;
-  __angelSendChatInstance?: { open: () => void; destroy: () => void };
+  __angelSendChatInstance?: { destroy: () => void };
 };
 
 function isChatPath(pathname: string) {
@@ -32,77 +29,33 @@ export function ChatWidget() {
   const { user, loading } = useAuth();
   const { pathname } = useLocation();
   if (!CONFIG_ID || loading || user || !isChatPath(pathname)) return null;
-  return <ChatLauncher configId={CONFIG_ID} />;
+  return <ChatLoader configId={CONFIG_ID} />;
 }
 
-function ChatLauncher({ configId }: { configId: string }) {
-  const [state, setState] = useState<"idle" | "loading" | "open" | "failed">("idle");
-  const timer = useRef<ReturnType<typeof setTimeout>>();
+function ChatLoader({ configId }: { configId: string }) {
+  useEffect(() => {
+    if (!document.getElementById(SCRIPT_ID)) {
+      const script = document.createElement("script");
+      script.id = SCRIPT_ID;
+      script.src = `https://invazkujqgdgpkpsingh.supabase.co/functions/v1/intercom-widget?configId=${configId}`;
+      script.async = true;
+      document.body.appendChild(script);
+    }
 
-  // Unmounting means the visitor signed in or left the public pages.
-  useEffect(
-    () => () => {
-      clearTimeout(timer.current);
+    // Unmounting means the visitor signed in or left the public pages.
+    return () => {
       const w = window as AngelSendWindow;
-      const script = document.getElementById(SCRIPT_ID);
-      if (!script) return;
-      script.remove();
+      document.getElementById(SCRIPT_ID)?.remove();
       // The widget builds itself asynchronously, so it may appear after this.
       const started = Date.now();
       const teardown = () => {
-        if (document.getElementById(SCRIPT_ID)) return; // reopened since
+        if (document.getElementById(SCRIPT_ID)) return; // loaded again since
         if (w.__angelSendChatInstance) w.__angelSendChatInstance.destroy();
         else if (Date.now() - started < READY_TIMEOUT_MS) setTimeout(teardown, 250);
       };
       teardown();
-    },
-    [],
-  );
-
-  const open = () => {
-    if (state !== "idle") return;
-    setState("loading");
-    const w = window as AngelSendWindow;
-
-    const started = Date.now();
-    const waitForWidget = () => {
-      if (w.__angelSendChatInstance) {
-        w.__angelSendChatInstance.open();
-        setState("open"); // AngelSend's own launcher takes over
-      } else if (Date.now() - started < READY_TIMEOUT_MS) {
-        timer.current = setTimeout(waitForWidget, 100);
-      } else {
-        setState("failed");
-      }
     };
+  }, [configId]);
 
-    const script = document.createElement("script");
-    script.id = SCRIPT_ID;
-    script.src = `https://invazkujqgdgpkpsingh.supabase.co/functions/v1/intercom-widget?configId=${configId}`;
-    script.async = true;
-    script.onerror = () => {
-      clearTimeout(timer.current);
-      setState("failed");
-    };
-    document.body.appendChild(script);
-    waitForWidget();
-  };
-
-  const className =
-    "print:hidden fixed bottom-5 right-5 z-40 inline-flex items-center gap-2 rounded-full bg-primary px-4 py-3 text-sm font-medium text-primary-foreground shadow-lg transition-opacity hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background";
-
-  if (state === "open") return null;
-  if (state === "failed") {
-    return (
-      <Link to="/contact" className={className}>
-        Chat unavailable. Contact us
-      </Link>
-    );
-  }
-  return (
-    <button type="button" onClick={open} aria-busy={state === "loading"} className={className}>
-      <MessageCircle className="h-5 w-5" aria-hidden />
-      {state === "loading" ? "Opening chat…" : "Chat with us"}
-    </button>
-  );
+  return null;
 }

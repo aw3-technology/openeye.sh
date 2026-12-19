@@ -461,6 +461,17 @@ class TestRFDETRAdapter:
         for obj in result["objects"]:
             _assert_bbox_normalized(obj["bbox"])
 
+    def test_library_output_stays_off_stdout(self, tmp_path, capsys):
+        adapter = self._load_adapter_with_mock(tmp_path)
+        detections = adapter._model.predict.return_value
+        adapter._model.predict.side_effect = lambda _image: (
+            print("library log") or detections
+        )
+        adapter._do_predict(_rgb_image())
+        captured = capsys.readouterr()
+        assert captured.out == ""
+        assert "library log" in captured.err
+
     def test_do_predict_no_xyxy_attribute(self, tmp_path):
         plain_result = MagicMock(spec=[])
         adapter = self._load_adapter_with_mock(tmp_path, detections=plain_result)

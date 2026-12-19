@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen } from "@testing-library/react";
+import { act, render } from "@testing-library/react";
 import { MemoryRouter, useNavigate } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -14,8 +14,7 @@ const auth = (over = {}) =>
   } as ReturnType<typeof useAuth>);
 
 const script = () => document.getElementById("angelsend-chat-widget") as HTMLScriptElement | null;
-const button = () => screen.queryByRole("button", { name: /chat with us/i });
-const w = window as unknown as { __angelSendChatInstance?: { open: () => void; destroy: () => void } };
+const w = window as unknown as { __angelSendChatInstance?: { destroy: () => void } };
 
 let go: (to: string) => void;
 function Nav() {
@@ -41,47 +40,45 @@ describe("ChatWidget", () => {
     vi.useRealTimers();
   });
 
-  it.each(["/", "/pricing", "/docs/quickstart", "/blog"])("shows on %s without loading the script", (path) => {
+  it.each(["/", "/pricing", "/docs/quickstart", "/blog"])("loads AngelSend's widget on %s with no launcher of ours", (path) => {
+    const { container } = show(path);
+    expect(script()?.src).toContain("configId=test-config");
+    expect(container.querySelector("button, a")).toBeNull();
+  });
+
+  it.each(["/dashboard", "/dashboard/settings", "/login", "/reset-password", "/pitch-deck"])("is not loaded on %s", (path) => {
     show(path);
-    expect(button()).toBeInTheDocument();
     expect(script()).toBeNull();
   });
 
-  it.each(["/dashboard", "/dashboard/settings", "/login", "/reset-password"])("is hidden on %s", (path) => {
-    show(path);
-    expect(button()).toBeNull();
-  });
-
-  it("is hidden when signed in and while the session is loading", () => {
+  it("is not loaded when signed in or while the session is loading", () => {
     auth({ user: { id: "u" } });
     show("/").unmount();
-    expect(button()).toBeNull();
+    expect(script()).toBeNull();
     auth({ loading: true });
     show("/");
-    expect(button()).toBeNull();
+    expect(script()).toBeNull();
   });
 
-  it("loads and opens on click, survives public navigation, and is destroyed at /login", () => {
+  it("survives public navigation and is destroyed at /login", () => {
     show("/");
-    fireEvent.click(button()!);
-    expect(script()?.src).toContain("configId=test-config");
-    const open = vi.fn();
     const destroy = vi.fn();
-    w.__angelSendChatInstance = { open, destroy };
-    act(() => void vi.advanceTimersByTime(200));
-    expect(open).toHaveBeenCalledOnce();
+    w.__angelSendChatInstance = { destroy };
 
     act(() => go("/pricing"));
+    expect(script()).not.toBeNull();
     expect(destroy).not.toHaveBeenCalled();
     act(() => go("/login"));
     expect(destroy).toHaveBeenCalledOnce();
     expect(script()).toBeNull();
   });
 
-  it("falls back to the contact page when the chat never starts", () => {
+  it("destroys a widget that finishes building after leaving", () => {
     show("/");
-    fireEvent.click(button()!);
-    act(() => void vi.advanceTimersByTime(11_000));
-    expect(screen.getByRole("link", { name: /contact us/i })).toHaveAttribute("href", "/contact");
+    act(() => go("/login"));
+    const destroy = vi.fn();
+    w.__angelSendChatInstance = { destroy };
+    act(() => void vi.advanceTimersByTime(300));
+    expect(destroy).toHaveBeenCalledOnce();
   });
 });
