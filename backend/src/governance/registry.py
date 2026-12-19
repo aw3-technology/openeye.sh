@@ -29,6 +29,7 @@ def _register_builtins() -> None:
     from governance.policies.pii_filter import PIIFilterPolicy
     from governance.policies.interaction_boundary import InteractionBoundaryPolicy
     from governance.policies.rate_limiter import RateLimiterPolicy
+    from governance.policies.visual_redaction import VisualRedactionPolicy
 
     for cls in [
         ZonePolicy,
@@ -37,6 +38,7 @@ def _register_builtins() -> None:
         PIIFilterPolicy,
         InteractionBoundaryPolicy,
         RateLimiterPolicy,
+        VisualRedactionPolicy,
     ]:
         _BUILTIN_TYPES[cls.name] = cls
 

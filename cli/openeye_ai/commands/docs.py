@@ -89,6 +89,11 @@ _OUTRO = r"""
 | `OPENEYE_SERVER_API_KEY` | Same as `openeye serve --api-key`: required on every route except `/health` |
 | `OPENEYE_DEVICE` | Inference device: auto (cuda > mps > cpu), cpu, cuda, cuda:N, mps |
 | `OPENEYE_OFFLINE` | `1` = never use the network for models (same as `openeye --offline`) |
+| `OPENEYE_HOME` | Local state directory (default `~/.openeye`): models, memory DB, MLOps state |
+| `OPENEYE_VLM_PROVIDER` | Local VLM for `serve` / `agent`: `ollama`, `llamacpp`, `mlx` (same as `--vlm-provider`) |
+| `OLLAMA_BASE_URL`, `LLAMACPP_BASE_URL` | Local VLM servers (defaults `http://localhost:11434/v1`, `http://localhost:8080/v1`) |
+| `OPENEYE_MEMORY_EMBEDDER` | `agent recall` embedder: `auto`, `hash`, `sentence-transformers`, `clip` |
+| `OPENEYE_GOVERNANCE_CONFIG` | Governance YAML whose `visual_redaction` policy blurs outgoing frames |
 
 ## Your own models, devices, offline
 
@@ -101,6 +106,18 @@ openeye run x photo.jpg --backend coreml           # macOS: CoreML (ONNX provide
 openeye models info x --json                       # license, classes, size, sha256, hardware hints
 openeye pack yolov8 x -o bundle.tar                # air-gapped bundle with sha256 manifest
 openeye --offline unpack bundle.tar                # verify + install, no network
+```
+
+## Workflows
+
+```bash
+openeye agent recall "when was the red mug last seen?"          # local SQLite memory
+openeye agent run -m yolov8 --vlm-provider ollama               # fully offline agent
+openeye rules test rules.yaml --events sample.jsonl             # then: openeye watch --rules rules.yaml
+openeye mlops loop yolov8 --dry-run                             # feedback -> train -> promote-if-better
+openeye mlops autolabel ./images -p "mug, laptop" -o dataset/   # Grounding DINO -> YOLO dataset
+openeye fleet rollout yolov8 -v 2.1.0 --canary 10 --step 25 --interval 30m --gate latency_ms<=80
+openeye govern redact photo.jpg                                 # privacy_redaction preset
 ```
 
 ## Piping & composition

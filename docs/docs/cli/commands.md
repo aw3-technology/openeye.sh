@@ -210,6 +210,7 @@ openeye serve yolov8 --max-batch 8 --grpc-port 50051 --config serve.yaml
 - `--source <url|index>` — Ingest an RTSP/HTTP(S)/HLS URL, video file or camera index continuously (repeatable); `--source-fps` caps inference rate (default 5)
 - `--grpc-port <n>` — Also serve gRPC (needs `pip install 'openeye-sh[grpc]'`)
 - `--config <file>` — YAML/JSON config; re-read on `POST /config/reload` (all platforms) or SIGHUP (macOS/Linux)
+- `--vlm-provider ollama|llamacpp|mlx` — Use a local VLM instead of a hosted one (no API key, no network). Ollama defaults to `http://localhost:11434/v1` and `qwen2.5vl`; llama.cpp to `http://localhost:8080/v1`; MLX runs in-process on Apple silicon (`pip install mlx-vlm`)
 
 See [Server API](server-api.md) for the endpoints, and [Connect the openeye.sh dashboard](server-api.md#connect-the-openeyesh-dashboard) to drive a local server from the web dashboard.
 
@@ -233,6 +234,43 @@ openeye watch --models yolov8 --video demo.mp4
 - `--danger-m <meters>` — Danger zone threshold in metres (default: `0.5`, requires `--safety`)
 - `--caution-m <meters>` — Caution zone threshold in metres (default: `1.5`, requires `--safety`)
 - `--demo` — Demo mode: warm up models for zero cold-start
+- `--rules <file>` — Evaluate a rules YAML on every frame (see [`openeye rules`](#openeye-rules))
+- `--allow-shell` — Allow `shell` actions in the rules file
+
+### `openeye rules`
+
+YAML rules that fire actions when detections match.
+
+```yaml
+rules:
+  - name: person_at_door
+    when:
+      class: person
+      min_confidence: 0.5
+      zone: {x: 0.6, y: 0.0, w: 0.4, h: 1.0}   # normalised; or a polygon [[x, y], ...]
+      count: ">=1"
+      for: 2s
+    cooldown: 5m
+    actions:
+      - type: slack
+        webhook_url: https://hooks.slack.com/services/...
+        text: "{count} person at the door ({ts})"
+      - type: mqtt
+        host: localhost
+        topic: openeye/alerts
+```
+
+```bash
+openeye rules validate rules.yaml
+openeye rules test rules.yaml --events sample.jsonl [--execute] [--allow-shell] [--json]
+openeye watch --models yolov8 --rules rules.yaml
+```
+
+Conditions: `class`, `min_confidence`, `zone`, `count` (`">=2"`, `"<1"`, `"2-4"`), `for`, `debounce`, `time` (`after`, `before`, `days`). Actions: `log`, `webhook`, `slack`, `mqtt` (`pip install "openeye-sh[mqtt]"`) and `shell`. Shell actions run an argument list without a shell (works the same on macOS, Linux and Windows) and only with `--allow-shell`. `rules test` replays a JSONL file of `{"ts": ..., "objects": [...]}` lines and prints which rules fire; `--execute` really runs the actions.
+
+### Connectors
+
+`openeye_ai.connectors.mqtt.MQTTConnector` publishes detections to an MQTT broker (`openeye-sh[mqtt]`). `openeye_ai.connectors.ros2_bridge.ROS2DetectionBridge` publishes `vision_msgs/Detection2DArray` on a ROS 2 topic; it needs `rclpy` and `vision_msgs` from a sourced ROS 2 install and raises a clear error without them (`mode="dry_run"` builds the messages without ROS for testing).
 
 ## Demos
 
@@ -352,6 +390,17 @@ openeye fleet ota --url <firmware-url> --version <v> [--group <group-id>] [--dev
 | `rollback` | Rollback a deployment to the previous model version |
 | `ota` | Push an OTA firmware/software update to devices |
 
+### Gated canary rollouts
+
+```bash
+openeye fleet rollout yolov8 --version 2.1.0 --canary 10 --step 25 --interval 30m \
+  [--group <group-id> | --devices id1,id2] [--gate latency_ms<=80] \
+  [--max-regression fps=20%] [--baseline fps=30] [--no-auto-rollback] [--watch]
+openeye fleet rollout-status <deployment-id>
+```
+
+The rollout goes to `--canary` percent of devices, then widens by `--step` every `--interval` (10 and 25 give 10, 25, 50, 75, 100%). Before each step the control plane checks the devices already updated: deploy failure rate (`--max-failure-rate`, default 0.2), devices that went offline, CPU and memory increase, and metric gates. `--gate name<=value` / `name>=value` checks reported metrics; `--max-regression name=20%` compares them with `--baseline` (append `:higher` when higher is better). A failed gate rolls back to the previous version and raises an alert unless `--no-auto-rollback`. `--watch` follows the rollout and exits with code 2 on rollback. The backend checks rollouts every `FLEET_ROLLOUT_SWEEP_INTERVAL` seconds (default 60) and needs the `rollout_policy` column from `db/schema.sql`.
+
 ### Alerts
 
 ```bash
@@ -443,6 +492,19 @@ openeye mlops feedback-generate <model-key> <output>
 openeye mlops feedback-batches [--model <key>]
 ```
 
+### Feedback loop and auto-labeling
+
+```bash
+openeye mlops loop yolov8 --dry-run
+openeye mlops loop yolov8 [--epochs 20] [--min-improvement 0.01] [--min-score 0.5] [--train-cmd "..."] [--install]
+openeye pull grounding-dino
+openeye mlops autolabel ./images --prompt "mug, laptop" --out dataset/ [--sam] [--review]
+```
+
+`mlops loop` exports a model's feedback and annotations to a YOLO dataset, trains a candidate (ultralytics, or `--train-cmd` with `{data}`, `{weights}`, `{out}`, `{epochs}`, `{model}` placeholders), evaluates it against the current model and promotes it only if it improves by `--min-improvement` and reaches `--min-score`. `--dry-run` prints the plan and writes nothing; every run writes `loop_report.json`.
+
+`mlops autolabel` labels a folder with Grounding DINO (optionally refined with SAM 2) and writes a YOLO dataset (`images/`, `labels/`, train/val split, `data.yaml`). `--review` adds `review.html`, a contact sheet of every image and its boxes.
+
 `annotate --type` is one of `false_positive`, `false_negative`, `misclassification`, `wrong_bbox`, `low_confidence`. `feedback --label` is required when `--correct false`.
 
 ## Agent
@@ -458,7 +520,8 @@ openeye agent start --goal "detect hazards"
 openeye agent stop
 openeye agent status
 openeye agent memory --limit 10
-openeye agent recall "when did a person enter?"
+openeye agent recall "when was the red mug last seen?"
+openeye agent run --model yolov8 --vlm-provider ollama --vlm-model qwen2.5vl   # fully offline
 ```
 
 | Subcommand | Description |
@@ -478,8 +541,12 @@ openeye agent recall "when did a person enter?"
 - `--video <path>` — Video file input (fallback if no camera)
 - `--max-ticks <n>` — Stop after N ticks
 - `--vlm` — Enable VLM reasoning via Nebius (a flag, not a model ID; needs `NEBIUS_API_KEY` or `OPENROUTER_API_KEY`)
+- `--vlm-provider ollama|llamacpp|mlx` — Reason with a local VLM; implies `--vlm` and needs no key or network
+- `--vlm-model <id>` — Model for that provider
 
-`start`, `stop`, `status`, `memory` (`--limit, -n`, default 10), and `recall <query>` (`--limit, -n`, default 5) talk to a running `openeye serve`; they take `--server, -s` (default `$OPENEYE_SERVER_URL`, `http://localhost:8000`).
+`start`, `stop`, `status` and `memory` (`--limit, -n`, default 10) talk to a running `openeye serve`; they take `--server, -s` (default `$OPENEYE_SERVER_URL`, `http://localhost:8000`).
+
+`recall <question>` reads the local memory database (`$OPENEYE_HOME/memory/observations.db`; `--db` for another file) unless you pass `--server`. It answers "last seen" / "first seen" questions, understands time phrases (today, yesterday, this week, last 2 hours) and ranks other matches by semantic similarity. Embeddings use sentence-transformers or CLIP when installed and a built-in hashing embedder otherwise (`OPENEYE_MEMORY_EMBEDDER`); `sqlite-vec` speeds up the search when present. An older `observations.jsonl` is imported once and left in place. Options: `--limit, -n` (default 5), `--json`.
 
 ## Hosted API
 
@@ -572,6 +639,29 @@ openeye govern init [--domain robotics|desktop_agent|universal] [--output govern
 | `audit` | Show recent audit trail from a running server |
 | `violations` | Show governance violations (deny/warn decisions) |
 | `init` | Generate a starter YAML governance config for a domain |
+| `redact` | Blur faces / plates in an image with a `visual_redaction` policy (default: the `privacy_redaction` preset) |
+| `fetch-face-model` | Download the OpenCV YuNet face model used by redaction |
+
+#### Visual redaction
+
+A `visual_redaction` policy blurs faces and license plates before frames leave the device: images sent to a hosted VLM, rule webhooks and MQTT payloads. `openeye serve` applies it from its governance config; elsewhere set `OPENEYE_GOVERNANCE_CONFIG`.
+
+```yaml
+policies:
+  - name: privacy_blur
+    type: visual_redaction
+    config:
+      targets: [faces, license_plates]
+      labels: []               # extra detection labels to redact
+      method: blur             # blur | pixelate | box
+      face_detector: auto      # auto | yunet | haar | heuristic | none
+      plate_detector: ""       # optional "package.module:function" hook
+      plate_fallback: vehicle_band
+      fail_closed: true        # no face detector: blur the whole frame
+      redact_local_vlm: false  # also redact frames for local VLMs
+```
+
+Faces: YuNet (`openeye govern fetch-face-model`), then a Haar cascade when the OpenCV build has one, then the head area of `person` detections. Plates: the hook, detections labelled as plates, then the lower band of vehicle boxes.
 
 ## Environment Variables
 
@@ -589,3 +679,10 @@ openeye govern init [--domain robotics|desktop_agent|universal] [--output govern
 | `NEBIUS_BASE_URL` | `https://api.studio.nebius.com/v1` | Nebius API endpoint |
 | `NEBIUS_MODEL` | `Qwen/Qwen2.5-VL-72B-Instruct` | Default VLM model |
 | `OPENROUTER_API_KEY` | — | OpenRouter VLM provider (`vlm-demo`, `serve`, `agent run --vlm`) |
+| `OPENEYE_HOME` | `~/.openeye` | Local state directory (models, memory, MLOps); use a temp dir for tests |
+| `OPENEYE_MEMORY_DB` | `$OPENEYE_HOME/memory/observations.db` | Agent memory database |
+| `OPENEYE_MEMORY_EMBEDDER` | `auto` | `auto`, `hash`, `sentence-transformers` or `clip` |
+| `OPENEYE_VLM_PROVIDER` | — | `ollama`, `llamacpp`, `mlx`, `nebius`, `openrouter` |
+| `OLLAMA_BASE_URL` / `OLLAMA_HOST` | `http://localhost:11434` | Ollama server |
+| `LLAMACPP_BASE_URL` | `http://localhost:8080/v1` | llama.cpp server |
+| `OPENEYE_GOVERNANCE_CONFIG` | — | Governance YAML for outgoing-frame redaction outside `openeye serve` |

@@ -149,6 +149,17 @@ class ServerState:
         Auto-detects provider (OpenRouter vs Nebius) from the model ID format.
         """
         cfg_model = self.runtime_config.get("vlm_model", "")
+
+        # Local providers (ollama / llamacpp / mlx) or an explicit hosted one,
+        # chosen with `openeye serve --vlm-provider` or OPENEYE_VLM_PROVIDER.
+        provider = self.runtime_config.get("vlm_provider") or os.environ.get(
+            "OPENEYE_VLM_PROVIDER", ""
+        )
+        if provider:
+            from openeye_ai.vlm.providers import resolve_vlm_provider
+
+            return resolve_vlm_provider(provider, cfg_model or None).as_tuple()
+
         env_model = os.environ.get("NEBIUS_MODEL", "Qwen/Qwen2.5-VL-72B-Instruct")
         model = cfg_model or env_model
 
@@ -186,6 +197,10 @@ class ServerState:
                 self.governance_engine = GovernanceEngine(config_path=gov_config)
                 if self._set_governance_engine is not None:
                     self._set_governance_engine(self.governance_engine)
+                # visual_redaction policies apply to frames leaving the device
+                from openeye_ai.utils.redaction import set_active_engine
+
+                set_active_engine(self.governance_engine)
                 logger.info("Governance engine loaded: %s", gov_config)
             except Exception as e:
                 logger.warning("Failed to init governance engine: %s", e)

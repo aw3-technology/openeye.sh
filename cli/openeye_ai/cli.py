@@ -168,3 +168,9 @@ app.command("docs")(docs)
 from openeye_ai.commands.doctor import doctor
 
 app.command("doctor")(doctor)
+
+# ── Rules (triggers & actions) ───────────────────────────────────
+
+from openeye_ai.commands.rules_cli import rules_app
+
+app.add_typer(rules_app, name="rules")

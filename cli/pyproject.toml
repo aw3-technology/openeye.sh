@@ -65,6 +65,7 @@ ocr = ["rapidocr>=3.0", "onnxruntime>=1.17"]
 face = ["opencv-python>=4.8"]
 embedding = ["transformers>=4.40", "torch>=2.0", "accelerate"]
 grounded-sam = ["transformers>=4.56", "torch>=2.0", "accelerate"]  # 4.56 adds Sam2Model
+mqtt = ["paho-mqtt>=1.6"]  # MQTT connector and rule actions
 
 [dependency-groups]
 dev = [

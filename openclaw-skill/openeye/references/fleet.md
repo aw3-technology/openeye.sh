@@ -49,6 +49,19 @@ openeye fleet deployments --status in_progress
 openeye fleet rollback <deployment-id>
 ```
 
+### Gated canary rollouts
+
+```bash
+openeye fleet rollout yolov8 --version v2.1.0 \
+  --canary 10 --step 25 --interval 30m \
+  --group warehouse-cameras \
+  --gate latency_ms<=80 --max-regression fps=20% --baseline fps=30 \
+  --watch                                   # exits 2 if it rolled back
+openeye fleet rollout-status <deployment-id>
+```
+
+Stages go canary, then +step each interval up to 100%. Before each step the control plane checks the updated devices (deploy failure rate, devices offline, CPU/memory increase, metric gates) and rolls back to the previous version with an alert when a check fails (`--no-auto-rollback` to only alert). The backend evaluates rollouts every `FLEET_ROLLOUT_SWEEP_INTERVAL` seconds (default 60).
+
 ### Strategies
 
 | Strategy | Behavior |

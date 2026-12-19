@@ -226,6 +226,8 @@ create table if not exists deployments (
   updated_at timestamptz not null default now()
 );
 create index if not exists idx_deployments_user_status on deployments (user_id, status);
+-- Gated canary rollouts (fleet RolloutService): policy, stage clock, history.
+alter table deployments add column if not exists rollout_policy jsonb;
 create or replace trigger update_deployments_updated_at
   before update on deployments for each row execute function update_updated_at_column();
 

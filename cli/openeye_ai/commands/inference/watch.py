@@ -75,6 +75,12 @@ def watch(
         "--json",
         help="Print one JSON object per frame to stdout instead of the live TUI",
     ),
+    rules: str | None = typer.Option(
+        None, "--rules", help="Rules YAML: trigger webhooks/Slack/MQTT on detections"
+    ),
+    allow_shell: bool = typer.Option(
+        False, "--allow-shell", help="Allow shell actions in --rules"
+    ),
 ) -> None:
     """Live camera feed with real-time detections displayed in terminal."""
     if json_out:
@@ -101,6 +107,8 @@ def _watch(
     zones_file: str | None,
     events: str | None,
     json_out: bool,
+    rules: str | None = None,
+    allow_shell: bool = False,
     json_stream=None,
 ) -> None:
     if camera < 0:
@@ -144,6 +152,10 @@ def _watch(
         raise KeyboardInterrupt
 
     signal.signal(signal.SIGTERM, _sigterm_handler)
+
+    from openeye_ai.rules.hook import make_rules_hook
+
+    rules_hook = make_rules_hook(rules, allow_shell=allow_shell)
 
     cam, source_label = open_input_source(camera, video)
 
@@ -224,6 +236,8 @@ def _watch(
                             record["counts"] = counts
                     json_stream.write(json.dumps(record) + "\n")
                     json_stream.flush()
+
+                rules_hook(all_objects)
                 if total_inference_ms > 0:
                     latency_samples.append(total_inference_ms)
 
