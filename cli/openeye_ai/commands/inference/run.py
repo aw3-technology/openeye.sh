@@ -121,7 +121,7 @@ def run(
         False, "--visualize", help="Save annotated image with bounding boxes"
     ),
     backend: str | None = typer.Option(
-        None, "--backend", "-b", help="Backend: onnx, tensorrt"
+        None, "--backend", "-b", help="Backend: onnx, tensorrt, coreml"
     ),
     variant: str | None = typer.Option(
         None, "--variant", help="Use a specific model variant"
@@ -129,13 +129,31 @@ def run(
     confidence: float | None = typer.Option(
         None, "--confidence", "-c", help="Minimum confidence threshold (0.0-1.0)"
     ),
+    device: str | None = typer.Option(
+        None,
+        "--device",
+        help="Compute device: auto (cuda > mps > cpu), cpu, cuda, cuda:N, mps. "
+        "Env: OPENEYE_DEVICE",
+    ),
 ) -> None:
     """Run inference on an image (or directory of images) and output unified JSON."""
     import json
 
     # ── Resolve model & variant ──────────────────────────────────────
+    from openeye_ai.utils.accel import wants_coreml
+    from openeye_ai.utils.device import DeviceError, set_requested_device
+
+    try:
+        if device:
+            set_requested_device(device)
+    except DeviceError as e:
+        rprint(f"[red]{e}[/red]")
+        raise typer.Exit(code=1)
+    use_coreml = wants_coreml(model, backend, variant)
+    adapter = None
+
     effective_variant = variant
-    if backend and not effective_variant:
+    if backend and not effective_variant and not use_coreml:
         effective_variant = backend
 
     try:
@@ -149,6 +167,16 @@ def run(
 
     if effective_variant:
         model_dir = MODELS_DIR / model / f".variant-{effective_variant}"
+        if not is_variant_downloaded(model, effective_variant) and info.get("derive"):
+            # fp16/int8 of an ONNX model: build it now from the local base weights.
+            from contextlib import redirect_stdout
+
+            from openeye_ai.commands.models_pull import _derive_variant
+
+            with redirect_stdout(sys.stderr):  # keep stdout for the JSON result
+                built = _derive_variant(model, effective_variant)
+            if not built:
+                raise typer.Exit(code=1)
         if not is_variant_downloaded(model, effective_variant):
             rprint(
                 f"[yellow]Variant '{effective_variant}' not downloaded. Run: openeye pull {model} --variant {effective_variant}[/yellow]"
@@ -160,6 +188,23 @@ def run(
             rprint(
                 f"[yellow]Model '{model}' not downloaded. Run: openeye pull {model}[/yellow]"
             )
+            raise typer.Exit(code=1)
+
+    if use_coreml:
+        from openeye_ai.utils.accel import BackendError, prepare_coreml
+
+        try:
+            info, model_dir, adapter = prepare_coreml(model, info, MODELS_DIR)
+        except ImportError as e:
+            from openeye_ai._cli_helpers import _install_hint
+
+            rprint(
+                f"[red]--backend coreml needs {e.name or e}.[/red]\n"
+                + _install_hint("coreml")
+            )
+            raise typer.Exit(code=1)
+        except (BackendError, DeviceError) as e:
+            rprint(f"[red]{e}[/red]")
             raise typer.Exit(code=1)
 
     # ── Resolve image source ─────────────────────────────────────────
@@ -200,7 +245,8 @@ def run(
 
     # ── Load adapter ─────────────────────────────────────────────────
     try:
-        adapter = get_adapter(model, variant=effective_variant)
+        if adapter is None:
+            adapter = get_adapter(model, variant=effective_variant)
     except ImportError as e:
         dependency_error(model, e)
 

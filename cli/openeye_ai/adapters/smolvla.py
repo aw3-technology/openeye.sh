@@ -31,8 +31,10 @@ class Adapter(ModelAdapter):
 
         self._policy = SmolVLAPolicy.from_pretrained(str(model_dir))
         self._policy.eval()
-        if torch.cuda.is_available():
-            self._policy = self._policy.cuda()
+        from openeye_ai.utils.device import select_device
+
+        self._device = select_device(allow_mps=False)
+        self._policy.to(torch.device(self._device))  # nn.Module.to is in place
 
     def _do_predict(self, image: Image.Image) -> dict[str, Any]:
         import numpy as np
@@ -45,8 +47,7 @@ class Adapter(ModelAdapter):
         img_tensor = torch.from_numpy(img_array).permute(2, 0, 1).float() / 255.0
         img_tensor = img_tensor.unsqueeze(0)
 
-        if torch.cuda.is_available():
-            img_tensor = img_tensor.cuda()
+        img_tensor = img_tensor.to(getattr(self, "_device", "cpu"))
 
         observation = {"observation.image": img_tensor}
 

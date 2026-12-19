@@ -12,6 +12,7 @@ VALID_TASKS = {
     "classification",
     "embedding",
     "vla",
+    "pose",
 }
 CHECKSUM_PATTERN = re.compile(r"^[a-fA-F0-9]{64}$")  # SHA-256
 REQUIRED_FIELDS = {"name", "task", "adapter", "description"}

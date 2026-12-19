@@ -5,6 +5,9 @@ models:
     name: YOLOv8
     task: detection
     description: "Real-time object detection \u2014 80 COCO classes"
+    license: AGPL-3.0
+    input_size: 640
+    classes: coco80
     adapter: yolov8
     hf_repo: ultralytics/yolov8
     filename: yolov8n.pt
@@ -21,10 +24,14 @@ models:
         filename: yolov8n_int8.onnx
         size_mb: 3
         adapter: yolov8:onnx
+        # Built locally (export + dynamic int8), so no fixed checksum.
+        quantization: int8
   depth-anything:
     name: Depth Anything V2
     task: depth
     description: Monocular depth estimation
+    license: Apache-2.0
+    input_size: 518
     adapter: depth_anything
     hf_repo: depth-anything/Depth-Anything-V2-Small-hf
     filename: model.safetensors
@@ -40,6 +47,9 @@ models:
     name: Grounding DINO
     task: detection
     description: Open-vocabulary object detection with text prompts
+    license: Apache-2.0
+    input_size: 800
+    classes: open-vocabulary (text prompt)
     adapter: grounding_dino
     hf_repo: IDEA-Research/grounding-dino-tiny
     filename: model.safetensors
@@ -55,6 +65,9 @@ models:
     name: YOLO26
     task: detection
     description: "Latest YOLO generation \u2014 80 COCO classes, optimized for speed"
+    license: AGPL-3.0
+    input_size: 640
+    classes: coco80
     adapter: yolo26
     hf_repo: ultralytics/yolo11
     filename: yolo11n.pt
@@ -70,6 +83,9 @@ models:
     name: SAM 2
     task: segmentation
     description: Zero-shot segmentation via Segment Anything 2
+    license: Apache-2.0
+    input_size: 1024
+    classes: class-agnostic masks
     adapter: sam2
     hf_repo: facebook/sam2-hiera-small
     filename: sam2_hiera_small.pt
@@ -85,6 +101,10 @@ models:
     name: RF-DETR
     task: detection
     description: Real-time detection transformer without NMS
+    license: Apache-2.0
+    input_size: 560
+    # No checksum: the rfdetr package downloads its own weights, and
+    # rfdetr/rfdetr-base is not a public Hugging Face repo to hash against.
     adapter: rfdetr
     hf_repo: rfdetr/rfdetr-base
     filename: model.pt
@@ -97,6 +117,7 @@ models:
     name: SmolVLA
     task: vla
     description: Vision-language-action model for robotic control
+    license: Apache-2.0
     adapter: smolvla
     hf_repo: lerobot/smolvla_base
     filename: model.safetensors

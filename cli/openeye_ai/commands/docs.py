@@ -80,6 +80,8 @@ _OUTRO = r"""
 | `OPENEYE_FLEET_URL` | Fleet control plane URL (default: `http://localhost:8001`) |
 | `OPENEYE_TOKEN` | Auth token for `openeye fleet ...` |
 | `OPENEYE_SERVER_API_KEY` | When set on `openeye serve`, the only key `/v1/*` accepts |
+| `OPENEYE_DEVICE` | Inference device: auto (cuda > mps > cpu), cpu, cuda, cuda:N, mps |
+| `OPENEYE_OFFLINE` | `1` = never use the network for models (same as `openeye --offline`) |
 
 ## Piping & composition
 ```bash
