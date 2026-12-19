@@ -34,6 +34,7 @@ export default function PrivacyPolicy() {
                 <li>Account registration information (email address, display name)</li>
                 <li>Communications you send to us (support requests, feedback)</li>
                 <li>Messages you send in the website chat. The chat is provided by AngelSend and answered by an AI assistant; it loads only when you open it, and then stores a visitor ID in your browser so your conversation can continue</li>
+                <li>Messages you send to the dashboard agent, and the account data it looks up to answer you (such as credit balance, devices and alerts). These are sent to an AI model provider through OpenRouter to write the reply; we don't store the conversation</li>
                 <li>Any content you submit through the Service</li>
               </ul>
 

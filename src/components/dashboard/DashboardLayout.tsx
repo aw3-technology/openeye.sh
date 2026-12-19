@@ -5,11 +5,14 @@ import { DashboardSidebar } from "./DashboardSidebar";
 import { ConnectionStatus } from "./ConnectionStatus";
 import { CreditBalanceBadge } from "./CreditBalanceBadge";
 import { ThemeToggle } from "./ThemeToggle";
+import { AgentDock } from "@/components/agent-dock/AgentDock";
+import { AskAgentButton } from "@/components/agent-dock/AskAgentButton";
 import { useSyncCredUser } from "@/hooks/useCredits";
 import { useAuth } from "@/hooks/useAuth";
 import { useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { credApi } from "@/lib/cred-api";
+import { isCloudDeployment } from "@/lib/deployment-env";
 import { clearStoredReferral, getStoredReferral } from "@/lib/referral";
 
 export function DashboardLayout() {
@@ -17,6 +20,8 @@ export function DashboardLayout() {
   const syncUser = useSyncCredUser();
   const lastSyncedId = useRef<string | null>(null);
   const qc = useQueryClient();
+  // The agent needs openeye.sh's API. A self-hosted dashboard in demo mode has none.
+  const hasAgent = isCloudDeployment() || (!!user && !isDemo);
 
   useEffect(() => {
     if (!user || isDemo) return; // the demo user has no credit account
@@ -49,13 +54,15 @@ export function DashboardLayout() {
   return (
     <SidebarProvider>
       <DashboardSidebar />
-      <SidebarInset>
+      {/* min-w-0: the page gives up width to the agent panel instead of overflowing. */}
+      <SidebarInset className="min-w-0">
         <header className="sticky top-0 z-30 flex h-14 items-center gap-2 border-b border-foreground/[0.07] bg-background/80 px-4 backdrop-blur-sm">
           <SidebarTrigger />
           <div className="flex-1" />
           <ThemeToggle />
           <CreditBalanceBadge />
           <ConnectionStatus />
+          {hasAgent && <AskAgentButton />}
         </header>
         <div className="flex-1 overflow-auto px-4 py-6 md:px-8 md:py-8">
           <div className="mx-auto w-full max-w-7xl">
@@ -66,6 +73,7 @@ export function DashboardLayout() {
           </div>
         </div>
       </SidebarInset>
+      {hasAgent && <AgentDock />}
     </SidebarProvider>
   );
 }

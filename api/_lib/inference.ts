@@ -4,6 +4,7 @@
  * on failure, and api_usage_log rows, so both surfaces bill the same way.
  */
 import type { ServerResponse } from "node:http";
+import { AGENT_ENDPOINT } from "./agent-limits.js";
 import { pool } from "./db.js";
 import type { ApiKeyContext } from "./api-key-auth.js";
 import { CREDIT_COSTS, deduct, getBalances, refund } from "./credits.js";
@@ -59,8 +60,8 @@ export async function enforceRateLimit(ctx: ApiKeyContext, res?: ServerResponse)
       )
     : await pool.query(
         `select count(*)::int as n from api_usage_log
-          where user_id = $1 and api_key_id is null and created_at > now() - make_interval(secs => $2)`,
-        [ctx.userId, RATE_WINDOW_SECONDS],
+          where user_id = $1 and api_key_id is null and endpoint <> $3 and created_at > now() - make_interval(secs => $2)`,
+        [ctx.userId, RATE_WINDOW_SECONDS, AGENT_ENDPOINT],
       );
   const used = rows[0].n as number;
   const remaining = Math.max(0, ctx.rateLimit - used - 1);
@@ -184,18 +185,18 @@ export async function usage(ctx: ApiKeyContext, requestedDays: number) {
   const [{ rows: totals }, { rows: byEndpoint }, { rows: byDay }] = await Promise.all([
     pool.query(
       `select count(*)::int as requests, coalesce(sum(credits_used), 0)::int as credits
-         from api_usage_log where user_id = $1 and status_code = 200 and created_at > now() - make_interval(days => $2)`,
-      [ctx.userId, days],
+         from api_usage_log where user_id = $1 and endpoint <> $3 and status_code = 200 and created_at > now() - make_interval(days => $2)`,
+      [ctx.userId, days, AGENT_ENDPOINT],
     ),
     pool.query(
       `select endpoint, count(*)::int as n from api_usage_log
-        where user_id = $1 and status_code = 200 and created_at > now() - make_interval(days => $2) group by endpoint`,
-      [ctx.userId, days],
+        where user_id = $1 and endpoint <> $3 and status_code = 200 and created_at > now() - make_interval(days => $2) group by endpoint`,
+      [ctx.userId, days, AGENT_ENDPOINT],
     ),
     pool.query(
       `select to_char(created_at, 'YYYY-MM-DD') as day, sum(credits_used)::int as credits from api_usage_log
-        where user_id = $1 and status_code = 200 and created_at > now() - make_interval(days => $2) group by 1 order by 1`,
-      [ctx.userId, days],
+        where user_id = $1 and endpoint <> $3 and status_code = 200 and created_at > now() - make_interval(days => $2) group by 1 order by 1`,
+      [ctx.userId, days, AGENT_ENDPOINT],
     ),
   ]);
   const balances = await getBalances({ id: ctx.userId, email: ctx.email, emailVerified: ctx.emailVerified }).catch(() => null);
