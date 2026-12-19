@@ -27,12 +27,12 @@ import hmac
 import io
 import json
 import logging
-import os
 import tempfile
 import time
 import uuid
 from collections import OrderedDict
 from dataclasses import dataclass, field
+from pathlib import Path, PurePath, PurePosixPath
 from typing import Any, Awaitable, Callable
 from urllib.parse import urlsplit
 
@@ -332,12 +332,19 @@ class JobManager:
                 "Cannot decode input as an image; video input needs OpenCV "
                 "(pip install 'openeye-sh[camera]')"
             )
-        suffix = os.path.splitext(urlsplit(inp.url).path if inp.url else inp.source)[1]
-        fd, path = tempfile.mkstemp(suffix=suffix or ".mp4", prefix="openeye-job-")
-        try:
-            with os.fdopen(fd, "wb") as fh:
-                await asyncio.to_thread(fh.write, data)
-            cap = await asyncio.to_thread(cv2.VideoCapture, path)
+        name = PurePosixPath(urlsplit(inp.url).path).name if inp.url else inp.source
+        suffix = PurePath(name).suffix.lower()
+        if not suffix[1:].isalnum():  # only a plain extension goes into the filename
+            suffix = ".mp4"
+        # A temp *directory* (not an open NamedTemporaryFile) so OpenCV can open
+        # the file on Windows too; ignore_cleanup_errors covers a handle a
+        # backend may still hold there.
+        with tempfile.TemporaryDirectory(
+            prefix="openeye-job-", ignore_cleanup_errors=True
+        ) as tmp:
+            path = Path(tmp) / f"input{suffix}"
+            await asyncio.to_thread(path.write_bytes, data)
+            cap = await asyncio.to_thread(cv2.VideoCapture, str(path))
             try:
                 if not cap.isOpened():
                     raise JobInputError("Cannot decode input as an image or video")
@@ -371,11 +378,6 @@ class JobManager:
                     raise JobInputError("Cannot decode input as an image or video")
             finally:
                 cap.release()
-        finally:
-            try:
-                os.unlink(path)
-            except OSError:
-                pass
         return {
             "kind": "video",
             "fps": fps,

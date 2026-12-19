@@ -18,11 +18,11 @@ from __future__ import annotations
 
 import asyncio
 import logging
-import os
 import threading
 import time
 import uuid
 from dataclasses import dataclass, field
+from pathlib import Path
 from typing import Any, Callable
 
 from openeye_ai.server import metrics as m
@@ -45,7 +45,12 @@ def parse_source(source: str | int) -> str | int:
 
 
 def _is_file(source: str | int) -> bool:
-    return isinstance(source, str) and "://" not in source and os.path.exists(source)
+    if not isinstance(source, str) or "://" in source:
+        return False
+    try:
+        return Path(source).is_file()
+    except (OSError, ValueError):  # e.g. invalid characters on Windows
+        return False
 
 
 def default_capture_factory(source: str | int) -> Any:

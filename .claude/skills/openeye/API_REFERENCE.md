@@ -6,7 +6,7 @@ Five HTTP surfaces exist. Know which one you are talking to:
 |---|---|---|---|
 | Hosted inference API | `https://openeye.sh/v1` | `api/v1.ts` | `oe_` API key |
 | Website server functions | `https://openeye.sh/api/{auth,data,cred}` | `api/auth.ts`, `api/data.ts`, `api/cred.ts` | Better Auth session cookie (same-origin) |
-| Local server (`openeye serve`) | `http://localhost:8000` | `cli/openeye_ai/server/` | none (`/v1/*`: any `oe_` key, or `OPENEYE_SERVER_API_KEY`) |
+| Local server (`openeye serve`) | `http://localhost:8000` | `cli/openeye_ai/server/` | none by default; `--api-key`/`OPENEYE_SERVER_API_KEY` requires it on all but `/health` (`/v1/*` without a server key: any `oe_` key) |
 | Fleet control plane (self-hosted) | `http://localhost:8001` | `backend/src/fleet/` | Better Auth session token, `oe_` key, or device key |
 | gRPC perception service | `localhost:50051` | `backend/src/perception_grpc/` | none |
 
@@ -105,7 +105,7 @@ Referrals (`api/_lib/referrals.ts`): `GET referral` → `{referral_code, setting
 
 ---
 
-## Local Server — `openeye serve <model>` (default `0.0.0.0:8000`)
+## Local Server — `openeye serve <model>[,<model>...]` (default `127.0.0.1:8000`; `--host 0.0.0.0` for other machines)
 
 Factory `cli/openeye_ai/server/app.py`. CORS (`server/middleware.py`) allows `CORS_ORIGINS` (default `https://openeye.sh`, `https://www.openeye.sh`, `http://localhost:5173`, `:3000`, `:8080`) and answers Chrome Private Network Access preflights, so the hosted dashboard can call `http://localhost:8000`.
 
@@ -113,17 +113,24 @@ Factory `cli/openeye_ai/server/app.py`. CORS (`server/middleware.py`) allows `CO
 |--------|------|-------------|
 | `GET` | `/` | Built-in browser dashboard |
 | `GET` | `/health` | Model + status |
-| `POST` | `/predict` | multipart `file`, optional `?prompt=` → `PredictionResult` |
-| `GET` | `/metrics` | Prometheus metrics |
+| `POST` | `/predict` | multipart `file`, optional `?prompt=`, `?model=` → `PredictionResult` |
+| `GET` | `/models`; `POST /models/{name}/load`, `/reload`; `DELETE /models/{name}` | Multi-model serving: lazy load, LRU (`--max-loaded`), hot swap without dropping in-flight requests |
+| `POST` | `/jobs`; `GET /jobs`, `/jobs/{id}`; `DELETE /jobs/{id}` | Async jobs (images/videos, uploads or URLs), webhook signed with `--webhook-secret` (`X-OpenEye-Signature: sha256=HMAC(secret, "<ts>.<body>")`) |
+| `POST`/`GET` | `/streams`, `/streams/{id}` (`DELETE` stops) | Stream ingest (RTSP/HTTP/HLS/file/camera index, OpenCV, reconnect backoff); results on `WS /ws/streams` |
+| `GET` | `/metrics` (`?format=json`), `/metrics/prometheus` | Prometheus metrics |
+| `GET` | `/docs`, `/openapi.json` | OpenAPI docs |
 | `GET` | `/queue/status` | Inference queue (max 1 concurrent, 16 queued) |
-| `GET`/`PUT` | `/config` | Runtime config |
+| `GET`/`PUT` | `/config` | Runtime config (PUT: optional `server` section: `models`, `max_loaded`, `max_batch`, `batch_window_ms`); `POST /config/reload` re-reads `--config` (SIGHUP too, not on Windows) |
 | `POST` | `/perception` | Full perception frame |
 | `POST` | `/vlm/analyze` | VLM analysis (OpenRouter or Nebius keys) |
 | `GET` | `/nebius/stats` | Nebius usage |
 | `POST` | `/v1/detect`, `/v1/depth`, `/v1/describe`; `GET` `/v1/models`, `/v1/usage` | Hosted-API-compatible routes (key from `Authorization: Bearer` first, then `X-API-Key`; `confidence`/`prompt` from the form field first, then the query string); credits tracked in memory only |
 | — | `/agent/start|stop|status|stream|memory|recall|demo/stream` | Agent loop |
 | — | `/mlops/*`, `/governance/*` | MLOps and governance routers (governance mounted if importable) |
-| `WS` | `/ws`, `/ws/perception`, `/ws/agentic`, `/ws/vlm` | Streaming |
+| `WS` | `/ws` (`?model=`, `?subscribe=streams`), `/ws/streams`, `/ws/perception`, `/ws/agentic`, `/ws/vlm` | Streaming (`?token=<key>` when the server has a key) |
+| gRPC | `--grpc-port`: `openeye.v1.Inference` `Predict`, `Health`, `StreamPredict` | `openeye-sh[grpc]`; proto `cli/openeye_ai/server/proto/openeye.proto` |
+
+Inference runs through `server/inference.py` (model routing via `server/models.py`, dynamic batching `--max-batch`/`--batch-window-ms` in `server/queue.py`, which calls `ModelAdapter.predict_batch`).
 
 ### PredictionResult (`cli/openeye_ai/schema.py`)
 

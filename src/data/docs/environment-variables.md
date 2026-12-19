@@ -22,7 +22,8 @@ Every --server option overrides the matching URL for one command. The govern com
 | Variable | Default | Purpose |
 |----------|---------|---------|
 | CORS_ORIGINS | https://openeye.sh, https://www.openeye.sh, http://localhost:5173, http://localhost:3000, http://localhost:8080 | Comma-separated browser origins allowed to call the server; replaces the default list |
-| OPENEYE_SERVER_API_KEY | — | If set, the /v1 routes accept only this exact Bearer key instead of any oe_ key |
+| OPENEYE_SERVER_API_KEY | — | Same as --api-key: required (Bearer, X-API-Key, or ?token= on WebSockets) on every route except /health |
+| OPENEYE_WEBHOOK_SECRET | — | Same as --webhook-secret: HMAC key for job webhook signatures |
 | OPENROUTER_API_KEY | — | VLM calls through OpenRouter (/ws/vlm, /vlm/analyze, agent loop, vlm-demo) |
 | NEBIUS_API_KEY | — | VLM calls through Nebius Token Factory |
 | NEBIUS_MODEL | Qwen/Qwen2.5-VL-72B-Instruct | Default VLM model ID when --vlm-model or runtime config doesn't set one |

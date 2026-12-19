@@ -106,7 +106,7 @@ Get VLM (Nebius Token Factory) usage statistics.
 
 ### `GET /metrics`
 
-Prometheus metrics endpoint. Exposes request counts, latency histograms, active WebSocket connections, and model info.
+Prometheus metrics in text exposition format (also at `/metrics/prometheus` and `?format=prometheus`). `?format=json` returns a JSON summary. Series cover requests (labelled by route template), inference latency per model, models loaded, loads, evictions and reloads, queue depth, batch sizes, jobs, webhook deliveries, stream frames and reconnects, and auth failures.
 
 ### `GET /queue/status`
 
@@ -115,6 +115,54 @@ Inference queue status (pending items, capacity).
 ### `GET /`
 
 Browser dashboard (HTML). Provides a built-in web UI for testing inference.
+
+### `GET /docs`
+
+Interactive OpenAPI docs (Swagger UI) with every route's parameters and response schemas; the spec is at `/openapi.json`. Use the Authorize button when the server has an API key.
+
+## Authentication
+
+Start the server with `--api-key <key>` (or set `OPENEYE_SERVER_API_KEY`) to require `Authorization: Bearer <key>` or `X-API-Key: <key>` on every route except `/health`, CORS preflights and the static pages `/`, `/docs`, `/redoc` and `/openapi.json`. WebSockets also accept `?token=<key>`. Without a key the server is open, and it binds `127.0.0.1` by default; it prints a warning if you bind `0.0.0.0` without a key.
+
+## Models
+
+`openeye serve yolov8,sam2,depth-anything` serves several models. The first is the default; the others load on their first request. `--max-loaded` evicts the least recently used idle model, but never the default one. Every inference route takes a `model` parameter (`/predict?model=sam2`, a `model` field on `/v1/*`, `ws://.../ws?model=sam2`).
+
+| Method | Endpoint | Description |
+|---|---|---|
+| GET | /models | Served and loaded models, default model, in-flight counts, load errors |
+| POST | /models/{name}/load | Load now instead of on first request |
+| POST | /models/{name}/reload | Load a fresh instance, swap it in atomically, release the old one after its in-flight requests finish |
+| DELETE | /models/{name} | Unload (409 for the default model) |
+
+## Async jobs
+
+| Method | Endpoint | Description |
+|---|---|---|
+| POST | /jobs | Multipart `file` (repeatable, images or videos) and/or `url`, or JSON `url`/`urls`/`image_base64`/`images_base64`; optional `model`, `webhook_url`, `frame_stride`, `max_frames`, `prompt`. Returns 202 `{id, status, model, status_url}`; 429 when 64 jobs are pending |
+| GET | /jobs | Recent jobs, without results |
+| GET | /jobs/{id} | Status (`queued`, `running`, `succeeded`, `failed`, `cancelled`), progress and per-input results (video inputs list per-frame results) |
+| DELETE | /jobs/{id} | Cancel |
+
+When a job finishes, `webhook_url` is POSTed `{"event": "job.succeeded", "job": {...}}`, retried 3 times. With `--webhook-secret`, the headers include `X-OpenEye-Timestamp` and `X-OpenEye-Signature: sha256=<HMAC-SHA256(secret, "<timestamp>.<raw body>")>`. URLs and webhooks to private addresses are refused unless you pass `--webhook-allow-private` (webhooks only). Videos need OpenCV (`openeye-sh[camera]`).
+
+## Streams
+
+| Method | Endpoint | Description |
+|---|---|---|
+| POST | /streams | `{source, model?, max_fps?, id?}`: an RTSP/RTMP URL, HTTP(S) MJPEG or HLS URL, video file or camera index (`"0"`) |
+| GET | /streams, /streams/{id} | Status, frames read, processed and dropped, reconnects, last error |
+| DELETE | /streams/{id} | Stop |
+
+`--source` starts streams at startup. Sources reconnect with exponential backoff, and inference runs on the newest frame at up to `max_fps` (default 5). Results (`{"type": "stream_result", "stream_id", "frame", ...PredictionResult}`) go to `ws://host:port/ws/streams` and to `/ws` clients that subscribe. Ingest uses OpenCV's default backend for each OS (no backend is forced), with `openeye-sh[camera]`.
+
+## Config reload
+
+`PUT /config` replaces the runtime config as before, and an optional `server` object (`models`, `max_loaded`, `max_batch`, `batch_window_ms`) changes serving settings live. With `--config <file>`, `POST /config/reload` re-reads the file on every OS; on macOS and Linux, `kill -HUP <pid>` does the same. Windows has no SIGHUP.
+
+## gRPC
+
+`--grpc-port 50051` (needs `pip install 'openeye-sh[grpc]'`) serves `openeye.v1.Inference` with `Predict`, `Health` and bidirectional `StreamPredict`, on the same host and with the same API key (metadata `authorization: Bearer <key>`). The proto is `cli/openeye_ai/server/proto/openeye.proto`.
 
 ## `/v1` Endpoints (hosted-API compatible)
 
@@ -128,7 +176,7 @@ The server also mounts the same routes as the hosted API at `https://openeye.sh/
 | GET | /v1/models | Model list with credit costs |
 | GET | /v1/usage | Usage recorded by this server process |
 
-Auth is `Authorization: Bearer <key>` (or `X-API-Key: <key>` when no Bearer token is sent). Any key starting with `oe_` is accepted unless `OPENEYE_SERVER_API_KEY` is set, in which case only that exact key is. Credits are tallied in memory for the life of the process (detect 1, depth 2, describe 3); nothing is charged. Max upload is 20 MB.
+Auth is `Authorization: Bearer <key>` (or `X-API-Key: <key>` when no Bearer token is sent). Any key starting with `oe_` is accepted unless the server has a key (`--api-key` or `OPENEYE_SERVER_API_KEY`), in which case only that exact key is. Pass `model` as a form/JSON field to pick a served model. Credits are tallied in memory for the life of the process (detect 1, depth 2, describe 3); nothing is charged. Max upload is 20 MB.
 
 ```bash
 openeye serve yolov8
