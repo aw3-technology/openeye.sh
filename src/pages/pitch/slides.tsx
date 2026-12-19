@@ -26,7 +26,7 @@ export const deckSources: SourceId[] = [
 
 const S = ({ id }: { id: SourceId }) => <Cite id={id} href={planSource(id)} />;
 
-/** Unedited output of `openeye run rfdetr` (0.3.2) on the photos used here: x, y, w, h from 0 to 1. */
+/** Unedited output of `openeye run rfdetr` (0.4.0) on the photos used here: x, y, w, h from 0 to 1. */
 type Box = { label: string; score: number; box: [number, number, number, number]; tag?: "inside" | "below" | "left" };
 const SEEN: Record<"warehouse" | "kitchen" | "workspace", Box[]> = {
   warehouse: [
@@ -197,7 +197,7 @@ export const pitchSlides: DeckSlide[] = [
           </Panel>
         </div>
         <div className="pd-cols-3">
-          <Point head="Seven models, one format">Swap the model without changing the code that reads it.</Point>
+          <Point head="13 models, one format">Swap the model without changing the code that reads it.</Point>
           <Point head="Built for agents">Claude, Cursor and other MCP clients call it directly.</Point>
           <Point head="Runs where the images are">Laptop, server or edge device, with a hosted API if you'd rather not.</Point>
         </div>
@@ -210,9 +210,9 @@ export const pitchSlides: DeckSlide[] = [
       <Slide title={<>Built and public today. <em>Next, proof in production.</em></>}>
         <div className="pd-cols-4">
           {[
-            ["Models", "Detection, open-vocabulary detection, segmentation, depth and robot actions", "Training stays with partner tools"],
-            ["Agent access", "Local MCP server with 12 tools, remote server with 4", "OAuth sign-in"],
-            ["Hosted API", "Detection on RF-DETR Nano, and scene description", "Depth, segmentation and streaming"],
+            ["Models", "13 models for detection, tracking, segmentation, depth, text and robot actions", "Training stays with partner tools"],
+            ["Agent access", "Local MCP server with 18 tools, remote server with 5", "OAuth sign-in"],
+            ["Hosted API", "Detection on RF-DETR Nano, scene description and text reading", "Depth and segmentation"],
             ["Deployment", "Fleet control plane, policy presets and an audit log", "A reference customer"],
           ].map(([name, now, next]) => (
             <Panel key={name}>
@@ -298,7 +298,7 @@ export const pitchSlides: DeckSlide[] = [
         <table className="pd-table">
           <thead><tr><th /><th>Local agent tools, no account</th><th>Several model families</th><th>Hosted inference</th><th>Device fleet</th></tr></thead>
           <tbody>
-            <tr className="pd-own"><th>OpenEye</th><td>Yes</td><td>Yes</td><td>Two endpoints</td><td>Early</td></tr>
+            <tr className="pd-own"><th>OpenEye</th><td>Yes</td><td>Yes</td><td>3 endpoints</td><td>Early</td></tr>
             <tr><th>Roboflow</th><td>Hosted MCP server <S id="rf-mcp" /></td><td>Yes</td><td>Yes</td><td>Enterprise add-on <S id="rf-pricing" /></td></tr>
             <tr><th>Ultralytics</th><td>Hosted MCP server <S id="ul-mcp" /></td><td>YOLO first</td><td>Yes</td><td>Not established</td></tr>
             <tr><th>Viam</th><td>Hosted MCP server <S id="viam-mcp" /></td><td>Through its platform</td><td>Yes</td><td>Yes</td></tr>
@@ -323,7 +323,7 @@ export const pitchSlides: DeckSlide[] = [
           <li>
             <span>Second half of 2027</span>
             <h3 className="pd-serif">Robotics and edge teams</h3>
-            <p>ROS 2 adapter, multi-camera support and a Team plan, built with five design partners.</p>
+            <p>The ROS 2 connector and camera streams proven with five design partners, then a Team plan.</p>
           </li>
           <li>
             <span>From late 2027</span>

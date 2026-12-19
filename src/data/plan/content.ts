@@ -51,7 +51,7 @@ export const plan: PlanSection[] = [
       { type: "p", text: "The timing comes from agents. MCP, the standard that connects agents to tools, passed 700 million SDK downloads a month in November 2026 [[mcp-700m]]. We counted 97,522 active servers in its official registry, and only 34 matched basic vision terms [[mcp-registry]]. Developers have also shown they will adopt simple local runners: Ollama, which does this for language models, reports over 8.9 million developers a month [[ollama-tc]]." },
       { type: "p", text: "The opening is narrower than \"AI can't see\". The best general models now find and count everyday objects well. They still take seconds and cents per image, need the image sent to a third party, and fall well short of people on depth and occlusion. Specialised models answer in milliseconds, on hardware the customer owns." },
       { type: "list", items: [
-        "**Product today:** seven models behind one command, a local and a remote MCP server, a hosted detection and description API, and early fleet and governance tools. All of it is public under the MIT license [[oe-github]].",
+        "**Product today:** 13 models behind one command, a local and a remote MCP server, a hosted API for detection, description and text reading, and early fleet and governance tools. All of it is public under the MIT license [[oe-github]].",
         `**Stage:** pre-revenue, with one founder and very early adoption: $0 revenue, ${int(actuals2026.accounts)} accounts and ${int(actuals2026.downloadsSinceJune)} package downloads since June 2026 [[oe-pypi]].`,
         "**Business model:** free local software, pay-per-call hosted API, a proposed Team plan, and annual contracts for sites that run cameras and robots.",
         `**Plan:** a ${raise} round funds about two and a half years in the base case and takes OpenEye to ${usd(base29.arr)} of annual recurring revenue (ARR) by the end of 2029. The upside case reaches ${usd(up29.arr)}.`,
@@ -63,12 +63,12 @@ export const plan: PlanSection[] = [
     id: "company",
     title: "Company and current status",
     blocks: [
-      { type: "p", text: "OpenEye is built by AW3 Technology, Inc. It was first shown at the Nebius.Build hackathon in San Francisco in March 2026 and open-sourced the same month. Version 0.3.0 added the hosted API in November, 0.3.1 added the remote MCP server, a listing in the official MCP registry and Windows support in December, and 0.3.2 followed on 19 December [[oe-github]]." },
+      { type: "p", text: "OpenEye is built by AW3 Technology, Inc. It was first shown at the Nebius.Build hackathon in San Francisco in March 2026 and open-sourced the same month. Version 0.3.0 added the hosted API in November, 0.3.1 added the remote MCP server, a listing in the official MCP registry and Windows support in December, and 0.4.0 added video tracking, six more models and multi-model serving on 19 December [[oe-github]]." },
       { type: "table", caption: "What exists and what doesn't, December 2026", columns: ["Area", "Available now", "Not yet"], rows: [
-        ["Models", "YOLOv8, YOLO11 (listed as yolo26), RF-DETR, Grounding DINO, Depth Anything V2 Small, SAM 2, SmolVLA", "Training and labelling, which stay with partner tools"],
-        ["Agent access", "Local MCP server with 12 tools; remote server with 4", "OAuth sign-in for the remote server"],
-        ["Hosted API", "Detection (1 credit) and scene description (3 credits)", "Depth, segmentation and streaming"],
-        ["Deployment", "Local server, fleet control plane, policy presets, audit log", "A reference customer running them in production"],
+        ["Models", "Detection (RF-DETR, YOLOv8, YOLO26), prompted detection (Grounding DINO), segmentation (SAM 2, Grounded SAM 2), depth (Depth Anything V2 Small), pose, classification, text (RapidOCR), faces (YuNet), embeddings (CLIP) and robot actions (SmolVLA)", "Training and labelling, which stay with partner tools"],
+        ["Agent access", "Local MCP server with 18 tools; remote server with 5", "OAuth sign-in for the remote server"],
+        ["Hosted API", "Detection, scene description and text reading (OCR)", "Depth, segmentation and embeddings: built, not switched on"],
+        ["Deployment", "Local server, camera streams, fleet control plane, policy presets, audit log", "A reference customer running them in production"],
         ["Business", "Accounts, API keys, credits and referrals", "Revenue, Team plan, signed contracts"],
       ] },
       { type: "table", numeric: true, caption: "2026 actuals, to 19 December", columns: ["", "2026"], rows: [
@@ -212,7 +212,7 @@ export const plan: PlanSection[] = [
       ] },
       { type: "h3", text: "Stage 2: teams with devices (second half of 2027)" },
       { type: "list", items: [
-        "Ship a ROS 2 adapter and multi-camera support, then launch the Team plan.",
+        "Prove the new ROS 2 connector and camera streams with real robots, then launch the Team plan.",
         "Recruit five design partners among robotics and edge teams. They get direct support and OpenEye gets permission to publish results.",
       ] },
       { type: "h3", text: "Stage 3: site deployments (from late 2027)" },
@@ -230,9 +230,9 @@ export const plan: PlanSection[] = [
       { type: "table", caption: "Milestones and the decision each one informs", columns: ["When", "Deliver", "Measure", "If it misses"], rows: [
         ["Q1 2027", "Publish the agent benchmark; show license notices at install", `${int(scenarios.base.firstQuarterSignups)} sign-ups in the quarter`, "Interview users before building more"],
         ["Q2 2027", "One-minute setup in four major clients; close the round", "Weekly active MCP users, tracked with consent", "Cut spend to the founder only"],
-        ["Q3 2027", "First engineer; ROS 2 adapter; Team plan", "Five design partners", "Drop the Team plan and focus on the API"],
+        ["Q3 2027", "First engineer; ROS 2 connector proven on robots; Team plan", "Five design partners", "Drop the Team plan and focus on the API"],
         ["Q4 2027", "First paid deployment; Cyber Resilience Act readiness", `${usd(years.base[0].arr)} ARR`, "Delay the solutions hire"],
-        ["2028", "Multi-camera support; repeatable pilot package", `${usd(years.base[1].arr)} ARR and ${int(years.base[1].contracts)} active contracts`, "Choose between the developer and site businesses"],
+        ["2028", "Multi-camera sites; repeatable pilot package", `${usd(years.base[1].arr)} ARR and ${int(years.base[1].contracts)} active contracts`, "Choose between the developer and site businesses"],
         ["2029", "Partner-led deployments", `${usd(base29.arr)} ARR and ${int(base29.contracts)} active contracts`, "Run for break-even on existing customers"],
       ] },
     ],
@@ -257,7 +257,7 @@ export const plan: PlanSection[] = [
       { type: "h3", text: "Model licenses" },
       { type: "p", text: "OpenEye's MIT license covers its own code, not the models it runs. Ultralytics states that its YOLO models are AGPL-3.0 by default and that commercial use behind an API needs either open-sourcing the whole project or an Enterprise License [[ul-license]]. The hosted detection endpoint therefore runs RF-DETR Nano, which is Apache 2.0 [[rfdetr]]. YOLO stays available for local use with its license shown." },
       { type: "table", caption: "Licenses of the models OpenEye uses", columns: ["Model", "License", "Action"], rows: [
-        ["YOLOv8, YOLO11", "AGPL-3.0 or paid [[ul-license]]", "Not used in the hosted API; show a notice at install"],
+        ["YOLOv8, YOLO26", "AGPL-3.0 or paid [[ul-license]]", "Not used in the hosted API; show a notice at install"],
         ["RF-DETR Nano to Large", "Apache 2.0; some other sizes need a paid plan [[rfdetr]]", "Use Nano to Large only"],
         ["SAM 2", "Apache 2.0 [[sam2-license]]", "None"],
         ["Depth Anything V2 Small", "Apache 2.0; larger sizes are non-commercial [[depth-license]]", "Keep to Small"],
@@ -269,7 +269,7 @@ export const plan: PlanSection[] = [
         ["EU AI Act, emotion inference at work", "Already banned, with medical and safety exceptions [[ai-act]]. OpenEye will exclude it by contract", "In force"],
         ["EU Machinery Regulation", "Applies to new machinery [[machinery]]. It adds logging duties for some autonomous systems, which the audit log can support [[machinery-text]]", "20 Jan 2027"],
         ["EU Cyber Resilience Act", "Selling services around open source points to manufacturer duties. Incident reporting already applies to products in scope [[cra]]", "Main duties 11 Dec 2027"],
-        ["Illinois BIPA", "$1,000 to $5,000 per person for biometric violations [[bipa]]. OpenEye detects people but ships no face recognition", "In force"],
+        ["Illinois BIPA", "$1,000 to $5,000 per person for biometric violations [[bipa]]. OpenEye can detect and blur faces but doesn't recognise whose they are", "In force"],
       ] },
       { type: "p", text: "The Commission's draft guidance names a vision system that detects people in a robot cell and triggers a stop as an example of a safety component [[ai-draft]]. It adds that a disclaimer isn't enough if marketing promotes the excluded use [[ai-draft-general]]. The website, demos and documentation will be reviewed so they don't describe OpenEye as injury prevention." },
     ],

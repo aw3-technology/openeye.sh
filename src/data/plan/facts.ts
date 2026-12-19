@@ -63,7 +63,7 @@ export const actuals2026 = {
   /** Excludes the 12 sign-ups made by automated testers. */
   accounts: 12,
   accountsAll: 24,
-  releases: 4,
+  releases: 5,
   /** Unique browsers since 10 November, known bots excluded. */
   visitors: 776,
   pageViews: 1019,
