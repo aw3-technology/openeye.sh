@@ -56,9 +56,12 @@ _OUTRO = r"""
 ## Server endpoints (when `openeye serve` is running)
 | Endpoint | Method | Description |
 |----------|--------|-------------|
-| `/predict` | POST | Inference — multipart image upload, returns JSON |
+| `/predict` | POST | Inference — multipart image upload, returns JSON (`?model=` picks a served model) |
+| `/models` | GET | Served/loaded models; `POST /models/{name}/reload` hot-swaps one |
+| `/jobs` | POST | Async job (images/videos, files or URLs) → id; `GET /jobs/{id}`; optional signed webhook |
+| `/streams` | POST | Ingest an RTSP/HTTP/camera source; results on `WS /ws/streams` |
 | `/health` | GET | Server health and queue status |
-| `/metrics` | GET | Prometheus metrics |
+| `/metrics` | GET | Prometheus metrics (`?format=json` for a summary) |
 | `/ws/predict` | WS | Streaming inference |
 | `/ws/perception` | WS | Real-time perception loop |
 | `/ws/vlm` | WS | Vision Language Model reasoning |
@@ -79,7 +82,7 @@ _OUTRO = r"""
 | `OPENEYE_API_KEY` | API key for the hosted API (`openeye api ...`) |
 | `OPENEYE_FLEET_URL` | Fleet control plane URL (default: `http://localhost:8001`) |
 | `OPENEYE_TOKEN` | Auth token for `openeye fleet ...` |
-| `OPENEYE_SERVER_API_KEY` | When set on `openeye serve`, the only key `/v1/*` accepts |
+| `OPENEYE_SERVER_API_KEY` | Same as `openeye serve --api-key`: required on every route except `/health` |
 
 ## Piping & composition
 ```bash

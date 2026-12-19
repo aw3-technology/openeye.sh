@@ -1,0 +1,62 @@
+// OpenEye local inference server — gRPC API (openeye serve --grpc-port N).
+//
+// Generate a client in any language from this file, e.g. for Python:
+//   python -m grpc_tools.protoc -I. --python_out=. --grpc_python_out=. openeye.proto
+// The server builds the same descriptors at runtime
+// (openeye_ai/server/grpc_server.py); tests check the two stay in sync.
+//
+// Auth: when the server has an API key, send metadata
+// `authorization: Bearer <key>` or `x-api-key: <key>`.
+
+syntax = "proto3";
+
+package openeye.v1;
+
+service Inference {
+  rpc Predict(PredictRequest) returns (PredictResponse);
+  rpc Health(HealthRequest) returns (HealthResponse);
+  // Bidirectional: send frames, receive one response per frame, in order.
+  rpc StreamPredict(stream PredictRequest) returns (stream PredictResponse);
+}
+
+message PredictRequest {
+  bytes image = 1;        // encoded image (JPEG, PNG, WebP...)
+  string model = 2;       // served model; empty = primary
+  string prompt = 3;      // text prompt for prompt-capable models
+  string request_id = 4;  // echoed back in the response
+}
+
+message BBox {
+  float x = 1;  // normalized 0-1
+  float y = 2;
+  float w = 3;
+  float h = 4;
+}
+
+message DetectedObject {
+  string label = 1;
+  float confidence = 2;
+  BBox bbox = 3;
+}
+
+message PredictResponse {
+  string model = 1;
+  string task = 2;
+  repeated DetectedObject objects = 3;
+  double inference_ms = 4;
+  int32 width = 5;
+  int32 height = 6;
+  string result_json = 7;  // full PredictionResult JSON (depth maps, masks...)
+  string request_id = 8;
+  string error = 9;        // StreamPredict reports per-frame errors here
+}
+
+message HealthRequest {}
+
+message HealthResponse {
+  string status = 1;
+  string model = 2;
+  repeated string models = 3;
+  repeated string loaded_models = 4;
+  double uptime_seconds = 5;
+}
