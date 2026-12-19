@@ -47,9 +47,15 @@ The CLI ships an MCP server, openeye-mcp, that lets Claude call OpenEye directly
 
 | Tools | What they do | Needs |
 |-------|--------------|-------|
-| `openeye_list`, `openeye_pull`, `openeye_remove`, `openeye_run`, `openeye_serve`, `openeye_health`, `openeye_bench`, `openeye_nebius_stats` | Run the local CLI: manage models, run inference, start a server, check its health, benchmark, read Nebius stats | The model extras you use (e.g. `[yolo]`) |
+| `openeye_list`, `openeye_pull`, `openeye_remove`, `openeye_run`, `openeye_serve`, `openeye_servers`, `openeye_stop`, `openeye_health`, `openeye_bench`, `openeye_nebius_stats` | Run the local CLI: manage models, run inference, start, list and stop servers, check health, benchmark, read Nebius stats. `openeye_pull` and `openeye_bench` report progress | The model extras you use (e.g. `[yolo]`) |
+| `openeye_screenshot_detect`, `openeye_camera_snapshot` | Capture the screen (or a region) or one camera frame and run a model on it | `[screen]` (optional) or `[camera]`; Screen Recording / Camera permission on macOS |
+| `openeye_recall`, `openeye_memory_stats` | Search and summarise what the `openeye agent` loop has stored in memory | Nothing |
 | `openeye_api_detect`, `openeye_api_describe`, `openeye_api_usage` | Call the hosted API at `https://openeye.sh/v1` (detect and describe cost credits) | `OPENEYE_API_KEY` in the server's environment |
 | `openeye_api_models` | List hosted models and credit costs | Nothing (public) |
+
+`openeye_run`, `openeye_api_detect` and `openeye_api_describe` take an image as `image_path`, `image_url` (public http/https only; private and local addresses are refused unless the server's environment sets `OPENEYE_MCP_ALLOW_PRIVATE_URLS=1`) or `image_base64`. With `annotate: true`, the run, detect and capture tools also return a PNG with the boxes drawn, so Claude can see what the model saw.
+
+If a tool fails or the server won't start, run `openeye doctor`: it checks extras, GPU, camera access, downloaded models, the port, your API key and the MCP config, and prints a fix for each problem.
 
 A discovery manifest for MCP clients is published at `https://openeye.sh/.well-known/mcp.json`.
 

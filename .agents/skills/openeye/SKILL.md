@@ -106,8 +106,12 @@ JPEG/PNG under 4 MB. Rate limit defaults to 60/min per key (`api_keys.rate_limit
 
 `openeye-mcp` (entry point `openeye_ai.mcp.server:main`, stdio transport; install the `mcp` extra) exposes:
 
-- Local tools (shell out to the `openeye` binary): `openeye_list`, `openeye_pull`, `openeye_run`, `openeye_serve`, `openeye_health`, `openeye_bench`, `openeye_remove`, `openeye_nebius_stats`
-- Hosted-API tools: `openeye_api_detect(image_path, confidence)`, `openeye_api_describe(image_path, prompt)`, `openeye_api_usage(days)` (need `OPENEYE_API_KEY` in the MCP server's environment) and `openeye_api_models()` (public, no key)
+- Local tools (shell out to the `openeye` binary): `openeye_list`, `openeye_pull`, `openeye_run`, `openeye_serve`, `openeye_servers`, `openeye_stop`, `openeye_health`, `openeye_bench`, `openeye_remove`, `openeye_nebius_stats`
+- Capture: `openeye_screenshot_detect` (screen or region → model, `[screen]` extra optional) and `openeye_camera_snapshot` (camera index or rtsp/http URL, `[camera]` extra)
+- Agent memory: `openeye_recall(query, time_range, significance_min, limit)` and `openeye_memory_stats()` read `~/.openeye/memory/observations.jsonl`
+- Hosted-API tools: `openeye_api_detect(image_path|image_url|image_base64, confidence)`, `openeye_api_describe(image_path|image_url|image_base64, prompt)`, `openeye_api_usage(days)` (need `OPENEYE_API_KEY` in the MCP server's environment) and `openeye_api_models()` (public, no key)
+- Images in: `openeye_run` and `openeye_api_detect`/`_describe` take exactly one of `image_path`, `image_url` (public http/https only) or `image_base64`. Images out: `annotate=true` on run/detect/capture tools returns a PNG with boxes drawn next to the JSON. `openeye_pull`/`openeye_bench` send MCP progress notifications.
+- Setup problems: run `openeye doctor` (add `--online` to verify the API key).
 
 Client config (Codex, Claude Desktop, Cursor, or another MCP client):
 

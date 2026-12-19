@@ -97,9 +97,13 @@ openeye run yolov8 photo.jpg --visualize
 openeye-mcp   # starts MCP server over stdio
 ```
 Tools: openeye_list, openeye_pull, openeye_run, openeye_serve,
-       openeye_health, openeye_bench, openeye_remove, openeye_nebius_stats,
+       openeye_servers, openeye_stop, openeye_health, openeye_bench,
+       openeye_remove, openeye_nebius_stats, openeye_screenshot_detect,
+       openeye_camera_snapshot, openeye_recall, openeye_memory_stats,
        openeye_api_detect, openeye_api_describe, openeye_api_models,
        openeye_api_usage
+Images: image_path | image_url | image_base64 in; annotate=true returns a PNG.
+Setup problems: openeye doctor
 """
 
 _GROUP_TITLES = {
