@@ -20,7 +20,36 @@ pipx install "openeye-sh[mcp]"         # MCP server (openeye-mcp)
 pipx install "openeye-sh[all]"         # YOLO + depth + grounding + VLM + camera
 ```
 
-Other extras: `sam`, `rfdetr`, `smolvla`, `onnx`, `onnx-gpu`, `tensorrt`, `vlm`, `cloud`. Requires Python 3.12+. Quote the brackets in zsh/fish.
+Other extras: `sam`, `rfdetr`, `smolvla`, `ocr`, `face`, `embedding`, `grounded-sam`, `onnx`, `onnx-gpu`, `tensorrt`, `vlm`, `cloud`. Requires Python 3.12+. Quote the brackets in zsh/fish.
+
+## Models
+
+| Model id | Task | Extra | Weights | Output fields |
+|----------|------|-------|---------|---------------|
+| `yolov8` | detection | `yolo` | yolov8n.pt (~6 MB) | `objects` |
+| `yolo26` | detection | `yolo` | Ultralytics YOLO26 nano, yolo26n.pt (~6 MB) | `objects` |
+| `rfdetr` | detection | `rfdetr` | rfdetr-base (~120 MB) | `objects` |
+| `grounding-dino` | open-vocabulary detection | `grounding` | grounding-dino-tiny (~341 MB) | `objects` (`--prompt`) |
+| `depth-anything` | depth | `depth` | Depth-Anything-V2-Small (~98 MB) | `depth_map` |
+| `sam2` | segmentation | `sam` | sam2-hiera-small (~150 MB) | `segmentation_masks` |
+| `grounded-sam2` | open-vocabulary segmentation | `grounded-sam` | grounding-dino-tiny + sam2.1-hiera-tiny (~845 MB) | `objects`, `segmentation_masks` (`--prompt`) |
+| `yolo26-pose` | pose | `yolo` | yolo26n-pose.pt (~8 MB) | `poses` (17 COCO keypoints), `objects` |
+| `yolo26-cls` | classification | `yolo` | yolo26n-cls.pt (~6 MB) | `classifications` (top-5 ImageNet) |
+| `rapidocr` | ocr | `ocr` | PP-OCR ONNX models bundled in the `rapidocr` wheel (~32 MB) | `text`, `text_blocks`, `objects` |
+| `yunet` | face | `face` | face_detection_yunet_2023mar.onnx (~0.2 MB) | `faces` (5 landmarks), `objects`, `blurred_image` |
+| `clip` | embedding | `embedding` | CLIP ViT-B/32 LAION-2B (~605 MB) | `embedding` (512-d), `classifications` (`--prompt`) |
+| `smolvla` | vla | `smolvla` | smolvla_base (~500 MB) | `vla_action` |
+
+```bash
+openeye run yolo26-pose people.jpg --pretty
+openeye run yolo26-cls photo.jpg --pretty
+openeye run rapidocr receipt.jpg | jq -r .text
+openeye run yunet crowd.jpg --prompt blur --visualize      # writes crowd_blurred.png
+openeye run clip photo.jpg --prompt "cat, dog, car"        # embedding + zero-shot labels
+openeye run grounded-sam2 kitchen.jpg --prompt "mug, laptop" --visualize
+```
+
+Notes: `--prompt` takes comma-separated labels for `clip` and `grounded-sam2`. For `yunet`, a prompt containing "blur" adds `blurred_image` (base64 PNG) with every detected face blurred. Box and keypoint coordinates are normalized to 0-1. From Python, `clip`'s adapter also has `embed_text(["a photo of a cat"])` for text vectors in the same space. RapidOCR's English/Chinese models ship inside the `rapidocr` package, so `openeye pull rapidocr` only checks the install. If you pulled `yolo26` before YOLO26 weights were published (it shipped YOLO11n then), run `openeye pull yolo26 --force` to switch.
 
 ## Quick Start
 
@@ -117,7 +146,7 @@ openeye api usage --days 7
 
 ## Features
 
-- **Model management** — pull, list, and run vision models (YOLO, depth, grounding, SAM, RF-DETR)
+- **Model management** — pull, list, and run vision models (detection, depth, segmentation, pose, OCR, faces, classification, embeddings)
 - **REST & WebSocket API** — FastAPI server with `/predict`, `/v1/*`, and streaming WebSocket endpoints; the [openeye.sh dashboard](https://openeye.sh/dashboard) can connect to it
 - **Hosted API client** — `openeye api` for `https://openeye.sh/v1`
 - **MCP server** — `openeye-mcp` (stdio) for MCP-capable agents; run it without installing via `uvx --from "openeye-sh[mcp]" openeye-mcp`

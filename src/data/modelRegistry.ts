@@ -8,7 +8,16 @@ export interface RegistryModel {
   /** CLI id, used in `openeye pull <slug>` and the page URL. */
   slug: string;
   name: string;
-  task: "detection" | "depth" | "segmentation" | "vla";
+  task:
+    | "detection"
+    | "depth"
+    | "segmentation"
+    | "vla"
+    | "pose"
+    | "classification"
+    | "ocr"
+    | "face"
+    | "embedding";
   summary: string;
   hfRepo: string;
   sizeMb: number;
@@ -39,8 +48,8 @@ export const registryModels: RegistryModel[] = [
     name: "YOLO26",
     task: "detection",
     summary: "Latest YOLO generation with 80 COCO classes, optimized for speed.",
-    hfRepo: "ultralytics/yolo11",
-    sizeMb: 5,
+    hfRepo: "Ultralytics/YOLO26",
+    sizeMb: 6,
     hardware: { cpu: true, cuda: true, mps: true },
     extra: "yolo",
     runExample: "openeye run yolo26 photo.jpg --pretty",
@@ -106,6 +115,78 @@ export const registryModels: RegistryModel[] = [
     runExample: "openeye run smolvla frame.jpg --pretty",
     keyword: "vision-language-action for robots",
   },
+  {
+    slug: "yolo26-pose",
+    name: "YOLO26 Pose",
+    task: "pose",
+    summary: "Human pose estimation: person boxes plus 17 COCO keypoints.",
+    hfRepo: "Ultralytics/YOLO26",
+    sizeMb: 8,
+    hardware: { cpu: true, cuda: true, mps: true },
+    extra: "yolo",
+    runExample: "openeye run yolo26-pose people.jpg --pretty",
+    keyword: "human pose estimation",
+  },
+  {
+    slug: "yolo26-cls",
+    name: "YOLO26 Classify",
+    task: "classification",
+    summary: "Image classification with top-5 labels from 1000 ImageNet classes.",
+    hfRepo: "Ultralytics/YOLO26",
+    sizeMb: 6,
+    hardware: { cpu: true, cuda: true, mps: true },
+    extra: "yolo",
+    runExample: "openeye run yolo26-cls photo.jpg --pretty",
+    keyword: "image classification",
+  },
+  {
+    slug: "rapidocr",
+    name: "RapidOCR",
+    task: "ocr",
+    summary: "Text detection and recognition on ONNX Runtime, returning text with boxes.",
+    hfRepo: "SWHL/RapidOCR",
+    sizeMb: 32,
+    hardware: { cpu: true, cuda: false, mps: false },
+    extra: "ocr",
+    runExample: "openeye run rapidocr receipt.jpg --pretty",
+    keyword: "OCR text recognition",
+  },
+  {
+    slug: "yunet",
+    name: "YuNet Face",
+    task: "face",
+    summary: "Face detection with five landmarks and optional face blurring.",
+    hfRepo: "opencv/face_detection_yunet",
+    sizeMb: 0.3,
+    hardware: { cpu: true, cuda: false, mps: false },
+    extra: "face",
+    runExample: "openeye run yunet crowd.jpg --prompt blur --visualize",
+    keyword: "face detection and blurring",
+  },
+  {
+    slug: "clip",
+    name: "CLIP ViT-B/32",
+    task: "embedding",
+    summary: "Image embeddings for search and zero-shot labels from text.",
+    hfRepo: "laion/CLIP-ViT-B-32-laion2B-s34B-b79K",
+    sizeMb: 605,
+    hardware: { cpu: true, cuda: true, mps: true },
+    extra: "embedding",
+    runExample: 'openeye run clip photo.jpg --prompt "cat, dog, car"',
+    keyword: "image embeddings and zero-shot classification",
+  },
+  {
+    slug: "grounded-sam2",
+    name: "Grounded SAM 2",
+    task: "segmentation",
+    summary: "Open-vocabulary segmentation: a text prompt becomes pixel masks.",
+    hfRepo: "facebook/sam2.1-hiera-tiny",
+    sizeMb: 845,
+    hardware: { cpu: true, cuda: true, mps: false },
+    extra: "grounded-sam",
+    runExample: 'openeye run grounded-sam2 kitchen.jpg --prompt "mug, laptop" --visualize',
+    keyword: "text-prompted image segmentation",
+  },
 ];
 
 export const taskLabels: Record<RegistryModel["task"], string> = {
@@ -113,6 +194,11 @@ export const taskLabels: Record<RegistryModel["task"], string> = {
   depth: "Depth estimation",
   segmentation: "Segmentation",
   vla: "Vision-language-action",
+  pose: "Pose estimation",
+  classification: "Image classification",
+  ocr: "OCR",
+  face: "Face detection",
+  embedding: "Image embeddings",
 };
 
 export function getRegistryModel(slug: string): RegistryModel | undefined {

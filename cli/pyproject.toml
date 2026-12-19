@@ -39,7 +39,7 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
-yolo = ["ultralytics>=8.2"]
+yolo = ["ultralytics>=8.4"]  # 8.4 adds YOLO26 (yolo26, yolo26-pose, yolo26-cls)
 depth = ["transformers>=4.40", "torch>=2.0", "accelerate"]
 grounding = ["transformers>=4.40", "torch>=2.0", "accelerate"]
 onnx = ["onnxruntime>=1.17"]
@@ -53,6 +53,10 @@ cloud = ["boto3>=1.34", "google-cloud-storage>=2.14"]
 all = ["openeye-sh[yolo,depth,grounding,vlm]", "opencv-python>=4.9"]
 camera = ["opencv-python>=4.9"]
 mcp = ["mcp[cli]>=1.2.0,<2"]  # 2.x renamed FastMCP; server.py targets 1.x
+ocr = ["rapidocr>=3.0", "onnxruntime>=1.17"]
+face = ["opencv-python>=4.8"]
+embedding = ["transformers>=4.40", "torch>=2.0", "accelerate"]
+grounded-sam = ["transformers>=4.56", "torch>=2.0", "accelerate"]  # 4.56 adds Sam2Model
 
 [dependency-groups]
 dev = [
