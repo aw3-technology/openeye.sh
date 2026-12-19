@@ -3,7 +3,10 @@
 from __future__ import annotations
 
 import collections
+import contextlib
+import json
 import signal
+import sys
 import time
 
 import typer
@@ -12,12 +15,17 @@ from rich.table import Table
 
 from openeye_ai._cli_helpers import console
 from openeye_ai.commands.inference.watch_helpers import (
-    build_safety_panel,
+    build_tracked_rows,
     init_safety_guardian,
+    init_tracking,
     load_adapters,
     open_input_source,
-    print_session_summary,
     run_detections,
+)
+from openeye_ai.commands.inference.watch_safety import (
+    build_safety_panel,
+    build_zones_panel,
+    print_session_summary,
 )
 
 
@@ -41,8 +49,60 @@ def watch(
     demo: bool = typer.Option(
         False, "--demo", help="Demo mode: warm up models for zero cold-start"
     ),
+    track: bool = typer.Option(
+        False,
+        "--track",
+        help="Track objects across frames (ByteTrack) and show track IDs",
+    ),
+    zone: list[str] | None = typer.Option(
+        None,
+        "--zone",
+        help="Polygon zone NAME:x1,y1,x2,y2,x3,y3,... in 0-1 coords (repeatable; implies --track)",
+    ),
+    line: list[str] | None = typer.Option(
+        None,
+        "--line",
+        help="Counting line NAME:x1,y1,x2,y2 in 0-1 coords (repeatable; implies --track)",
+    ),
+    zones_file: str | None = typer.Option(
+        None, "--zones-file", help="YAML file with zones/lines (implies --track)"
+    ),
+    events: str | None = typer.Option(
+        None, "--events", help="Append enter/exit/cross events to this JSONL file"
+    ),
+    json_out: bool = typer.Option(
+        False,
+        "--json",
+        help="Print one JSON object per frame to stdout instead of the live TUI",
+    ),
 ) -> None:
     """Live camera feed with real-time detections displayed in terminal."""
+    if json_out:
+        # Keep stdout clean for JSON lines: route banners/summary to stderr.
+        json_stream = sys.stdout
+        with contextlib.redirect_stdout(sys.stderr):
+            _watch(**locals())
+        return
+    _watch(**locals())
+
+
+def _watch(
+    *,
+    models: str,
+    camera: int,
+    video: str | None,
+    safety: bool,
+    danger_m: float,
+    caution_m: float,
+    demo: bool,
+    track: bool,
+    zone: list[str] | None,
+    line: list[str] | None,
+    zones_file: str | None,
+    events: str | None,
+    json_out: bool,
+    json_stream=None,
+) -> None:
     if camera < 0:
         rprint(f"[red]Invalid camera index {camera}. Must be >= 0.[/red]")
         raise typer.Exit(code=1)
@@ -66,6 +126,19 @@ def watch(
         safety, danger_m, caution_m
     )
 
+    if (zone or line or zones_file or events) and not track:
+        track = True
+    pipeline = (
+        init_tracking(
+            zone_specs=zone, line_specs=line, zones_file=zones_file, events_path=events
+        )
+        if track
+        else None
+    )
+    zones_active = pipeline is not None and pipeline.monitor.enabled
+    recent_events: collections.deque[dict] = collections.deque(maxlen=6)
+    track_ids_seen: set[int] = set()
+
     # Handle SIGTERM for graceful shutdown (e.g. systemd stop)
     def _sigterm_handler(signum, frame):
         raise KeyboardInterrupt
@@ -85,6 +158,8 @@ def watch(
         header += "  [bold red]Safety[/bold red]"
     if demo:
         header += "  [bold yellow]Demo[/bold yellow]"
+    if track:
+        header += "  [bold magenta]Track[/bold magenta]"
 
     frame_times: collections.deque[float] = collections.deque(maxlen=60)
     dropped = 0
@@ -95,9 +170,15 @@ def watch(
     safety_danger_count = 0
     safety_caution_count = 0
 
+    live_ctx = (
+        contextlib.nullcontext(None)
+        if json_out
+        else Live(console=console, refresh_per_second=12)
+    )
+
     try:
         console.print(Panel(header, border_style="green"))
-        with Live(console=console, refresh_per_second=12) as live:
+        with live_ctx as live:
             while True:
                 loop_start = time.perf_counter()
 
@@ -112,10 +193,37 @@ def watch(
                 dropped = 0
                 frame_count += 1
 
+                model_ms: dict[str, float] = {}
                 all_rows, all_objects, total_inference_ms = run_detections(
-                    adapters, frame, rich_escape
+                    adapters, frame, rich_escape, model_ms
                 )
                 total_detections += len(all_rows)
+
+                frame_events: list[dict] = []
+                counts: dict = {}
+                if pipeline is not None:
+                    step = pipeline.step(all_objects)
+                    tracked = step["objects"]
+                    frame_events, counts = step["events"], step["counts"]
+                    recent_events.extend(frame_events)
+                    track_ids_seen.update(o["track_id"] for o in tracked)
+                    all_rows = build_tracked_rows(tracked, model_ms, rich_escape)
+                    # Downstream consumers (safety, JSON) see stable IDs.
+                    all_objects = tracked
+
+                if json_out:
+                    record = {
+                        "frame": frame_count,
+                        "ts": time.time(),
+                        "inference_ms": round(total_inference_ms, 2),
+                        "objects": all_objects,
+                    }
+                    if pipeline is not None:
+                        record["events"] = frame_events
+                        if zones_active:
+                            record["counts"] = counts
+                    json_stream.write(json.dumps(record) + "\n")
+                    json_stream.flush()
                 if total_inference_ms > 0:
                     latency_samples.append(total_inference_ms)
 
@@ -153,6 +261,8 @@ def watch(
                     pad_edge=True,
                     expand=True,
                 )
+                if pipeline is not None:
+                    table.add_column("Track", style="bold magenta", ratio=1)
                 table.add_column("Model", style="cyan", ratio=2)
                 table.add_column("Detection", style="bold white", ratio=3)
                 table.add_column("Conf", justify="right", ratio=1)
@@ -163,7 +273,10 @@ def watch(
                     table.add_row(*row)
 
                 if not all_rows:
-                    table.add_row("--", "[dim]No detections[/dim]", "", "", "")
+                    empty = ["--", "[dim]No detections[/dim]", "", "", ""]
+                    if pipeline is not None:
+                        empty.insert(0, "--")
+                    table.add_row(*empty)
 
                 layout = Columns(
                     [
@@ -189,15 +302,21 @@ def watch(
                     safety_caution_count += n_caution
                     display_parts.append(safety_panel)
 
-                display = Group(*display_parts)
-                live.update(
-                    Panel(
-                        display,
-                        title="[bold]OpenEye Watch[/bold]",
-                        subtitle=f"[dim]{model_label} | {source_label}[/dim]",
-                        border_style="green",
+                if zones_active:
+                    display_parts.append(
+                        build_zones_panel(counts, recent_events, Group)
                     )
-                )
+
+                display = Group(*display_parts)
+                if live is not None:
+                    live.update(
+                        Panel(
+                            display,
+                            title="[bold]OpenEye Watch[/bold]",
+                            subtitle=f"[dim]{model_label} | {source_label}[/dim]",
+                            border_style="green",
+                        )
+                    )
 
                 elapsed_loop = time.perf_counter() - loop_start
                 sleep_time = max(0, 0.05 - elapsed_loop)
@@ -208,7 +327,18 @@ def watch(
         pass
     finally:
         cam.release()
+        zone_counts = None
+        if pipeline is not None:
+            final_events = pipeline.close()
+            if json_out and final_events:
+                json_stream.write(
+                    json.dumps({"frame": frame_count, "events": final_events}) + "\n"
+                )
+                json_stream.flush()
+            zone_counts = pipeline.monitor.counts() if zones_active else None
         print_session_summary(
+            unique_tracks=len(track_ids_seen) if pipeline is not None else None,
+            zone_counts=zone_counts,
             frame_count=frame_count,
             session_start=session_start,
             latency_samples=latency_samples,

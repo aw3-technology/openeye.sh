@@ -44,6 +44,41 @@ openeye watch --models yolov8
 openeye docs
 ```
 
+### Tracking, zones and line counting (`openeye watch`)
+
+```bash
+# Stable track IDs across frames (ByteTrack: Kalman + IoU, pure numpy)
+openeye watch --models yolov8 --track
+
+# Polygon zone A and a counting line "door" (coords normalized 0-1, origin top-left),
+# with enter/exit/cross events appended to a JSONL file
+openeye watch --models yolov8 --track \
+  --zone A:0.1,0.1,0.5,0.1,0.5,0.9,0.1,0.9 --line door:0.5,0,0.5,1 \
+  --events events.jsonl
+
+# Zones/lines from YAML; --json prints one JSON object per frame instead of the TUI
+openeye watch --zones-file zones.yaml --json
+```
+
+- `--zone NAME:x1,y1,...` (repeatable, 3+ points) and `--line NAME:x1,y1,x2,y2` (repeatable) imply `--track`.
+- Events look like `{"type":"enter","zone":"A","track_id":3,"class":"person","ts":...}`; `exit` events caused by a track disappearing carry `"lost": true`; line events are `{"type":"cross","line":"door","direction":"in",...}`.
+- Line direction: `in` is the line direction (p1 to p2) turned 90° counter-clockwise on screen, so `door:0.5,0,0.5,1` counts left-to-right as `in`. Swap the endpoints to flip it.
+- A box's position is its bottom-centre (feet). Change it with `anchor: center|top` in the zones file.
+- Zones file format:
+
+```yaml
+anchor: bottom
+zones:
+  - name: A
+    points: [[0.1, 0.1], [0.5, 0.1], [0.5, 0.9], [0.1, 0.9]]
+    classes: [person]   # optional
+lines:
+  - name: door
+    points: [[0.5, 0.0], [0.5, 1.0]]
+```
+
+From Python, any frame loop can use `openeye_ai.tracking.TrackingPipeline` (or `Tracker().update(detections)`). ByteTrack's second stage recovers low-confidence detections only if the detector returns them, so tracking works best with a low detector confidence threshold.
+
 ## Hosted API
 
 The `openeye api` commands call the hosted API at `https://openeye.sh/v1` (override with `OPENEYE_API_URL` or `--server`). Create a key in the [dashboard](https://openeye.sh/dashboard/settings/api-keys) and buy credits under Settings → Credits.

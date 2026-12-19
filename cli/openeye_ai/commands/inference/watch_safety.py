@@ -1,6 +1,8 @@
-"""Safety panel and session summary for the watch command.
+"""Safety / zone panels and session summary for the watch command.
 
 Extracted from watch_helpers.py to keep that module under 200 lines.
+The polygon-zone and counting-line geometry lives in
+``openeye_ai.tracking.zones``; this module only renders it.
 """
 
 from __future__ import annotations
@@ -87,6 +89,51 @@ def build_safety_panel(
     return panel, n_danger, n_caution
 
 
+def build_zones_panel(counts: dict, recent_events, Group):
+    """Rich panel with live zone occupancy, line counts and recent events.
+
+    ``counts`` is ``ZoneMonitor.counts()``; ``recent_events`` an iterable of
+    event dicts (newest last).
+    """
+    from rich.panel import Panel
+    from rich.text import Text
+
+    table = Table(
+        show_header=True,
+        header_style="bold",
+        border_style="bright_black",
+        expand=True,
+    )
+    table.add_column("Zone / Line", style="cyan")
+    table.add_column("Now", justify="right")
+    table.add_column("In", justify="right", style="green")
+    table.add_column("Out", justify="right", style="yellow")
+
+    for name, c in counts.get("zones", {}).items():
+        table.add_row(
+            f"zone {name}", str(c["current"]), str(c["entered"]), str(c["exited"])
+        )
+    for name, c in counts.get("lines", {}).items():
+        table.add_row(f"line {name}", "[dim]--[/dim]", str(c["in"]), str(c["out"]))
+
+    log = Text()
+    events = list(recent_events)
+    if not events:
+        log.append("  No events yet", style="dim")
+    for ev in events:
+        where = ev.get("zone") or ev.get("line")
+        kind = ev["type"] if ev["type"] != "cross" else f"cross {ev.get('direction')}"
+        suffix = " (lost)" if ev.get("lost") else ""
+        log.append(
+            f"  #{ev['track_id']} {ev.get('class', '?')} {kind} {where}{suffix}\n",
+            style="green"
+            if ev["type"] == "enter" or ev.get("direction") == "in"
+            else "yellow",
+        )
+
+    return Panel(Group(table, log), title="[bold]Zones[/bold]", border_style="magenta")
+
+
 def print_session_summary(
     *,
     frame_count: int,
@@ -96,6 +143,8 @@ def print_session_summary(
     safety: bool,
     safety_danger_count: int,
     safety_caution_count: int,
+    unique_tracks: int | None = None,
+    zone_counts: dict | None = None,
 ) -> None:
     """Print a Rich table summarising the watch session."""
     from rich.panel import Panel
@@ -124,6 +173,13 @@ def print_session_summary(
     if safety:
         table.add_row("Danger events", str(safety_danger_count))
         table.add_row("Caution events", str(safety_caution_count))
+
+    if unique_tracks is not None:
+        table.add_row("Unique tracks", str(unique_tracks))
+    for name, c in (zone_counts or {}).get("zones", {}).items():
+        table.add_row(f"Zone {name}", f"{c['entered']} in / {c['exited']} out")
+    for name, c in (zone_counts or {}).get("lines", {}).items():
+        table.add_row(f"Line {name}", f"{c['in']} in / {c['out']} out")
 
     console.print(
         Panel(

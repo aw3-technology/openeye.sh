@@ -153,8 +153,21 @@ def open_input_source(camera: int, video: str | None):
     return cam, source_label
 
 
-def run_detections(adapters: dict, frame, rich_escape):
-    """Run all adapters on a frame. Returns (rows, objects, total_ms)."""
+def _fmt_conf(conf: float) -> str:
+    if conf >= 0.7:
+        return f"[bold green]{conf:.1%}[/bold green]"
+    if conf >= 0.4:
+        return f"[yellow]{conf:.1%}[/yellow]"
+    return f"[red]{conf:.1%}[/red]"
+
+
+def run_detections(adapters: dict, frame, rich_escape, model_ms: dict | None = None):
+    """Run all adapters on a frame. Returns (rows, objects, total_ms).
+
+    Each returned object is a copy of the adapter's detection tagged with the
+    ``model`` that produced it. If ``model_ms`` is given it is filled with
+    per-model inference time.
+    """
     all_rows: list[tuple[str, str, str, str, str]] = []
     all_objects: list[dict] = []
     total_inference_ms = 0.0
@@ -163,26 +176,70 @@ def run_detections(adapters: dict, frame, rich_escape):
         result = adapter.predict(frame)
         inf_ms = result.get("inference_ms", 0.0)
         total_inference_ms += inf_ms
+        if model_ms is not None:
+            model_ms[m] = inf_ms
         for obj in result.get("objects", []):
+            obj = {**obj, "model": m}
             all_objects.append(obj)
-            conf = obj["confidence"]
-            if conf >= 0.7:
-                conf_str = f"[bold green]{conf:.1%}[/bold green]"
-            elif conf >= 0.4:
-                conf_str = f"[yellow]{conf:.1%}[/yellow]"
-            else:
-                conf_str = f"[red]{conf:.1%}[/red]"
             all_rows.append(
                 (
                     m,
                     rich_escape(obj["label"]),
-                    conf_str,
+                    _fmt_conf(obj["confidence"]),
                     f"({obj['bbox']['x']:.2f}, {obj['bbox']['y']:.2f})",
                     f"{inf_ms:.1f}",
                 )
             )
 
     return all_rows, all_objects, total_inference_ms
+
+
+def build_tracked_rows(tracked: list[dict], model_ms: dict, rich_escape):
+    """Table rows for tracked detections: (track, model, label, conf, pos, ms)."""
+    rows = []
+    for obj in sorted(tracked, key=lambda o: o["track_id"]):
+        m = obj.get("model", "?")
+        rows.append(
+            (
+                f"#{obj['track_id']}",
+                m,
+                rich_escape(obj["label"]),
+                _fmt_conf(obj["confidence"]),
+                f"({obj['bbox']['x']:.2f}, {obj['bbox']['y']:.2f})",
+                f"{model_ms.get(m, 0.0):.1f}",
+            )
+        )
+    return rows
+
+
+def init_tracking(
+    *,
+    zone_specs: list[str] | None,
+    line_specs: list[str] | None,
+    zones_file: str | None,
+    events_path: str | None,
+):
+    """Build a TrackingPipeline from watch options, exiting on bad specs."""
+    from openeye_ai.tracking import TrackingPipeline
+
+    try:
+        pipe = TrackingPipeline.from_options(
+            zone_specs=zone_specs or [],
+            line_specs=line_specs or [],
+            zones_file=zones_file,
+            events_path=events_path,
+        )
+    except (ValueError, KeyError, TypeError, OSError) as e:
+        rprint(f"[red]Invalid zone/line configuration: {e}[/red]")
+        raise typer.Exit(code=1)
+    n_z, n_l = len(pipe.monitor.zones), len(pipe.monitor.lines)
+    msg = "[green]Tracking enabled[/green] (ByteTrack)"
+    if n_z or n_l:
+        msg += f": {n_z} zone(s), {n_l} line(s), anchor={pipe.monitor.anchor}"
+    if events_path:
+        msg += f", events -> {events_path}"
+    rprint(msg)
+    return pipe
 
 
 def build_safety_panel(
