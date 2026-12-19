@@ -27,7 +27,11 @@ class Adapter(ModelAdapter):
     def _do_load(self, model_dir: Path) -> None:
         from transformers import pipeline
 
-        self._pipe = pipeline("depth-estimation", model=str(model_dir), device="cpu")
+        from openeye_ai.utils.device import select_device
+
+        self._pipe = pipeline(
+            "depth-estimation", model=str(model_dir), device=select_device()
+        )
 
     def _do_predict(self, image: Image.Image) -> dict[str, Any]:
         import numpy as np

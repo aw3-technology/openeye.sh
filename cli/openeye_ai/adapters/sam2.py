@@ -43,7 +43,10 @@ class Adapter(ModelAdapter):
                 )
             checkpoint = candidates[0]
 
-        model = build_sam2("sam2_hiera_s.yaml", str(checkpoint))
+        from openeye_ai.utils.device import select_device
+
+        # build_sam2 defaults to device="cuda", which fails on CPU-only/Mac.
+        model = build_sam2("sam2_hiera_s.yaml", str(checkpoint), device=select_device())
         self._predictor = SAM2AutomaticMaskGenerator(model)
 
     def _do_predict(self, image: Image.Image) -> dict[str, Any]:

@@ -10,6 +10,14 @@ import pytest
 from openeye_ai.adapters.base import ModelAdapter
 from PIL import Image
 
+# Adapters probe torch for device selection (openeye_ai.utils.device). Import it
+# once up front: a first import inside a test's patch.dict(sys.modules, ...)
+# would be rolled back on exit, and torch can't be initialised twice.
+try:
+    import torch  # noqa: F401
+except ImportError:
+    pass
+
 # ── Shared test helpers ──────────────────────────────────────────────
 
 

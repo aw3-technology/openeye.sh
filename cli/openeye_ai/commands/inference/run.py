@@ -56,6 +56,16 @@ def _resolve_model(model: str, variant: str | None) -> tuple[dict, Path]:
 
     if variant:
         model_dir = MODELS_DIR / model / f".variant-{variant}"
+        if not is_variant_downloaded(model, variant) and info.get("derive"):
+            # fp16/int8 of an ONNX model: build it now from the local base weights.
+            from contextlib import redirect_stdout
+
+            from openeye_ai.commands.models_pull import _derive_variant
+
+            with redirect_stdout(sys.stderr):  # keep stdout for the JSON result
+                built = _derive_variant(model, variant)
+            if not built:
+                raise typer.Exit(code=1)
         if not is_variant_downloaded(model, variant):
             rprint(
                 f"[yellow]Variant '{variant}' not downloaded. Run: openeye pull {model} --variant {variant}[/yellow]"
@@ -71,9 +81,12 @@ def _resolve_model(model: str, variant: str | None) -> tuple[dict, Path]:
     return info, model_dir
 
 
-def _load_adapter(model: str, variant: str | None, info: dict, model_dir: Path):
+def _load_adapter(
+    model: str, variant: str | None, info: dict, model_dir: Path, adapter=None
+):
     try:
-        adapter = get_adapter(model, variant=variant)
+        if adapter is None:
+            adapter = get_adapter(model, variant=variant)
     except ImportError as e:
         dependency_error(model, e)
 
@@ -287,7 +300,7 @@ def run(
         help="Save annotated image(s); for video input, an annotated MP4",
     ),
     backend: str | None = typer.Option(
-        None, "--backend", "-b", help="Backend: onnx, tensorrt"
+        None, "--backend", "-b", help="Backend: onnx, tensorrt, coreml"
     ),
     variant: str | None = typer.Option(
         None, "--variant", help="Use a specific model variant"
@@ -351,6 +364,12 @@ def run(
     max_det: int | None = typer.Option(
         None, "--max-det", min=1, help="Keep at most N detections (highest confidence)"
     ),
+    device: str | None = typer.Option(
+        None,
+        "--device",
+        help="Compute device: auto (cuda > mps > cpu), cpu, cuda, cuda:N, mps. "
+        "Env: OPENEYE_DEVICE",
+    ),
     min_area: float | None = typer.Option(
         None,
         "--min-area",
@@ -405,15 +424,26 @@ def run(
     )
 
     # ── Resolve model(s) ─────────────────────────────────────────────
-    effective_variant = variant
-    if backend and not effective_variant:
-        effective_variant = backend
+    from openeye_ai.utils.accel import wants_coreml
+    from openeye_ai.utils.device import DeviceError, set_requested_device
 
     try:
         names = parse_chain(model)
     except ChainError as e:
         rprint(f"[red]{e}[/red]")
         raise typer.Exit(code=1)
+
+    try:
+        if device:
+            set_requested_device(device)
+    except DeviceError as e:
+        rprint(f"[red]{e}[/red]")
+        raise typer.Exit(code=1)
+    use_coreml = wants_coreml(names[0], backend, variant)
+
+    effective_variant = variant
+    if backend and not effective_variant and not use_coreml:
+        effective_variant = backend
 
     resolved = [
         _resolve_model(n, effective_variant if i == 0 else None)
@@ -429,6 +459,27 @@ def run(
         rprint("[red]--tile only supports detection models.[/red]")
         raise typer.Exit(code=1)
     task = "+".join(i["task"] for i in infos) if stages else infos[0]["task"]
+
+    first_adapter = None
+    if use_coreml:
+        from openeye_ai.utils.accel import BackendError, prepare_coreml
+
+        try:
+            cm_info, cm_dir, first_adapter = prepare_coreml(
+                names[0], resolved[0][0], MODELS_DIR
+            )
+        except ImportError as e:
+            from openeye_ai._cli_helpers import _install_hint
+
+            rprint(
+                f"[red]--backend coreml needs {e.name or e}.[/red]\n"
+                + _install_hint("coreml")
+            )
+            raise typer.Exit(code=1)
+        except (BackendError, DeviceError) as e:
+            rprint(f"[red]{e}[/red]")
+            raise typer.Exit(code=1)
+        resolved[0] = (cm_info, cm_dir)
 
     # ── Resolve input ────────────────────────────────────────────────
     piped_data = None
@@ -461,7 +512,13 @@ def run(
 
     # ── Load adapter(s) ──────────────────────────────────────────────
     adapters = [
-        _load_adapter(n, effective_variant if i == 0 else None, info, mdir)
+        _load_adapter(
+            n,
+            effective_variant if i == 0 else None,
+            info,
+            mdir,
+            adapter=first_adapter if i == 0 else None,
+        )
         for i, (n, (info, mdir)) in enumerate(zip(names, resolved))
     ]
     engine = _Engine(

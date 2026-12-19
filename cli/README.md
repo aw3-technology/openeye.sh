@@ -20,7 +20,7 @@ pipx install "openeye-sh[mcp]"         # MCP server (openeye-mcp)
 pipx install "openeye-sh[all]"         # YOLO + depth + grounding + VLM + camera
 ```
 
-Other extras: `sam`, `rfdetr`, `smolvla`, `ocr`, `face`, `embedding`, `grounded-sam`, `onnx`, `onnx-gpu`, `tensorrt`, `vlm`, `cloud`, `screen` (mss, for the MCP screenshot tool). Requires Python 3.12+. Quote the brackets in zsh/fish. Run `openeye doctor` to check the install; it prints a fix for each problem.
+Other extras: `sam`, `rfdetr`, `smolvla`, `ocr`, `face`, `embedding`, `grounded-sam`, `onnx`, `onnx-gpu`, `tensorrt`, `onnx-directml` (Windows), `quantize`, `coreml` (macOS), `vlm`, `cloud`, `screen` (mss, for the MCP screenshot tool). Requires Python 3.12+. Quote the brackets in zsh/fish. Run `openeye doctor` to check the install; it prints a fix for each problem.
 
 ## Models
 
@@ -117,6 +117,40 @@ lines:
 
 From Python, any frame loop can use `openeye_ai.tracking.TrackingPipeline` (or `Tracker().update(detections)`). ByteTrack's second stage recovers low-confidence detections only if the detector returns them, so tracking works best with a low detector confidence threshold.
 
+## Your own weights, acceleration, offline installs
+
+```bash
+# Bring your own weights: registered in ~/.openeye/custom_models.yaml, merged with
+# the built-in registry, so list/run/models info/remove all work
+openeye pull ./best.pt --as my-detector                 # Ultralytics: task + classes auto-detected
+openeye pull ./model.onnx --as x --task detection       # ONNX (YOLO-style head, or --task classification)
+openeye pull hf:org/repo:weights.onnx --as x --task detection   # hf:org/repo[@rev][:file]
+
+# Quantized variants of ONNX models, built locally next to the base weights
+openeye pull x --variant int8        # dynamic int8 (CPU); fp16 for GPU/CoreML. Needs [quantize]
+openeye run x photo.jpg --variant fp16   # also built on demand
+
+# Devices: cuda > mps > cpu by default; override per run or with OPENEYE_DEVICE
+openeye run depth-anything photo.jpg --device mps
+openeye run my-detector photo.jpg --backend coreml   # Apple Silicon: ONNX CoreML provider,
+                                                     # or a cached .mlpackage export for YOLO ([coreml])
+
+# Model facts: license, task, input size, classes, size, sha256, extra, hardware hints, install path
+openeye models info yolov8 --json
+
+# Air-gapped installs: every file's sha256 is checked before anything is installed
+openeye pack yolov8 my-detector -o bundle.tar      # on a connected machine
+openeye --offline unpack bundle.tar                # on the target (or OPENEYE_OFFLINE=1)
+```
+
+Pulls verify the sha256 recorded in `models.yaml` (all Hugging Face weights have one; RF-DETR's
+package-managed weights don't) and refuse to mark a mismatched download as pulled. With
+`OPENEYE_OFFLINE=1` or `--offline`, `pull`, `hf:` imports and `update-registry` fail with a clear
+message instead of touching the network, and the Hugging Face / transformers / Ultralytics offline
+switches are set. MPS and CoreML are macOS-only and skipped elsewhere; on Windows, ONNX models use DirectML
+automatically when `onnx-directml` is installed. Grounding DINO and SmolVLA skip MPS in auto mode (not validated there); `--device
+mps` forces it.
+
 ## Hosted API
 
 The `openeye api` commands call the hosted API at `https://openeye.sh/v1` (override with `OPENEYE_API_URL` or `--server`). Create a key in the [dashboard](https://openeye.sh/dashboard/settings/api-keys) and buy credits under Settings → Credits.
@@ -142,6 +176,8 @@ openeye api usage --days 7
 | `OPENEYE_TOKEN` | — | `openeye fleet ...` (Better Auth session token for the fleet control plane) |
 | `OPENEYE_SERVER_API_KEY` | — | `openeye serve --api-key`: key required on every route except `/health` |
 | `OPENEYE_WEBHOOK_SECRET` | — | `openeye serve --webhook-secret`: HMAC key for job webhooks |
+| `OPENEYE_DEVICE` | `auto` (cuda > mps > cpu) | model inference (`run --device` sets it) |
+| `OPENEYE_OFFLINE` | — | `1`: never use the network for models (`--offline`) |
 | `CORS_ORIGINS` | openeye.sh + localhost dev ports | `openeye serve` allowed origins |
 | `OPENROUTER_API_KEY` / `NEBIUS_API_KEY` | — | VLM features of `openeye serve` and `vlm-demo` |
 
@@ -182,7 +218,7 @@ ok = hmac.compare_digest(expected, request.headers["X-OpenEye-Signature"])
 
 **Stream ingest.** `--source` (repeatable) or `POST /streams {"source", "model", "max_fps", "id"}` runs inference continuously on an RTSP/RTMP URL, an HTTP(S) MJPEG or HLS URL, a video file or a camera index (`"0"`), using OpenCV (`openeye-sh[camera]`). A dropped source is reopened with exponential backoff (0.5 s up to 30 s). Inference takes the newest frame, capped by `--source-fps`/`max_fps` (default 5). Results (`{"type": "stream_result", "stream_id", "frame", ...PredictionResult}`) go to `WS /ws/streams` (`?stream=id1,id2` to filter), and to `WS /ws` clients that opt in with `?subscribe=streams` or `?subscribe=<id>`, or send `{"action": "subscribe", "streams": [...]}`. Plain `/ws` clients such as the dashboard webcam view are not sent them. `GET /streams`, `GET|DELETE /streams/{id}` show and stop streams (credentials in RTSP URLs are hidden). WebRTC ingest is not implemented.
 
-**Auth.** With `--api-key` (or `OPENEYE_SERVER_API_KEY`), every route requires `Authorization: Bearer <key>` or `X-API-Key: <key>`. WebSockets also accept `?token=<key>`, since browsers can't set headers on them. Exempt routes: `/health`, CORS preflights, and the static pages `/`, `/docs`, `/redoc` and `/openapi.json` (Swagger's Authorize button takes the key). `/v1/*` then accepts that key too. Previously `OPENEYE_SERVER_API_KEY` only protected `/v1/*`. The openeye.sh dashboard doesn't send a key yet, so leave the key unset when you use the dashboard.
+**Auth.** With `--api-key` (or `OPENEYE_SERVER_API_KEY`), every route requires `Authorization: Bearer <key>` or `X-API-Key: <key>`. WebSockets and Server-Sent Event streams (`GET .../stream`) also accept `?token=<key>`, since browsers can't set headers on them. Exempt routes: `/health`, CORS preflights, and the static pages `/`, `/docs`, `/redoc` and `/openapi.json` (Swagger's Authorize button takes the key). `/v1/*` then accepts that key too. Previously `OPENEYE_SERVER_API_KEY` only protected `/v1/*`. To use a keyed server from the openeye.sh dashboard, enter the key in the **Server** dialog (stored only in that browser).
 
 **Prometheus.** `GET /metrics` (or `/metrics/prometheus`, or `?format=prometheus`) returns the text exposition format. `GET /metrics?format=json` returns a JSON summary. Series include `openeye_requests_total` (labelled by route template), `openeye_inference_duration_seconds{model}`, `openeye_models_loaded`, `openeye_model_loads_total`, `openeye_model_evictions_total`, `openeye_model_reloads_total`, `openeye_inference_queue_depth`, `openeye_batch_size`, `openeye_jobs_total{status}`, `openeye_webhook_deliveries_total`, `openeye_stream_frames_total{stream}`, `openeye_stream_reconnects_total` and `openeye_auth_failures_total`.
 

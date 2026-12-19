@@ -12,14 +12,23 @@ from openeye_ai.registry import get_model_info, is_downloaded
 def remove(model: str = typer.Argument(help="Model name to remove")) -> None:
     """Delete downloaded model weights from ~/.openeye/models/."""
     try:
-        get_model_info(model)
+        info = get_model_info(model)
     except KeyError as e:
         rprint(f"[red]{e}[/red]")
         raise typer.Exit(code=1)
 
     model_dir = MODELS_DIR / model
+    # Imported (bring-your-own) models are dropped from the user catalog too.
+    imported = isinstance(info.get("source"), dict)
 
     if not is_downloaded(model):
+        if imported:
+            from openeye_ai.registry import remove_user_model
+
+            shutil.rmtree(model_dir, ignore_errors=True)
+            remove_user_model(model)
+            rprint(f"[green]Unregistered imported model '{model}'.[/green]")
+            raise typer.Exit()
         rprint(f"[yellow]Model '{model}' is not downloaded.[/yellow]")
         raise typer.Exit()
 
@@ -36,4 +45,8 @@ def remove(model: str = typer.Argument(help="Model name to remove")) -> None:
     except OSError as e:
         rprint(f"[red]Failed to remove '{model}': {e}[/red]")
         raise typer.Exit(code=1)
+    if imported:
+        from openeye_ai.registry import remove_user_model
+
+        remove_user_model(model)
     rprint(f"[green]Removed '{model}' ({size_mb:.1f} MB freed).[/green]")

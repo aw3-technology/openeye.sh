@@ -45,6 +45,12 @@ grounding = ["transformers>=4.40", "torch>=2.0", "accelerate"]
 onnx = ["onnxruntime>=1.17"]
 onnx-gpu = ["onnxruntime-gpu>=1.17"]
 tensorrt = ["tensorrt>=10.0", "onnxruntime-gpu>=1.17"]
+# DirectML ONNX provider (Windows GPUs: AMD/Intel/NVIDIA), picked automatically
+onnx-directml = ["onnxruntime-directml>=1.17; sys_platform == 'win32'"]
+# int8/fp16 variants of ONNX models (openeye pull MODEL --variant int8)
+quantize = ["onnxruntime>=1.17", "onnx>=1.15"]
+# --backend coreml for Ultralytics models (exports .mlpackage; macOS only)
+coreml = ["coremltools>=7.0; sys_platform == 'darwin'", "ultralytics>=8.2"]
 sam = ["sam2>=1.0", "torch>=2.0"]
 rfdetr = ["rfdetr>=1.0"]
 smolvla = ["lerobot>=0.1", "torch>=2.0"]

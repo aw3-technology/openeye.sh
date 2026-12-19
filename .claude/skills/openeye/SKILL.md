@@ -69,6 +69,11 @@ openeye run grounding-dino img.png -p "red car" # open-vocab detection
 openeye bench yolov8 --runs 20
 openeye serve yolov8                           # REST + WS on :8000
 openeye remove yolov8                          # deletes weights — ask first
+openeye pull ./best.pt --as my-detector        # import own weights (.pt auto-detects task; .onnx needs --task; hf:org/repo:file)
+openeye pull my-onnx-model --variant int8      # int8/fp16 built locally from ONNX weights
+openeye run yolov8 photo.jpg --device mps      # auto = cuda > mps > cpu; --backend coreml on macOS
+openeye models info yolov8 --json              # license, classes, size, sha256, extra, hardware hints, install path
+openeye pack yolov8 -o bundle.tar              # air-gapped: then `openeye --offline unpack bundle.tar`
 
 # Hosted API (needs OPENEYE_API_KEY=oe_...; default base https://openeye.sh)
 openeye api models
