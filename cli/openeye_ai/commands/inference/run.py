@@ -315,6 +315,21 @@ def run(
         "--resume",
         help="Skip inputs already present in the --output JSONL file and append",
     ),
+    track: bool = typer.Option(
+        False, "--track", help="Video: assign track IDs across frames (ByteTrack)"
+    ),
+    zone: list[str] | None = typer.Option(
+        None, "--zone", help="Video: polygon zone NAME:x1,y1,x2,y2,... (normalized; repeatable)"
+    ),
+    line: list[str] | None = typer.Option(
+        None, "--line", help="Video: counting line NAME:x1,y1,x2,y2 (normalized; repeatable)"
+    ),
+    zones_file: Path | None = typer.Option(
+        None, "--zones-file", help="Video: YAML file of zones and lines"
+    ),
+    events: Path | None = typer.Option(
+        None, "--events", help="Video: append zone/line events to this JSONL file"
+    ),
     tile: int | None = typer.Option(
         None, "--tile", min=32, help="Sliced inference: tile size in pixels"
     ),
@@ -481,8 +496,22 @@ def run(
         resume=resume,
     )
 
+    tracking_opts = None
+    if track or zone or line or zones_file or events:
+        if not is_video:
+            rprint("[red]--track/--zone/--line/--zones-file/--events need a video input[/red]")
+            raise typer.Exit(code=1)
+        tracking_opts = {
+            "zone_specs": zone or [],
+            "line_specs": line or [],
+            "zones_file": zones_file,
+            "events_path": events,
+        }
+
     if is_video:
-        ctx.run_video(inputs.items[0], stride=stride, start=start, end=end)
+        ctx.run_video(
+            inputs.items[0], stride=stride, start=start, end=end, tracking=tracking_opts
+        )
     elif not inputs.batch:
         ctx.run_single(inputs.items[0], piped_data)
     else:
@@ -616,7 +645,13 @@ class _RunContext:
     # ── video ────────────────────────────────────────────────────────
 
     def run_video(
-        self, item, *, stride: int, start: float | None, end: float | None
+        self,
+        item,
+        *,
+        stride: int,
+        start: float | None,
+        end: float | None,
+        tracking: dict | None = None,
     ) -> None:
         from openeye_ai.io import video as vid
 
@@ -628,6 +663,18 @@ class _RunContext:
         except vid.VideoError as e:
             rprint(f"[red]{e}[/red]")
             raise typer.Exit(code=1)
+
+        pipe = None
+        if tracking is not None:
+            from openeye_ai.tracking import TrackingPipeline
+
+            try:
+                pipe = TrackingPipeline.from_options(
+                    **tracking, frame_rate=max(info.fps / stride, 1.0)
+                )
+            except ValueError as e:
+                rprint(f"[red]{e}[/red]")
+                raise typer.Exit(code=1)
 
         total = vid.planned_frames(info, start, end, stride) or None
         sink = self._sink() if self.fmt == "jsonl" else None
@@ -677,6 +724,15 @@ class _RunContext:
                                         "timestamp_s": frame.timestamp_s,
                                     },
                                 )
+                                if pipe is not None:
+                                    step = pipe.step(
+                                        record.get("objects", []), ts=frame.timestamp_s
+                                    )
+                                    record["objects"] = step["objects"]
+                                    if step["events"]:
+                                        record["events"] = step["events"]
+                                    if step["counts"]:
+                                        record["counts"] = step["counts"]
                                 last = record
                                 processed += 1
                                 if sink is not None:
@@ -689,6 +745,8 @@ class _RunContext:
         finally:
             if writer is not None:
                 writer.close()
+            if pipe is not None:
+                pipe.close()
 
         if failed:
             err_console.print(f"[yellow]{failed} frame(s) failed[/yellow]")

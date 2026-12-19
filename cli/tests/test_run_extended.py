@@ -933,3 +933,35 @@ def test_data_uri_parsing():
     assert data == b"abc" and mime == "image/png"
     with pytest.raises(InputError):
         decode_data_uri("data:image/png;base64")
+
+
+# ── video tracking (integration of tracking package) ─────────────────
+
+
+def test_video_track_assigns_ids_and_events(tmp_openeye_home, tmp_path, monkeypatch):
+    _patch(monkeypatch, DetAdapter)
+    vid = _video(tmp_path / "clip.mp4", frames=6, fps=10)
+    events = tmp_path / "ev.jsonl"
+    res = runner.invoke(
+        app,
+        [
+            "run", "yolov8", str(vid), "--track",
+            "--zone", "all:0,0,1,0,1,1,0,1", "--events", str(events),
+        ],
+    )
+    assert res.exit_code == 0, res.output
+    data = _stdout_json(res.output)
+    tracked = [o for r in data for o in r["objects"] if "track_id" in o]
+    assert tracked, data
+    assert len({o["track_id"] for o in tracked}) >= 1
+    assert any(r.get("counts") for r in data)
+    assert events.exists()
+
+
+def test_track_requires_video(tmp_openeye_home, tmp_path, monkeypatch):
+    _patch(monkeypatch, DetAdapter)
+    res = runner.invoke(
+        app, ["run", "yolov8", str(_jpeg(tmp_path / "a.jpg")), "--track"]
+    )
+    assert res.exit_code == 1
+    assert "need a video" in res.output
