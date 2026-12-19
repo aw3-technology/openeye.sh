@@ -745,8 +745,10 @@ async def openeye_api_detect(
     image_url: str | None = None,
     image_base64: str | None = None,
     annotate: bool = False,
+    model: str | None = None,
+    prompt: str | None = None,
 ) -> str | Content:
-    """Detect objects in an image with the hosted OpenEye API (1 credit).
+    """Detect objects in an image with the hosted OpenEye API (1 credit; 3 with prompt).
 
     Returns JSON with objects (label, confidence, bbox normalized 0-1 as
     x, y, w, h), image size and inference time. Give exactly one of
@@ -758,17 +760,19 @@ async def openeye_api_detect(
         image_url: Public http(s) URL of an image.
         image_base64: Base64-encoded image bytes, or a data:image/...;base64 URL.
         annotate: Also return a PNG with the boxes drawn.
+        model: Hosted detector id (see openeye_api_models); default yolov8n.
+        prompt: Comma-separated labels for open-vocabulary detection.
     """
+    data = {"confidence": str(confidence)}
+    if model:
+        data["model"] = model
+    if prompt:
+        data["prompt"] = prompt
     try:
         async with resolved_image(
             image_path, image_url, image_base64, max_bytes=HOSTED_MAX_BYTES
         ) as path:
-            text = await _api_call(
-                "POST",
-                "/v1/detect",
-                image=str(path),
-                data={"confidence": str(confidence)},
-            )
+            text = await _api_call("POST", "/v1/detect", image=str(path), data=data)
             if not annotate or text.startswith("Error"):
                 return text
             return _with_image(text, await _annotated(path, text))
@@ -807,6 +811,97 @@ async def openeye_api_describe(
             )
     except ImageInputError as e:
         return f"Error: {e}"
+
+
+async def _hosted_image_task(
+    endpoint: str,
+    image_path: str | None,
+    image_url: str | None,
+    image_base64: str | None,
+    data: dict | None = None,
+    timeout: float = 120,
+) -> str:
+    try:
+        async with resolved_image(
+            image_path, image_url, image_base64, max_bytes=HOSTED_MAX_BYTES
+        ) as path:
+            return await _api_call(
+                "POST", endpoint, image=str(path), data=data or {}, timeout=timeout
+            )
+    except ImageInputError as e:
+        return f"Error: {e}"
+
+
+@mcp.tool()
+async def openeye_api_depth(
+    image_path: str | None = None,
+    image_url: str | None = None,
+    image_base64: str | None = None,
+) -> str:
+    """Monocular depth with the hosted API (2 credits).
+
+    Returns depth statistics and a base64 PNG depth map (brighter = closer,
+    relative not metric). Give exactly one of image_path, image_url or
+    image_base64.
+    """
+    return await _hosted_image_task("/v1/depth", image_path, image_url, image_base64)
+
+
+@mcp.tool()
+async def openeye_api_segment(
+    image_path: str | None = None,
+    image_url: str | None = None,
+    image_base64: str | None = None,
+    boxes: list[dict] | None = None,
+    points: list[dict] | None = None,
+) -> str:
+    """SAM 2 segmentation with the hosted API (4 credits).
+
+    Args:
+        boxes: Optional prompts [{x, y, w, h}] normalized 0-1 (same as detect bboxes).
+        points: Optional prompts [{x, y, label}] normalized 0-1; label 1 = foreground, 0 = background.
+        With neither, segments everything.
+    """
+    data = {}
+    if boxes:
+        data["boxes"] = json.dumps(boxes)
+    if points:
+        data["points"] = json.dumps(points)
+    return await _hosted_image_task(
+        "/v1/segment", image_path, image_url, image_base64, data
+    )
+
+
+@mcp.tool()
+async def openeye_api_ocr(
+    image_path: str | None = None,
+    image_url: str | None = None,
+    image_base64: str | None = None,
+) -> str:
+    """Read text in an image with the hosted API (2 credits): lines with boxes and confidences."""
+    return await _hosted_image_task("/v1/ocr", image_path, image_url, image_base64)
+
+
+@mcp.tool()
+async def openeye_api_embed(
+    image_path: str | None = None,
+    image_url: str | None = None,
+    image_base64: str | None = None,
+    texts: list[str] | None = None,
+) -> str:
+    """CLIP embeddings for an image and/or texts with the hosted API (1 credit per input).
+
+    Give at most one image source; texts is an optional list of strings embedded
+    in the same space (useful for zero-shot matching).
+    """
+    data = {"texts": json.dumps(texts)} if texts else {}
+    if not (image_path or image_url or image_base64):
+        if not texts:
+            return "Error: give an image, texts, or both"
+        return await _api_call("POST", "/v1/embed", data=data, timeout=60)
+    return await _hosted_image_task(
+        "/v1/embed", image_path, image_url, image_base64, data
+    )
 
 
 @mcp.tool()
