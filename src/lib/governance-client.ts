@@ -9,8 +9,13 @@ import type {
   PolicyInfo,
 } from "@/types/governance";
 import { BaseApiClient } from "./base-api-client";
+import { serverAuthHeaders } from "./openeye-client";
 
 export class GovernanceClient extends BaseApiClient {
+  protected defaultHeaders(): Record<string, string> {
+    return serverAuthHeaders();
+  }
+
   // ── Status ──────────────────────────────────────────────────
 
   async getStatus(): Promise<GovernanceStatus> {

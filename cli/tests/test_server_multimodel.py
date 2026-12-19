@@ -556,3 +556,13 @@ def test_serve_passes_options_to_create_app(tmp_openeye_home, monkeypatch, tmp_p
     assert seen["sources"] == ["rtsp://cam/1", "0"]
     assert seen["webhook_secret"] == "w" and seen["job_workers"] == 3
     assert callable(seen["loader"])
+
+
+def test_auth_query_token_only_on_ws_and_sse():
+    """?token= works for SSE GET */stream routes (EventSource), not other HTTP."""
+    app, _, _ = make_app(api_key="s3cret")
+    client = TestClient(app)
+    assert client.get("/models?token=s3cret").status_code == 401
+    # Any status but 401 means auth passed (the route may 404 if not mounted).
+    assert client.get("/agent/stream?token=wrong").status_code == 401
+    assert client.get("/agent/stream?token=s3cret").status_code != 401

@@ -77,8 +77,17 @@ class APIKeyMiddleware:
             for k, v in scope.get("headers", [])
         }
         is_ws = scope["type"] == "websocket"
+        # Browsers can't set headers on WebSocket or EventSource, so those
+        # (and only those) may pass ?token=. SSE routes end in /stream.
+        is_sse = (
+            scope["type"] == "http"
+            and scope.get("method") == "GET"
+            and path.endswith("/stream")
+        )
         token = extract_token(
-            headers, scope.get("query_string", b"").decode("latin-1"), allow_query=is_ws
+            headers,
+            scope.get("query_string", b"").decode("latin-1"),
+            allow_query=is_ws or is_sse,
         )
         if key_matches(token, key):
             return await self.app(scope, receive, send)

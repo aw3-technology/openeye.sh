@@ -12,6 +12,44 @@ export function setStoredServerUrl(url: string) {
   localStorage.setItem(STORAGE_KEY, url);
 }
 
+const KEY_STORAGE_KEY = "openeye_server_api_key";
+
+/** API key for a local `openeye serve --api-key` server (empty when none). */
+export function getStoredServerKey(): string {
+  try {
+    return localStorage.getItem(KEY_STORAGE_KEY) || "";
+  } catch {
+    return "";
+  }
+}
+
+export function setStoredServerKey(key: string) {
+  if (key) localStorage.setItem(KEY_STORAGE_KEY, key);
+  else localStorage.removeItem(KEY_STORAGE_KEY);
+}
+
+/** Authorization header for the local server, or {} when no key is set. */
+export function serverAuthHeaders(): Record<string, string> {
+  const key = getStoredServerKey();
+  return key ? { Authorization: `Bearer ${key}` } : {};
+}
+
+/**
+ * Add `?token=<key>` for transports that can't send headers (WebSocket,
+ * EventSource). The server accepts it only on WebSocket and stream routes.
+ */
+export function withServerToken(url: string): string {
+  const key = getStoredServerKey();
+  if (!key) return url;
+  try {
+    const u = new URL(url);
+    u.searchParams.set("token", key);
+    return u.toString();
+  } catch {
+    return url;
+  }
+}
+
 export function isCloudUrl(url: string): boolean {
   try {
     const hostname = new URL(url).hostname.replace(/^\[|\]$/g, "");
@@ -36,6 +74,10 @@ export function isCloudUrl(url: string): boolean {
 }
 
 export class OpenEyeClient extends BaseApiClient {
+  protected defaultHeaders(): Record<string, string> {
+    return serverAuthHeaders();
+  }
+
   async health(): Promise<HealthResponse> {
     return this.request("/health", undefined, 5000);
   }

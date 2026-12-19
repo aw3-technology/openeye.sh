@@ -13,11 +13,13 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Settings } from "lucide-react";
+import { getStoredServerKey, setStoredServerKey } from "@/lib/openeye-client";
 
 export function ServerUrlDialog() {
   const { serverUrl, setServerUrl, isCloudDeployment } = useOpenEyeConnection();
   const [open, setOpen] = useState(false);
   const [url, setUrl] = useState(serverUrl);
+  const [apiKey, setApiKey] = useState(getStoredServerKey);
   const placeholder = "http://localhost:8000";
 
   const isValidUrl = (s: string) => {
@@ -34,6 +36,7 @@ export function ServerUrlDialog() {
     if (!isValidUrl(trimmed)) {
       return;
     }
+    setStoredServerKey(apiKey.trim());
     setServerUrl(trimmed);
     setOpen(false);
   };
@@ -63,6 +66,18 @@ export function ServerUrlDialog() {
             onChange={(e) => setUrl(e.target.value)}
             placeholder={placeholder}
           />
+          <Label htmlFor="server-api-key">API key (optional)</Label>
+          <Input
+            id="server-api-key"
+            type="password"
+            autoComplete="off"
+            value={apiKey}
+            onChange={(e) => setApiKey(e.target.value)}
+            placeholder="Only if you started the server with --api-key"
+          />
+          <p className="text-xs text-muted-foreground">
+            Stored in this browser only and sent only to this server.
+          </p>
         </div>
         <DialogFooter>
           <Button variant="outline" onClick={() => setOpen(false)}>
