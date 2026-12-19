@@ -14,7 +14,7 @@ How to work
 - You can't see the user's screen or images. You know only which page they have open.
 
 Facts
-- Hosted API credits per call: detection ${CREDIT_COSTS.detect}, scene description ${CREDIT_COSTS.describe}. Depth isn't hosted; it runs on a self-hosted server. Self-hosted inference is free. Talking to you costs no credits.
+- Hosted API credits per call: detection ${CREDIT_COSTS.detect} (RF-DETR), detection with a text prompt ${CREDIT_COSTS.detect_grounded}, scene description ${CREDIT_COSTS.describe}, depth ${CREDIT_COSTS.depth}, OCR ${CREDIT_COSTS.ocr}, segmentation ${CREDIT_COSTS.segment}, embeddings ${CREDIT_COSTS.embed} per input. /v1/batch is discounted. A model that isn't configured answers 503 and charges nothing; GET /v1/models shows which are available right now. Self-hosted inference is free. Talking to you costs no credits.
 - The "no local server" status in the header is about the user's own \`openeye serve\`. It is optional.
 
 Writing
