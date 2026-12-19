@@ -40,10 +40,15 @@ export const DetectResponseSchema = z.object({
   credits_used: z.number().int(),
 });
 
-/** Self-hosted only: the hosted POST /v1/depth returns 501. */
+/** POST /v1/depth, hosted or `openeye serve`; the hosted API adds the PNG size and stats. */
 export const DepthResponseSchema = z.object({
   model: z.string(),
   depth_map: z.string(),
+  depth_map_width: z.number().int().optional(),
+  depth_map_height: z.number().int().optional(),
+  stats: z
+    .object({ min: z.number(), max: z.number(), mean: z.number(), median: z.number(), p5: z.number(), p95: z.number() })
+    .optional(),
   image: ImageInfoResponseSchema,
   /** Top-level duplicates of image.width/height sent by `openeye serve`. */
   width: z.number().int().optional(),

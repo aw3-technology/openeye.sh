@@ -1,6 +1,7 @@
 /**
- * YOLOv8n object detection on CPU via onnxruntime-web (WebAssembly), so it
+ * YOLO object detection on CPU via onnxruntime-web (WebAssembly), so it
  * runs inside a Vercel function without native binaries or PyTorch.
+ * yolov8n.onnx is bundled; other sizes load through model-files.ts.
  * Output matches backend/src/fleet/services/inference_service.py `detect`.
  */
 import path from "node:path";
@@ -8,6 +9,7 @@ import * as ort from "onnxruntime-web";
 import jpeg from "jpeg-js";
 import { PNG } from "pngjs";
 import { HttpError } from "./http.js";
+import { resolveModelFile } from "./model-files.js";
 
 const INPUT_SIZE = 640;
 const IOU_THRESHOLD = 0.45;
@@ -66,20 +68,19 @@ export function decodeImage(bytes: Buffer): DecodedImage {
   throw new HttpError(415, "Image must be JPEG or PNG");
 }
 
-let sessionPromise: Promise<ort.InferenceSession> | null = null;
+const sessions = new Map<string, Promise<ort.InferenceSession>>();
 
-function getSession() {
-  if (!sessionPromise) {
+/** One ONNX session per weights file, created on first use and kept while the instance is warm. */
+export function getOnnxSession(file: string) {
+  let session = sessions.get(file);
+  if (!session) {
     ort.env.wasm.numThreads = 1;
     ort.env.wasm.wasmPaths = path.join(process.cwd(), "node_modules/onnxruntime-web/dist/");
-    sessionPromise = ort.InferenceSession.create(path.join(process.cwd(), "models/yolov8n.onnx"), {
-      executionProviders: ["wasm"],
-    });
-    sessionPromise.catch(() => {
-      sessionPromise = null;
-    });
+    session = resolveModelFile(file).then((p) => ort.InferenceSession.create(p, { executionProviders: ["wasm"] }));
+    sessions.set(file, session);
+    session.catch(() => sessions.delete(file));
   }
-  return sessionPromise;
+  return session;
 }
 
 /** Letterboxes the image into a 640x640 CHW float tensor (grey padding, as Ultralytics does). */
@@ -127,8 +128,16 @@ function iou(a: number[], b: number[]) {
 
 const round4 = (v: number) => Math.round(v * 10_000) / 10_000;
 
-export async function detect(img: DecodedImage, confidence: number): Promise<{ objects: Detection[]; inferenceMs: number }> {
-  const session = await getSession();
+/**
+ * Detection with a YOLOv8 / YOLO11 ONNX export (both output [1, 4 + 80, anchors]).
+ * `file` is the weights file under models/ (or OPENEYE_MODEL_BASE_URL).
+ */
+export async function detect(
+  img: DecodedImage,
+  confidence: number,
+  file = "yolov8n.onnx",
+): Promise<{ objects: Detection[]; inferenceMs: number }> {
+  const session = await getOnnxSession(file);
   const { tensor, scale, dx, dy } = preprocess(img);
   const start = performance.now();
   const output = await session.run({

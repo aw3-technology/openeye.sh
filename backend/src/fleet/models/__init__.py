@@ -11,9 +11,12 @@ from .api_models import (
     DescribeResponse,
     DetectedObjectResponse,
     DetectResponse,
+    EmbedResponse,
     ErrorResponse,
     ImageInfoResponse,
     ModelInfo,
+    OcrResponse,
+    SegmentResponse,
     UsageResponse,
 )
 from .deployment import (
@@ -104,6 +107,9 @@ __all__ = [
     "DetectResponse",
     "DepthResponse",
     "DescribeResponse",
+    "SegmentResponse",
+    "OcrResponse",
+    "EmbedResponse",
     "ModelInfo",
     "UsageResponse",
     "ErrorResponse",

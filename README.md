@@ -109,10 +109,22 @@ openeye api usage
 
 | Endpoint | Status | Credits |
 |----------|--------|---------|
-| `POST /v1/detect` | Live (YOLOv8n, JPEG/PNG under 4 MB) | 1 |
+| `POST /v1/detect` | Live (YOLOv8n by default; `model` picks another YOLO size when listed available) | 1 |
+| `POST /v1/detect` with `prompt` | Open-vocabulary (OWLv2) detection, when listed available | 3 |
 | `POST /v1/describe` | Live (Qwen2.5-VL scene description, optional `prompt`) | 3 |
-| `POST /v1/depth` | Returns `501` — self-hosted only (`openeye serve depth-anything`) | 2 |
-| `GET /v1/models`, `GET /v1/usage` | Live | free |
+| `POST /v1/depth` | Depth Anything V2: stats + PNG depth map, when listed available | 2 |
+| `POST /v1/segment` | SAM 2, box/point prompts or segment-everything, when listed available | 4 |
+| `POST /v1/ocr` | RapidOCR text + line boxes, when listed available | 2 |
+| `POST /v1/embed` | CLIP image and text embeddings, when listed available | 1 per input |
+| `POST /v1/batch` | Live: up to 32 images in one call, per-item results | 20% off per image |
+| `POST /v1/uploads` | Presigned upload for images over 4 MB; answers `503` until uploads are enabled | free |
+| `GET /v1/models`, `GET /v1/usage` | Live (usage broken down per API key and per endpoint) | free |
+
+"When listed available" means `GET /v1/models` shows the model with `"available": true`; until then the endpoint answers `503` and charges nothing.
+
+Images go in as multipart `file` (under 4 MB), JSON `image_base64` (under 4 MB), JSON `image_url` (public URL, up to 20 MB; private addresses are refused), or an `upload_id` from `POST /v1/uploads` (up to 20 MB). Send an `Idempotency-Key` header on any billed call to retry it safely: within 24 hours the first response is replayed and you're charged once.
+
+Typed clients live in this repo (not published yet; install from the path): Python `openeye-client` (`pip install ./sdk/python`, sync + async) and TypeScript `@openeye/client` (`npm install ./sdk/typescript`, ESM, fetch-based).
 
 The hosted API has no WebSocket streaming; for streaming, run `openeye serve`. See the [docs](https://openeye.sh/docs) for details.
 

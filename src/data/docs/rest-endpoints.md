@@ -115,6 +115,7 @@ Differences from the hosted API at https://openeye.sh/v1:
 
 - Auth is `Authorization: Bearer <key>`, or `X-API-Key: <key>` when no Bearer token is sent (same as the hosted API). Any key starting with oe_ is accepted; set OPENEYE_SERVER_API_KEY to accept only that exact key.
 - Credits are counted in memory (detect 1, depth 2, describe 3, from a notional 1,000) and reset on restart. Nothing is charged.
+- The hosted API has more routes than this table: /v1/segment, /v1/ocr, /v1/embed, /v1/batch, /v1/uploads, the `model` and `prompt` options on /v1/detect, and `Idempotency-Key` support. See the Hosted API pages.
 - Uploads up to 20 MB (larger or empty files get 400). Auth and validation errors use FastAPI's `{"detail": "..."}` body; queue-full (503) and inference failures (500) use `{"error": "..."}`.
 
 ### Error Responses

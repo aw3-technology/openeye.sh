@@ -51,7 +51,10 @@ class _Inference:
     def __init__(self):
         self.calls: list[tuple[str, dict]] = []
 
-    async def detect(self, image, confidence=0.25):
+    def ensure_available(self, task):
+        pass
+
+    async def detect(self, image, confidence=0.25, model="yolov8n"):
         self.calls.append(("detect", {"confidence": confidence, "size": image.size}))
         return {"objects": [], "inference_ms": 1.0, "model": "yolov8"}
 

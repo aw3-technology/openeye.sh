@@ -45,7 +45,7 @@ const VALID_DETECT_RESPONSE = {
   credits_used: 1,
 };
 
-// Self-hosted `openeye serve depth-anything` (the hosted /v1/depth returns 501)
+// Self-hosted `openeye serve depth-anything` (the hosted /v1/depth also sends depth_map_width/height and stats)
 const VALID_DEPTH_RESPONSE = {
   model: "depth-anything",
   depth_map: "iVBORw0KGgoAAAANSU...",

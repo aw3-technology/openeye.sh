@@ -29,7 +29,11 @@ const APP_ORIGIN = process.env.CRED_APP_ORIGIN || "https://openeye.sh";
  */
 const DENIED_STATUSES = new Set([400, 402, 404, 409, 422]);
 
-export const CREDIT_COSTS = { detect: 1, depth: 2, describe: 3 } as const;
+/** Credits per call; embed is per input (each image or text). */
+export const CREDIT_COSTS = { detect: 1, detect_grounded: 3, depth: 2, describe: 3, segment: 4, ocr: 2, embed: 1 } as const;
+
+/** /v1/batch charges this fraction less than the same calls made one by one (rounded up). */
+export const BATCH_DISCOUNT = 0.2;
 
 export interface CreditUser {
   id: string;

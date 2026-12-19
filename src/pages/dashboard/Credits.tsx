@@ -78,9 +78,13 @@ export default function Credits() {
   const currentBalance = getTotalBalance(balance.data);
 
   const creditCosts = [
-    { endpoint: "POST /v1/detect", model: "YOLOv8", credits: 1, icon: Eye, status: "Live" },
-    { endpoint: "POST /v1/depth", model: "Depth Anything V2", credits: 2, icon: Box, status: "Self-hosted only (501 on openeye.sh)" },
+    { endpoint: "POST /v1/detect", model: "YOLOv8 / YOLO11", credits: 1, icon: Eye, status: "Live" },
+    { endpoint: "POST /v1/detect + prompt", model: "OWLv2 (open vocabulary)", credits: 3, icon: Eye, status: "When listed in /v1/models" },
+    { endpoint: "POST /v1/depth", model: "Depth Anything V2", credits: 2, icon: Box, status: "When listed in /v1/models" },
     { endpoint: "POST /v1/describe", model: "VLM (Qwen2.5-VL)", credits: 3, icon: ScanSearch, status: "Live" },
+    { endpoint: "POST /v1/segment", model: "SAM 2", credits: 4, icon: Box, status: "When listed in /v1/models" },
+    { endpoint: "POST /v1/ocr", model: "RapidOCR", credits: 2, icon: ScanSearch, status: "When listed in /v1/models" },
+    { endpoint: "POST /v1/embed", model: "CLIP ViT-B/32 (per input)", credits: 1, icon: ScanSearch, status: "When listed in /v1/models" },
   ];
 
   return (

@@ -136,3 +136,68 @@ class RateLimitService:
             "daily_credits": by_day,
             "truncated": truncated,
         }
+
+    async def get_usage_breakdown(self, user_id: str, days: int = 30) -> dict:
+        """Per-endpoint and per-API-key breakdown of a user's calls (all statuses).
+
+        Returns ``endpoints`` {endpoint: {requests, credits, errors}} and
+        ``by_api_key`` [{api_key_id, name, key_prefix, requests, credits,
+        errors, by_endpoint}], over the most recent 5,000 calls.
+        """
+        since = (datetime.now(timezone.utc) - timedelta(days=days)).isoformat()
+        rows_result, keys_result = await asyncio.gather(
+            asyncio.to_thread(
+                lambda: (
+                    self.db.table("api_usage_log")
+                    .select("api_key_id, endpoint, credits_used, status_code")
+                    .eq("user_id", user_id)
+                    .gte("created_at", since)
+                    .order("created_at", desc=True)
+                    .limit(5000)
+                    .execute()
+                )
+            ),
+            asyncio.to_thread(
+                lambda: (
+                    self.db.table("api_keys")
+                    .select("id, name, key_prefix")
+                    .eq("user_id", user_id)
+                    .execute()
+                )
+            ),
+        )
+        keys = {str(k["id"]): k for k in (keys_result.data or [])}
+        endpoints: dict[str, dict[str, int]] = {}
+        per_key: dict[str, dict] = {}
+        for r in rows_result.data or []:
+            ep = r.get("endpoint") or "unknown"
+            ok = 200 <= int(r.get("status_code") or 0) < 300
+            credits = int(r.get("credits_used") or 0)
+            e = endpoints.setdefault(ep, {"requests": 0, "credits": 0, "errors": 0})
+            key_id = r.get("api_key_id")
+            key_id = str(key_id) if key_id is not None else None
+            k = per_key.get(key_id)
+            if k is None:
+                meta = keys.get(key_id or "", {})
+                k = per_key[key_id] = {
+                    "api_key_id": key_id,
+                    "name": meta.get("name"),
+                    "key_prefix": meta.get("key_prefix"),
+                    "requests": 0,
+                    "credits": 0,
+                    "errors": 0,
+                    "by_endpoint": {},
+                }
+            if ok:
+                e["requests"] += 1
+                e["credits"] += credits
+                k["requests"] += 1
+                k["credits"] += credits
+                ke = k["by_endpoint"].setdefault(ep, {"requests": 0, "credits": 0})
+                ke["requests"] += 1
+                ke["credits"] += credits
+            else:
+                e["errors"] += 1
+                k["errors"] += 1
+        by_api_key = sorted(per_key.values(), key=lambda k: -k["credits"])
+        return {"endpoints": endpoints, "by_api_key": by_api_key}

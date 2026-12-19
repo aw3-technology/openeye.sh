@@ -20,6 +20,7 @@ from .routers import (
     device_groups,
     devices,
     heartbeats,
+    internal_infer,
     maintenance,
     ota,
     v1_api,
@@ -106,8 +107,10 @@ def create_fleet_app(
 
     @app.middleware("http")
     async def rate_limit_middleware(request: Request, call_next):
-        # Skip for health checks and v1 API (has its own rate limiter)
-        if request.url.path == "/health" or request.url.path.startswith("/v1"):
+        # Skip for health checks, the v1 API (has its own rate limiter) and
+        # internal inference (token-authenticated; the hosted API rate limits it)
+        path = request.url.path
+        if path == "/health" or path.startswith(("/v1", "/internal/")):
             return await call_next(request)
 
         client_ip = request.client.host if request.client else "unknown"
@@ -163,6 +166,8 @@ def create_fleet_app(
     app.include_router(ota.router, prefix="/ota", tags=["OTA"])
     app.include_router(commands.router, prefix="/commands", tags=["Commands"])
     app.include_router(v1_api.router, prefix="/v1", tags=["Hosted API"])
+    # 404 unless OPENEYE_INTERNAL_TOKEN is set (the hosted API's GPU host).
+    app.include_router(internal_infer.router, prefix="/internal")
 
     @app.exception_handler(psycopg.errors.DataError)
     async def _db_data_error(request: Request, exc: psycopg.errors.DataError):
