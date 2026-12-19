@@ -8,6 +8,7 @@
     "build": "vite build && vite build --ssr src/entry-server.tsx --outDir dist-ssr && node scripts/prerender.mjs",
     "build:dev": "vite build --mode development",
     "lint": "eslint .",
+    "pdf": "node scripts/export-pdf.mjs",
     "preview": "vite preview",
     "test": "vitest run",
     "test:watch": "vitest",

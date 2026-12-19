@@ -61,7 +61,7 @@ const pages = [
   { path: "/privacy", priority: "0.3", changefreq: "yearly" },
 ];
 // Prerendered for crawlers/unfurlers but kept out of the sitemap.
-const unlisted = ["/login", "/reset-password", "/presentation", "/hackathon"];
+const unlisted = ["/login", "/reset-password", "/presentation", "/pitch-deck", "/business-plan", "/hackathon"];
 
 function page(url) {
   const { html, head } = render(url);
