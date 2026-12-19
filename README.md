@@ -17,9 +17,10 @@ The OpenEye CLI (`openeye-sh`) is an open-source computer vision CLI that runs Y
 
 ## Features
 
-- **Object Detection** — YOLOv8, YOLO26 (currently ships YOLO11n weights), Grounding DINO, RF-DETR, and custom adapters
+- **Object Detection** — YOLOv8, YOLO26, Grounding DINO, RF-DETR, and custom adapters
 - **Depth Estimation** — Monocular depth via Depth Anything V2
-- **Segmentation** — SAM2 segment anything
+- **Segmentation** — SAM2 segment anything; Grounded SAM 2 for text-prompted masks
+- **Pose, OCR, faces, classification, embeddings** — YOLO26 pose and classify, RapidOCR, YuNet face detection with blurring, CLIP embeddings with zero-shot labels
 - **Scene Understanding** — Spatial relationships, scene graphs, natural language queries
 - **VLM Reasoning** — Vision-language model integration (Nebius, OpenRouter)
 - **Agentic Loop** — Continuous perception → reasoning → planning pipeline

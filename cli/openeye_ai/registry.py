@@ -26,6 +26,12 @@ _ADAPTER_MAP: dict[str, str] = {
     "onnx_generic": "openeye_ai.adapters.onnx_runtime",
     "yolov8:tensorrt": "openeye_ai.adapters.tensorrt_runtime",
     "tensorrt_generic": "openeye_ai.adapters.tensorrt_runtime",
+    "yolo_pose": "openeye_ai.adapters.yolo_pose",
+    "yolo_cls": "openeye_ai.adapters.yolo_cls",
+    "rapidocr": "openeye_ai.adapters.rapid_ocr",
+    "yunet": "openeye_ai.adapters.yunet",
+    "clip": "openeye_ai.adapters.clip",
+    "grounded_sam2": "openeye_ai.adapters.grounded_sam2",
 }
 
 
