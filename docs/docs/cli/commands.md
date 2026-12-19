@@ -33,10 +33,58 @@ Registered models: `yolov8`, `depth-anything`, `grounding-dino`, `yolo26`, `sam2
 - `--variant <name>` — Pull a specific variant
 - `--quantized` — Shortcut for `--variant quantized`
 - `--force` — Re-download even if already present
+- `--as <name>` / `--task <task>` — Name and task for imported weights (below)
+- `--offline` — Never touch the network (same as `OPENEYE_OFFLINE=1`)
+
+**Bring your own weights.** Pass a local file or a Hugging Face reference instead of a
+registry name. The file is copied into the models directory, its sha256 recorded, and the
+model registered in the user catalog (`custom_models.yaml` in the OpenEye home), which is
+merged with the built-in registry, so `list`, `run`, `models info` and `remove` work on it.
+
+```bash
+openeye pull ./best.pt --as my-detector                  # Ultralytics: task + classes auto-detected
+openeye pull ./model.onnx --as x --task detection        # YOLO-style ONNX head (or --task classification)
+openeye pull hf:org/repo:weights.onnx --as x --task detection   # hf:org/repo[@revision][:file]
+```
+
+**Quantized variants (ONNX models).** `--variant int8` (dynamic int8, best on CPU) or
+`--variant fp16` (GPU/CoreML) builds the variant locally from the base ONNX weights and
+caches it next to them in `.variant-<name>/` with a `variant.json` (method, sha256). Needs
+`openeye-sh[quantize]`. `openeye run x img.jpg --variant int8` also builds it on demand.
+
+**Integrity.** Every built-in Hugging Face weight has a sha256 in `models.yaml`; a pull
+whose file doesn't match is not marked as pulled and tells you to retry with `--force`.
+
+### `openeye models info <model>`
+
+License, task, input size, classes (count + sample), weights size and sha256, required
+extra (and whether it is installed), hardware support plus hints for this machine,
+recorded benchmarks, variants, and whether/where it is installed. `--json` for scripts.
+
+```bash
+openeye models info yolov8
+openeye models info my-detector --json
+```
+
+`openeye models list|pull|remove` are aliases of the top-level commands.
+
+### `openeye pack <models...> -o bundle.tar` / `openeye unpack bundle.tar`
+
+Air-gapped installs. `pack` writes downloaded models (variants included unless
+`--no-variants`; `.tar.gz` to compress) with a manifest of every file's sha256 and the
+registry entries. `unpack` checks every file before installing anything, rejects absolute,
+`..` and Windows drive/backslash paths, registers imported models, never uses the network,
+and refuses to overwrite installed models without `--force`.
+
+```bash
+openeye pack yolov8 my-detector -o bundle.tar      # connected machine
+openeye --offline unpack bundle.tar                # target machine
+```
 
 ### `openeye remove <model>`
 
-Delete downloaded model weights from `~/.openeye/models/`.
+Delete downloaded model weights from `~/.openeye/models/`. Imported models are also removed
+from the user catalog.
 
 ```bash
 openeye remove yolov8
@@ -83,7 +131,8 @@ openeye run yolov8 photo.jpg --variant quantized
 - `--output, -o <path>` — Write JSON results to a file instead of stdout
 - `--pretty` — Indent the JSON and print a human-readable, colored summary to stderr (JSON still goes to stdout)
 - `--visualize` — Save an annotated image with bounding boxes or depth map
-- `--backend, -b <onnx|tensorrt>` — Use a specific runtime backend (selects the variant with that name; it must exist in the registry and be pulled)
+- `--backend, -b <onnx|tensorrt|coreml>` — Use a specific runtime backend (selects the variant with that name; it must exist in the registry and be pulled). `coreml` (macOS only) runs ONNX models on ONNX Runtime's CoreML provider, and exports Ultralytics models once to a cached `.mlpackage` (needs `openeye-sh[coreml]`); torch models should use `--device mps` instead
+- `--device <auto|cpu|cuda|cuda:N|mps>` — Compute device (also `OPENEYE_DEVICE`). Auto picks CUDA, then Apple MPS, then CPU; Grounding DINO and SmolVLA skip MPS unless asked. ONNX models use the CUDA provider, or DirectML on Windows with `openeye-sh[onnx-directml]`; CoreML only when requested
 - `--variant <name>` — Use a specific model variant
 - `--confidence, -c <float>` — Minimum confidence threshold (0.0–1.0)
 

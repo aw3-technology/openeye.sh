@@ -131,7 +131,14 @@ def _read_manifest(tar: tarfile.TarFile) -> dict[str, Any]:
 
 def _safe_rel(arc: str, name: str) -> PurePosixPath:
     p = PurePosixPath(arc)
-    if p.is_absolute() or ".." in p.parts or len(p.parts) < 3:
+    # Reject absolute, parent-relative and Windows-style (drive, backslash) paths
+    # so a bundle can't write outside the model dir on any OS.
+    if (
+        p.is_absolute()
+        or ".." in p.parts
+        or len(p.parts) < 3
+        or any("\\" in part or ":" in part for part in p.parts)
+    ):
         raise BundleError(f"Unsafe path in bundle: {arc}")
     if p.parts[0] != "models" or p.parts[1] != name:
         raise BundleError(f"File {arc} is outside models/{name}/")

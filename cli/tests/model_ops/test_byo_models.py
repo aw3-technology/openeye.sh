@@ -269,6 +269,7 @@ def test_real_ultralytics_checkpoint_import(tmp_path):
     env = dict(
         os.environ,
         HOME=str(tmp_path),
+        USERPROFILE=str(tmp_path),  # Path.home() on Windows
         YOLO_CONFIG_DIR=str(tmp_path / "yolo"),
         YOLO_OFFLINE="true",
         OPENEYE_OFFLINE="1",

@@ -20,7 +20,7 @@ pipx install "openeye-sh[mcp]"         # MCP server (openeye-mcp)
 pipx install "openeye-sh[all]"         # YOLO + depth + grounding + VLM + camera
 ```
 
-Other extras: `sam`, `rfdetr`, `smolvla`, `onnx`, `onnx-gpu`, `tensorrt`, `quantize`, `coreml`, `vlm`, `cloud`. Requires Python 3.12+. Quote the brackets in zsh/fish.
+Other extras: `sam`, `rfdetr`, `smolvla`, `onnx`, `onnx-gpu`, `tensorrt`, `onnx-directml` (Windows), `quantize`, `coreml` (macOS), `vlm`, `cloud`. Requires Python 3.12+. Quote the brackets in zsh/fish.
 
 ## Quick Start
 
@@ -74,7 +74,8 @@ Pulls verify the sha256 recorded in `models.yaml` (all Hugging Face weights have
 package-managed weights don't) and refuse to mark a mismatched download as pulled. With
 `OPENEYE_OFFLINE=1` or `--offline`, `pull`, `hf:` imports and `update-registry` fail with a clear
 message instead of touching the network, and the Hugging Face / transformers / Ultralytics offline
-switches are set. Grounding DINO and SmolVLA skip MPS in auto mode (not validated there); `--device
+switches are set. MPS and CoreML are macOS-only and skipped elsewhere; on Windows, ONNX models use DirectML
+automatically when `onnx-directml` is installed. Grounding DINO and SmolVLA skip MPS in auto mode (not validated there); `--device
 mps` forces it.
 
 ## Hosted API

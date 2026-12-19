@@ -211,7 +211,16 @@ def test_unpack_detects_tampering(oe_home, monkeypatch, tmp_path):
     assert not (target / "models" / "yolov8").exists()
 
 
-def test_unpack_rejects_path_traversal(oe_home, tmp_path):
+@pytest.mark.parametrize(
+    "evil",
+    [
+        "models/x/../../escape.txt",
+        "/models/x/abs.txt",
+        "models/x/C:\\Windows\\evil.dll",
+        "models/x/..\\..\\evil.txt",
+    ],
+)
+def test_unpack_rejects_path_traversal(oe_home, tmp_path, evil):
     manifest = {
         "format": "openeye-bundle",
         "version": 1,
@@ -219,9 +228,7 @@ def test_unpack_rejects_path_traversal(oe_home, tmp_path):
             "x": {
                 "catalog": "user",
                 "entry": {},
-                "files": [
-                    {"path": "models/x/../../escape.txt", "sha256": "0" * 64, "size": 1}
-                ],
+                "files": [{"path": evil, "sha256": "0" * 64, "size": 1}],
             }
         },
     }

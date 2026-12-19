@@ -83,6 +83,19 @@ _OUTRO = r"""
 | `OPENEYE_DEVICE` | Inference device: auto (cuda > mps > cpu), cpu, cuda, cuda:N, mps |
 | `OPENEYE_OFFLINE` | `1` = never use the network for models (same as `openeye --offline`) |
 
+## Your own models, devices, offline
+
+```bash
+openeye pull ./best.pt --as my-detector            # import Ultralytics weights (task auto-detected)
+openeye pull ./model.onnx --as x --task detection  # or hf:org/repo[:file]
+openeye pull x --variant int8                      # int8/fp16 of an ONNX model, built locally
+openeye run x photo.jpg --device mps               # auto: cuda > mps > cpu
+openeye run x photo.jpg --backend coreml           # macOS: CoreML (ONNX provider or .mlpackage)
+openeye models info x --json                       # license, classes, size, sha256, hardware hints
+openeye pack yolov8 x -o bundle.tar                # air-gapped bundle with sha256 manifest
+openeye --offline unpack bundle.tar                # verify + install, no network
+```
+
 ## Piping & composition
 ```bash
 # pipe image bytes

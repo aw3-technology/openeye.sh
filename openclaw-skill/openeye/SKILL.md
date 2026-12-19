@@ -60,6 +60,12 @@ openeye pull yolov8 --quantized           # INT8 ONNX variant
 openeye pull grounding-dino               # open-vocabulary detection
 openeye remove yolov8                     # delete weights (ask the user first)
 openeye update-registry                   # refresh model catalog
+openeye pull ./best.pt --as my-detector   # import your own Ultralytics .pt (task auto-detected)
+openeye pull ./model.onnx --as x --task detection   # or hf:org/repo:file.onnx
+openeye pull x --variant int8             # int8/fp16 copy of an ONNX model, built locally
+openeye models info yolov8 --json         # license, classes, size, hardware hints, install state
+openeye run yolov8 photo.jpg --device mps # auto: cuda > mps > cpu; --backend coreml on macOS
+openeye pack yolov8 -o bundle.tar         # air-gapped install: `openeye --offline unpack bundle.tar`
 ```
 
 Model keys: `yolov8`, `yolo26`, `rfdetr`, `grounding-dino`, `depth-anything`, `sam2`, `smolvla`.

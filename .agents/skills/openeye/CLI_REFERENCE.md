@@ -14,12 +14,15 @@ Notation: `ARG` required, `ARG?` optional, `--opt=default`.
 | Command | Arguments / options | Purpose |
 |---|---|---|
 | `openeye list` | `--json` | Available and downloaded models |
-| `openeye pull` | `MODEL?` `--all` `--variant` `--quantized` `--force` | Download weights to `~/.openeye/models/` (interactive picker if no model) |
-| `openeye remove` | `MODEL` | Delete downloaded weights |
+| `openeye pull` | `MODEL?` `--all` `--variant` `--quantized` `--force` `--as` `--task` `--offline` | Download weights to `~/.openeye/models/` (interactive picker if no model). `MODEL` may be `./best.pt` / `./model.onnx` / `hf:org/repo[:file]` with `--as NAME` to import your own weights; `--variant int8\|fp16` builds a quantized copy of an ONNX model locally |
+| `openeye models info` | `MODEL` `--json` | License, task, input size, classes, size, sha256, required extra, hardware hints, benchmarks, variants, install path |
+| `openeye pack` | `MODELS...` `-o/--output` `--no-variants` | Bundle downloaded models + sha256 manifest into a .tar/.tar.gz |
+| `openeye unpack` | `BUNDLE` `--force` | Verify every file's sha256, then install (no network) |
+| `openeye remove` | `MODEL` | Delete downloaded weights (imported models are also unregistered) |
 | `openeye add-model` | `KEY` `--name` `--task` `--adapter` `--hf-repo` `--filename` `--size-mb` `--description` | Add a registry entry |
 | `openeye register-adapter` | `KEY ADAPTER_PATH` `--name` `--task` `--description` | Register a custom adapter file and add it to the registry |
 | `openeye update-registry` | | Merge the remote registry |
-| `openeye run` | `MODEL IMAGE?` `-p/--prompt` `--pretty` `-o/--output` `--visualize` `-b/--backend` `--variant` `-c/--confidence` | Inference on an image or a directory → PredictionResult JSON |
+| `openeye run` | `MODEL IMAGE?` `-p/--prompt` `--pretty` `-o/--output` `--visualize` `-b/--backend` (`onnx`, `tensorrt`, `coreml`) `--variant` `-c/--confidence` `--device` (auto/cpu/cuda/mps; env `OPENEYE_DEVICE`) | Inference on an image or a directory → PredictionResult JSON |
 | `openeye bench` | `MODEL` `--variant` `--warmup=3` `--runs=10` `--width=640` `--height=480` | Latency benchmark |
 | `openeye serve` | `MODEL` `--host=0.0.0.0` `--port=8000` `--demo` `--vlm-model` `--cortex-llm` | Local FastAPI server (REST, `/v1`, WebSockets, browser dashboard at `/`) |
 | `openeye watch` | `-m/--models=yolov8` `-c/--camera=0` `-v/--video` `-s/--safety` `--danger-m=0.5` `--caution-m=1.5` `--demo` | Live camera/video feed in the terminal (needs `[camera]`) |
@@ -31,6 +34,7 @@ Notation: `ARG` required, `ARG?` optional, `--opt=default`.
 | `openeye server-config-set` | `KEY VALUE` `-s/--server` | Update a runtime config value |
 | `openeye docs` | `-j/--json` | Full CLI reference for agents and humans |
 | `openeye --version` / `-v` | | Version |
+| `openeye --offline ...` | | Never use the network for models (same as `OPENEYE_OFFLINE=1`) |
 
 `--server` defaults to `OPENEYE_SERVER_URL` (`http://localhost:8000`).
 
@@ -140,6 +144,9 @@ pipx install "openeye-sh[rfdetr]"       # RF-DETR
 pipx install "openeye-sh[smolvla]"      # SmolVLA (lerobot)
 pipx install "openeye-sh[onnx]"         # ONNX Runtime   ([onnx-gpu] for GPU)
 pipx install "openeye-sh[tensorrt]"     # TensorRT
+pipx install "openeye-sh[onnx-directml]" # ONNX on Windows GPUs (DirectML)
+pipx install "openeye-sh[quantize]"     # build int8/fp16 variants of ONNX models
+pipx install "openeye-sh[coreml]"       # macOS: --backend coreml for YOLO models
 pipx install "openeye-sh[camera]"       # OpenCV for watch/live camera
 pipx install "openeye-sh[vlm]"          # OpenAI-compatible VLM client
 pipx install "openeye-sh[cloud]"        # S3 / GCS

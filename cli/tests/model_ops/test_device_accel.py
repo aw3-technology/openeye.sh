@@ -116,6 +116,10 @@ def test_onnx_providers(monkeypatch, clean_env):
     clean_env["OPENEYE_DEVICE"] = "mps"
     assert onnx_providers()[0] == "CoreMLExecutionProvider"
 
+    clean_env.pop("OPENEYE_DEVICE")
+    _fake_ort(monkeypatch, ["DmlExecutionProvider", "CPUExecutionProvider"])
+    assert onnx_providers() == ["DmlExecutionProvider", "CPUExecutionProvider"]
+
     _fake_ort(monkeypatch, ["CPUExecutionProvider"])
     with pytest.raises(DeviceError, match="CoreML"):
         onnx_providers("coreml")

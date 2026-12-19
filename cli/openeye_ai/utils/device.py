@@ -101,7 +101,8 @@ def onnx_providers(backend: str | None = None) -> list[str]:
     - backend ``coreml`` (or device ``mps``): CoreMLExecutionProvider, then CPU.
     - backend ``tensorrt``: TensorRT, CUDA, CPU.
     - device ``cpu``: CPU only.
-    - device ``cuda``/auto: CUDA when the installed onnxruntime has it, then CPU.
+    - device ``cuda``/auto: CUDA when the installed onnxruntime has it, then
+      DirectML (Windows, ``onnxruntime-directml``) in auto mode, then CPU.
 
     Auto never picks CoreML: its first-run compile is slow and not every
     graph converts, so it stays opt-in.
@@ -135,7 +136,8 @@ def onnx_providers(backend: str | None = None) -> list[str]:
             )
         wanted = ["CUDAExecutionProvider"]
     else:
-        wanted = ["CUDAExecutionProvider"]
+        # DmlExecutionProvider only exists in the Windows onnxruntime-directml build.
+        wanted = ["CUDAExecutionProvider", "DmlExecutionProvider"]
     return [p for p in wanted if p in available] + ["CPUExecutionProvider"]
 
 
