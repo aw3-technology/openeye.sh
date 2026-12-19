@@ -75,6 +75,23 @@ openeye run depth-anything scene.png
 openeye run grounding-dino image.jpg --prompt "red cup"
 openeye run yolov8 photo.jpg --visualize
 openeye run yolov8 photo.jpg --variant quantized
+
+# Video, batches, remote and inline input
+openeye run yolov8 clip.mp4 --stride 5 --start 10 --end 30 -f jsonl
+openeye run yolov8 clip.mp4 --visualize            # writes clip_annotated.mp4
+openeye run yolov8 'photos/**/*.jpg' -o out.jsonl --resume
+openeye run yolov8 https://example.com/street.jpg
+openeye run yolov8 "data:image/png;base64,iVBORw0..."
+
+# Export formats
+openeye run yolov8 ./images/ -f coco -o dataset.json
+openeye run yolov8 ./images/ -f yolo -o labels/     # one .txt per image + classes.txt
+
+# Model chains, tiling and filters
+openeye run grounding-dino+sam2 img.jpg --prompt "red mug"   # a SAM2 mask per box
+openeye run yolov8+depth-anything img.jpg                    # depth_median per box
+openeye run yolov8 aerial.jpg --tile 640 --overlap 0.2
+openeye run yolov8 photo.jpg --classes person,car --iou 0.5 --max-det 20 --min-area 400
 ```
 
 **Options:**
@@ -86,6 +103,15 @@ openeye run yolov8 photo.jpg --variant quantized
 - `--backend, -b <onnx|tensorrt>` — Use a specific runtime backend (selects the variant with that name; it must exist in the registry and be pulled)
 - `--variant <name>` — Use a specific model variant
 - `--confidence, -c <float>` — Minimum confidence threshold (0.0–1.0)
+- `--format, -f <fmt>` — `json` (default; an object for one image, a list otherwise), `jsonl`, `csv` (one row per detection), `coco`, `geojson` (box polygons in image pixel coordinates), `yolo` or `voc` (one label file per image/frame in the `--output` directory)
+- `--resume` — With `--output file.jsonl`: skip images (or video frames) already in the file and append the rest
+- `--stride <n>`, `--start <s>`, `--end <s>` — Video input: run on every Nth frame within a time window. Each record gets `frame: {index, timestamp_s}`. Needs OpenCV (`openeye-sh[camera]`)
+- `--tile <px>`, `--overlap <ratio>` — Sliced inference for large images (detection models): run per tile plus once on the full image, then merge with NMS (`--iou`, default 0.5)
+- `--classes a,b` / `--iou <t>` / `--max-det <n>` / `--min-area <px>` — Post-processing filters (label allow-list, class-aware NMS, top-N, minimum box/mask area; `--min-area` below 1 is a fraction of the image area). Adapters whose `predict()` accepts `classes`, `iou`, `max_det` or `conf` also get the values directly
+
+**Input forms:** a file (image or video by extension), a directory, a quoted glob (`'photos/*.jpg'`, `**` recurses), an `http(s)://` URL, a `data:` URI or `base64:<payload>`, or `-` for stdin. Visualizations for remote/inline input are written to the current directory.
+
+**Model chains:** `<detector>+<stage>[+<stage>]`. The first model must be a detector (yolov8, yolo26, rfdetr, grounding-dino); stages are `sam2` (each box becomes a SAM2 box prompt, giving `segmentation_masks` with `objects[i].mask_index`) and `depth-anything` (adds `depth_median`, relative 0–1 where higher is closer, to each object). Filters run before the stages, so `--classes` limits what gets segmented. Every model in the chain must be pulled.
 
 ### `openeye bench <model>`
 

@@ -90,6 +90,12 @@ openeye run yolov8 photo.jpg | openeye run depth-anything -
 # save JSON to a file / save an annotated image next to the input
 openeye run yolov8 photo.jpg --output result.json
 openeye run yolov8 photo.jpg --visualize
+# video / batches / URLs, export formats, chains, tiling
+openeye run yolov8 clip.mp4 --stride 5 -f jsonl
+openeye run yolov8 'photos/*.jpg' -o out.jsonl --resume
+openeye run yolov8 ./images/ -f coco -o dataset.json   # jsonl csv geojson yolo voc
+openeye run grounding-dino+sam2 img.jpg -p "red mug"
+openeye run yolov8 aerial.jpg --tile 640 --overlap 0.2
 ```
 
 ## MCP server (for AI tool integration)

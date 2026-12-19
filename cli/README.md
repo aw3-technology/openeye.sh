@@ -34,6 +34,15 @@ openeye pull yolov8
 # Run inference on an image
 openeye run yolov8 image.jpg
 
+# Video, globs, URLs; export formats; chains; tiling; filters
+openeye run yolov8 clip.mp4 --stride 5 --visualize        # per-frame JSON + clip_annotated.mp4
+openeye run yolov8 'photos/*.jpg' -o out.jsonl --resume    # JSONL, skips images already done
+openeye run yolov8 ./images/ -f coco -o dataset.json       # also: jsonl, csv, geojson, yolo, voc
+openeye run grounding-dino+sam2 img.jpg -p "red mug"       # SAM2 mask per detected box
+openeye run yolov8+depth-anything img.jpg                  # median depth per detection
+openeye run yolov8 aerial.jpg --tile 640 --overlap 0.2     # sliced inference + NMS merge
+openeye run yolov8 img.jpg --classes person,car --max-det 10 --min-area 400
+
 # Start the API server
 openeye serve yolov8
 
