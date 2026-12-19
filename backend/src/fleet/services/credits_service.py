@@ -47,8 +47,12 @@ DEFAULT_APP_ORIGIN = "https://openeye.sh"
 # Credit costs per endpoint
 CREDIT_COSTS = {
     "detect": 1,
+    "detect_grounded": 3,
     "depth": 2,
     "describe": 3,
+    "segment": 4,
+    "ocr": 2,
+    "embed": 1,  # per input (each image or text)
     "stream_frame": 1,
 }
 

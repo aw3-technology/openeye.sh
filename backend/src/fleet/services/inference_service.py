@@ -1,95 +1,301 @@
 """Stateless inference service with lazy-loaded model singletons.
 
-Provides detect(), depth(), and describe() methods for the hosted API.
-Models are loaded on first use and cached in module-level singletons.
+Backs the self-hosted /v1 endpoints (routers/v1_api.py) and the internal
+GPU-host endpoint the hosted API forwards heavy tasks to
+(routers/internal_infer.py). Result shapes match the hosted API contract.
+
+Models load on first use and are cached per process. Tasks whose packages
+aren't installed raise ``ModelUnavailable`` (answered as 503, never charged);
+the heavy optional packages live in the ``gpu`` extra:
+``uv sync --extra gpu`` (transformers for OWLv2 / Depth Anything V2 / CLIP,
+rapidocr-onnxruntime for OCR). Ultralytics (YOLO, SAM 2) is a base dependency.
 """
 
+from __future__ import annotations
+
 import base64
+import importlib.util
 import io
 import logging
 import threading
 import time
-from typing import Any
+from typing import Any, Callable, Optional
 
 import numpy as np
 from PIL import Image
 
+from ..inference_options import DETECTION_ALIASES, DETECTION_MODELS
+
 logger = logging.getLogger(__name__)
 
-# Lazy model singletons
-_yolo_model = None
-_depth_model = None
-_yolo_lock = threading.Lock()
-_depth_lock = threading.Lock()
+GROUNDED_MODEL = "owlv2"
+OWLV2_WEIGHTS = "google/owlv2-base-patch16-ensemble"
+DEPTH_MODEL = "depth-anything-v2"
+DEPTH_WEIGHTS = "depth-anything/Depth-Anything-V2-Small-hf"
+SAM_MODEL = "sam2"
+SAM_WEIGHTS = "sam2.1_t.pt"
+OCR_MODEL = "rapidocr"
+EMBED_MODEL = "clip-vit-b-32"
+CLIP_WEIGHTS = "openai/clip-vit-base-patch32"
+EMBED_DIMENSIONS = 512
+MAX_AUTO_MASKS = 64
+# Depth maps and masks keep the image's aspect ratio but cap the longest side,
+# so responses stay under the hosted API's 4.5 MB limit.
+MAX_PNG_SIDE = 1024
+DEPTH_ENCODING = (
+    "8-bit grayscale, brighter = closer (relative inverse depth, min-max normalized)"
+)
+
+# Python packages each task needs; checked before charging.
+_REQUIREMENTS: dict[str, tuple[str, ...]] = {
+    "detect": ("ultralytics",),
+    "grounded_detect": ("transformers", "torch"),
+    "depth": ("transformers", "torch"),
+    "segment": ("ultralytics",),
+    "ocr": ("rapidocr_onnxruntime",),
+    "embed": ("transformers", "torch"),
+    "describe": ("openai",),
+}
 
 
-def _get_yolo():
-    """Lazy-load YOLOv8 model (thread-safe)."""
-    global _yolo_model
-    if _yolo_model is None:
-        with _yolo_lock:
-            if _yolo_model is None:
-                from ultralytics import YOLO
+class ModelUnavailable(RuntimeError):
+    """The model for a task can't run here (package or weights missing). -> 503"""
 
-                logger.info("Loading YOLOv8 model...")
-                _yolo_model = YOLO("yolov8n.pt")
-                logger.info("YOLOv8 model loaded")
-    return _yolo_model
+
+def missing_packages(task: str) -> list[str]:
+    return [p for p in _REQUIREMENTS.get(task, ()) if importlib.util.find_spec(p) is None]
+
+
+def ensure_available(task: str) -> None:
+    """Raise ModelUnavailable when ``task``'s packages aren't installed."""
+    missing = missing_packages(task)
+    if missing:
+        raise ModelUnavailable(
+            f"{task} isn't available on this server: install {', '.join(missing)} "
+            "(uv sync --extra gpu in backend/)"
+        )
+
+
+# ── Lazy model cache ──────────────────────────────────────────
+
+_models: dict[str, Any] = {}
+_models_lock = threading.Lock()
+
+
+def _cached(key: str, load: Callable[[], Any]) -> Any:
+    """Load ``key`` once per process; load errors become ModelUnavailable."""
+    model = _models.get(key)
+    if model is not None:
+        return model
+    with _models_lock:
+        model = _models.get(key)
+        if model is None:
+            logger.info("Loading %s ...", key)
+            try:
+                model = load()
+            except ModelUnavailable:
+                raise
+            except Exception as exc:
+                logger.exception("Loading %s failed", key)
+                raise ModelUnavailable(f"Model {key} couldn't be loaded: {exc}")
+            _models[key] = model
+            logger.info("%s loaded", key)
+    return model
+
+
+def _get_yolo(model_id: str):
+    weights = DETECTION_ALIASES.get(model_id, model_id)
+    if weights not in DETECTION_MODELS:
+        raise ValueError(f"Unknown detection model {model_id}")
+
+    def load():
+        from ultralytics import YOLO
+
+        return YOLO(f"{weights}.pt")
+
+    return _cached(f"yolo:{weights}", load)
+
+
+def _get_owlv2():
+    def load():
+        from transformers import Owlv2ForObjectDetection, Owlv2Processor
+
+        return {
+            "processor": Owlv2Processor.from_pretrained(OWLV2_WEIGHTS),
+            "model": Owlv2ForObjectDetection.from_pretrained(OWLV2_WEIGHTS).eval(),
+        }
+
+    return _cached("owlv2", load)
 
 
 def _get_depth():
-    """Lazy-load Depth Anything V2 model (thread-safe)."""
-    global _depth_model
-    if _depth_model is None:
-        with _depth_lock:
-            if _depth_model is None:
-                import torch
-                from torchvision.transforms import Compose, Normalize, Resize, ToTensor
+    def load():
+        from transformers import pipeline
 
-                logger.info("Loading Depth Anything V2 model...")
-                _depth_model = {
-                    "transform": Compose(
-                        [
-                            Resize((518, 518)),
-                            ToTensor(),
-                            Normalize(
-                                mean=[0.485, 0.456, 0.406], std=[0.229, 0.224, 0.225]
-                            ),
-                        ]
-                    ),
-                    "device": "cuda" if torch.cuda.is_available() else "cpu",
-                }
-                # Attempt to load the actual model; fall back to a simple depth estimation
-                try:
-                    model = torch.hub.load(
-                        "huggingface/pytorch-image-models",
-                        "depth_anything_v2_vits",
-                        pretrained=True,
-                    )
-                    model.eval()
-                    _depth_model["model"] = model
-                except Exception:
-                    logger.warning(
-                        "Depth Anything V2 not available; using gradient fallback"
-                    )
-                    _depth_model["model"] = None
-                logger.info("Depth model loaded")
-    return _depth_model
+        return pipeline("depth-estimation", model=DEPTH_WEIGHTS)
+
+    return _cached("depth-anything-v2", load)
+
+
+def _get_sam():
+    def load():
+        from ultralytics import SAM
+
+        return SAM(SAM_WEIGHTS)
+
+    return _cached("sam2", load)
+
+
+def _get_ocr():
+    def load():
+        from rapidocr_onnxruntime import RapidOCR
+
+        return RapidOCR()
+
+    return _cached("rapidocr", load)
+
+
+def _get_clip():
+    def load():
+        from transformers import CLIPModel, CLIPProcessor
+
+        return {
+            "processor": CLIPProcessor.from_pretrained(CLIP_WEIGHTS),
+            "model": CLIPModel.from_pretrained(CLIP_WEIGHTS).eval(),
+        }
+
+    return _cached("clip", load)
+
+
+# ── Helpers ───────────────────────────────────────────────────
+
+
+def _r4(v: float) -> float:
+    return round(float(v), 4)
+
+
+def _ms(start: float) -> float:
+    return round((time.perf_counter() - start) * 1000, 2)
+
+
+def _image_info(image: Image.Image) -> dict[str, int]:
+    return {"width": image.width, "height": image.height}
+
+
+def _norm_bbox(x1: float, y1: float, x2: float, y2: float, w: int, h: int) -> dict:
+    x1, x2 = max(0.0, min(float(x1), w)), max(0.0, min(float(x2), w))
+    y1, y2 = max(0.0, min(float(y1), h)), max(0.0, min(float(y2), h))
+    return {
+        "x": _r4(x1 / w),
+        "y": _r4(y1 / h),
+        "w": _r4((x2 - x1) / w),
+        "h": _r4((y2 - y1) / h),
+    }
+
+
+def png_size(width: int, height: int) -> tuple[int, int]:
+    """(width, height) scaled so the longest side is at most MAX_PNG_SIDE."""
+    scale = min(1.0, MAX_PNG_SIDE / max(width, height))
+    return max(1, round(width * scale)), max(1, round(height * scale))
+
+
+def _png_b64(array: np.ndarray, resample=Image.BILINEAR) -> str:
+    """Base64 PNG of an 8-bit array, downscaled to png_size when larger."""
+    img = Image.fromarray(array)
+    target = png_size(*img.size)
+    if target != img.size:
+        img = img.resize(target, resample)
+    buf = io.BytesIO()
+    img.save(buf, format="PNG")
+    return base64.b64encode(buf.getvalue()).decode()
+
+
+def encode_mask(mask: np.ndarray, size: tuple[int, int]) -> Optional[dict]:
+    """A boolean mask -> contract mask entry (without score); None when empty.
+
+    ``size`` is the image's (width, height); masks of another size are resized.
+    """
+    m = np.asarray(mask).astype(bool)
+    if m.shape[::-1] != size:
+        m = np.asarray(
+            Image.fromarray(m.astype(np.uint8) * 255).resize(size, Image.NEAREST)
+        ) > 127
+    ys, xs = np.nonzero(m)
+    if len(xs) == 0:
+        return None
+    w, h = size
+    return {
+        "bbox": _norm_bbox(xs.min(), ys.min(), xs.max() + 1, ys.max() + 1, w, h),
+        "area": _r4(m.mean()),
+        "mask": _png_b64(m.astype(np.uint8) * 255, Image.NEAREST),
+    }
+
+
+def depth_result(raw: np.ndarray, image: Image.Image, start: float) -> dict[str, Any]:
+    """Contract depth result from the model's raw (relative inverse) depth.
+
+    ``raw`` is resized to the image size; Depth Anything predicts larger
+    values for closer points, so min-max normalization makes closer brighter.
+    """
+    raw = np.asarray(raw, dtype=np.float32).squeeze()
+    if raw.shape != (image.height, image.width):
+        raw = np.asarray(
+            Image.fromarray(raw).resize(image.size, Image.BILINEAR),
+            dtype=np.float32,
+        )
+    lo, hi = float(raw.min()), float(raw.max())
+    norm = ((raw - lo) / (hi - lo + 1e-8) * 255).clip(0, 255).astype(np.uint8)
+    p5, median, p95 = np.percentile(raw, [5, 50, 95])
+    return {
+        "model": DEPTH_MODEL,
+        "depth_map": _png_b64(norm),
+        "depth_map_format": "png",
+        "depth_map_width": png_size(image.width, image.height)[0],
+        "depth_map_height": png_size(image.width, image.height)[1],
+        "encoding": DEPTH_ENCODING,
+        "stats": {
+            "min": _r4(lo),
+            "max": _r4(hi),
+            "mean": _r4(raw.mean()),
+            "median": _r4(median),
+            "p5": _r4(p5),
+            "p95": _r4(p95),
+        },
+        "image": _image_info(image),
+        "width": image.width,
+        "height": image.height,
+        "inference_ms": _ms(start),
+    }
+
+
+def _to_numpy(t: Any) -> np.ndarray:
+    if hasattr(t, "detach"):
+        t = t.detach().cpu().numpy()
+    return np.asarray(t)
+
+
+# ── Service ───────────────────────────────────────────────────
 
 
 class InferenceService:
     """Run inference for hosted API endpoints."""
 
+    @staticmethod
+    def ensure_available(task: str) -> None:
+        ensure_available(task)
+
     async def detect(
         self,
         image: Image.Image,
         confidence: float = 0.25,
+        model: str = "yolov8n",
     ) -> dict[str, Any]:
-        """Run YOLOv8 object detection. Returns objects list + timing."""
+        """YOLO object detection. ``model`` is a catalog id (yolov8 = yolov8n)."""
+        ensure_available("detect")
+        yolo = _get_yolo(model)
         start = time.perf_counter()
-        model = _get_yolo()
-        results = model(image, conf=confidence, verbose=False)
-        elapsed_ms = (time.perf_counter() - start) * 1000
+        results = yolo(image, conf=confidence, verbose=False)
+        elapsed = _ms(start)
 
         objects = []
         for result in results:
@@ -98,72 +304,214 @@ class InferenceService:
                 objects.append(
                     {
                         "label": result.names[int(box.cls[0])],
-                        "confidence": round(float(box.conf[0]), 4),
+                        "confidence": _r4(box.conf[0]),
                         "bbox": {
-                            "x": round(x1, 4),
-                            "y": round(y1, 4),
-                            "w": round(x2 - x1, 4),
-                            "h": round(y2 - y1, 4),
+                            "x": _r4(x1),
+                            "y": _r4(y1),
+                            "w": _r4(x2 - x1),
+                            "h": _r4(y2 - y1),
                         },
                     }
                 )
-
         return {
-            "model": "yolov8",
+            "model": model,
             "objects": objects,
-            "image": {
-                "width": image.width,
-                "height": image.height,
-            },
-            "inference_ms": round(elapsed_ms, 2),
+            "image": _image_info(image),
+            "inference_ms": elapsed,
+        }
+
+    async def detect_grounded(
+        self,
+        image: Image.Image,
+        classes: list[str],
+        confidence: float = 0.1,
+    ) -> dict[str, Any]:
+        """Open-vocabulary detection of ``classes`` with OWLv2."""
+        ensure_available("grounded_detect")
+        owl = _get_owlv2()
+        import torch
+
+        start = time.perf_counter()
+        processor, model = owl["processor"], owl["model"]
+        inputs = processor(text=[classes], images=image, return_tensors="pt")
+        with torch.no_grad():
+            outputs = model(**inputs)
+        # OWLv2 pads the image to a square at the bottom/right, so boxes are
+        # in a side x side frame whose top-left matches the original image.
+        side = max(image.width, image.height)
+        post = getattr(processor, "post_process_grounded_object_detection", None) or (
+            processor.post_process_object_detection
+        )
+        found = post(
+            outputs=outputs,
+            threshold=confidence,
+            target_sizes=torch.tensor([[side, side]]),
+        )[0]
+        elapsed = _ms(start)
+
+        objects = []
+        for box, score, label in zip(
+            found["boxes"].tolist(), found["scores"].tolist(), found["labels"].tolist()
+        ):
+            bbox = _norm_bbox(*box, image.width, image.height)
+            if bbox["w"] <= 0 or bbox["h"] <= 0:
+                continue
+            objects.append(
+                {"label": classes[int(label)], "confidence": _r4(score), "bbox": bbox}
+            )
+        objects.sort(key=lambda o: o["confidence"], reverse=True)
+        return {
+            "model": GROUNDED_MODEL,
+            "objects": objects,
+            "prompt": ", ".join(classes),
+            "classes": classes,
+            "image": _image_info(image),
+            "inference_ms": elapsed,
         }
 
     async def depth(self, image: Image.Image) -> dict[str, Any]:
-        """Run depth estimation. Returns base64-encoded depth map + timing.
-
-        Raises RuntimeError if the real model is unavailable (prevents
-        charging credits for a gradient-only fallback result).
-        """
+        """Depth Anything V2 Small: base64 PNG depth map + stats."""
+        ensure_available("depth")
+        pipe = _get_depth()
         start = time.perf_counter()
-        depth_info = _get_depth()
+        out = pipe(image.convert("RGB"))
+        raw = out["predicted_depth"] if isinstance(out, dict) else out[0]["predicted_depth"]
+        return depth_result(_to_numpy(raw), image, start)
 
-        if depth_info["model"] is not None:
-            import torch
+    async def segment(
+        self,
+        image: Image.Image,
+        boxes: Optional[list[dict]] = None,
+        points: Optional[list[dict]] = None,
+        model: str = SAM_MODEL,
+    ) -> dict[str, Any]:
+        """SAM 2.1 (tiny) prompted by normalized boxes and/or points.
 
-            transform = depth_info["transform"]
-            device = depth_info["device"]
-            model = depth_info["model"]
+        With boxes: one mask per box (points apply to every box). Points only:
+        one mask. Neither: segment everything (at most 64 masks, largest first).
+        """
+        ensure_available("segment")
+        sam = _get_sam()
+        w, h = image.size
+        start = time.perf_counter()
+        px_points = [[p["x"] * w, p["y"] * h] for p in points or []]
+        px_labels = [p["label"] for p in points or []]
 
-            img_tensor = transform(image.convert("RGB")).unsqueeze(0).to(device)
-            with torch.no_grad():
-                depth_map = model(img_tensor)
-            depth_np = depth_map.squeeze().cpu().numpy()
+        def run(**prompt) -> list:
+            return list(sam(image, verbose=False, **prompt))
+
+        results: list = []
+        if boxes:
+            xyxy = [
+                [b["x"] * w, b["y"] * h, (b["x"] + b["w"]) * w, (b["y"] + b["h"]) * h]
+                for b in boxes
+            ]
+            if px_points:
+                for box in xyxy:
+                    results += run(bboxes=[box], points=[px_points], labels=[px_labels])
+            else:
+                results += run(bboxes=xyxy)
+        elif px_points:
+            results += run(points=[px_points], labels=[px_labels])
         else:
-            raise RuntimeError(
-                "Depth Anything V2 model is not available. "
-                "Cannot produce a real depth map."
-            )
+            results += run()
 
-        # Normalize to 0-255 and encode as PNG
-        depth_norm = (
-            (depth_np - depth_np.min()) / (depth_np.max() - depth_np.min() + 1e-8) * 255
-        ).astype(np.uint8)
-        depth_img = Image.fromarray(depth_norm)
-        buf = io.BytesIO()
-        depth_img.save(buf, format="PNG")
-        depth_b64 = base64.b64encode(buf.getvalue()).decode()
-
-        elapsed_ms = (time.perf_counter() - start) * 1000
-
+        masks = []
+        for result in results:
+            if result.masks is None:
+                continue
+            data = _to_numpy(result.masks.data)
+            conf = None
+            if getattr(result, "boxes", None) is not None and result.boxes.conf is not None:
+                conf = _to_numpy(result.boxes.conf).tolist()
+            for i, m in enumerate(data):
+                entry = encode_mask(m > 0.5, (w, h))
+                if entry is None:
+                    continue
+                entry["score"] = _r4(conf[i]) if conf and i < len(conf) else None
+                masks.append(entry)
+        if not boxes and not px_points:
+            masks.sort(key=lambda m: m["area"], reverse=True)
+            masks = masks[:MAX_AUTO_MASKS]
         return {
-            "model": "depth-anything-v2",
-            "depth_map": depth_b64,
-            "image": {
-                "width": image.width,
-                "height": image.height,
-            },
-            "inference_ms": round(elapsed_ms, 2),
+            "model": model,
+            "masks": masks,
+            "image": _image_info(image),
+            "inference_ms": _ms(start),
         }
+
+    async def ocr(self, image: Image.Image) -> dict[str, Any]:
+        """RapidOCR (PP-OCRv4): text lines with normalized boxes."""
+        ensure_available("ocr")
+        engine = _get_ocr()
+        start = time.perf_counter()
+        found, _elapse = engine(np.asarray(image.convert("RGB")))
+        lines = []
+        for quad, text, score in found or []:
+            xs = [float(p[0]) for p in quad]
+            ys = [float(p[1]) for p in quad]
+            lines.append(
+                {
+                    "text": text,
+                    "confidence": _r4(score) if score is not None else None,
+                    "bbox": _norm_bbox(
+                        min(xs), min(ys), max(xs), max(ys), image.width, image.height
+                    ),
+                }
+            )
+        return {
+            "model": OCR_MODEL,
+            "text": "\n".join(line["text"] for line in lines),
+            "lines": lines,
+            "image": _image_info(image),
+            "inference_ms": _ms(start),
+        }
+
+    async def embed(
+        self,
+        image: Optional[Image.Image] = None,
+        texts: Optional[list[str]] = None,
+    ) -> dict[str, Any]:
+        """CLIP ViT-B/32 embeddings (L2-normalized): the image first, then texts."""
+        texts = texts or []
+        if image is None and not texts:
+            raise ValueError("embed needs an image or texts")
+        ensure_available("embed")
+        clip = _get_clip()
+        import torch
+
+        processor, model = clip["processor"], clip["model"]
+        start = time.perf_counter()
+        embeddings = []
+        with torch.no_grad():
+            if image is not None:
+                feats = model.get_image_features(
+                    **processor(images=image.convert("RGB"), return_tensors="pt")
+                )
+                embeddings.append(("image", 0, feats[0]))
+            if texts:
+                feats = model.get_text_features(
+                    **processor(
+                        text=texts, return_tensors="pt", padding=True, truncation=True
+                    )
+                )
+                embeddings += [("text", i, f) for i, f in enumerate(feats)]
+        out = []
+        for kind, index, vec in embeddings:
+            v = _to_numpy(vec).astype(np.float64)
+            v = v / (np.linalg.norm(v) or 1.0)
+            out.append(
+                {"type": kind, "index": index, "embedding": [round(x, 6) for x in v.tolist()]}
+            )
+        result: dict[str, Any] = {
+            "model": EMBED_MODEL,
+            "dimensions": len(out[0]["embedding"]) if out else EMBED_DIMENSIONS,
+            "embeddings": out,
+            "inference_ms": _ms(start),
+        }
+        if image is not None:
+            result["image"] = _image_info(image)
+        return result
 
     _openai_client = None
 
@@ -183,7 +531,6 @@ class InferenceService:
         """Run scene description using OpenAI vision model. Returns text + timing."""
         start = time.perf_counter()
 
-        # Encode image as base64 for the vision API
         buf = io.BytesIO()
         image.save(buf, format="JPEG", quality=85)
         img_b64 = base64.b64encode(buf.getvalue()).decode()
@@ -209,14 +556,9 @@ class InferenceService:
         )
 
         description = response.choices[0].message.content or ""
-        elapsed_ms = (time.perf_counter() - start) * 1000
-
         return {
             "model": "gpt-4o",
             "description": description,
-            "image": {
-                "width": image.width,
-                "height": image.height,
-            },
-            "inference_ms": round(elapsed_ms, 2),
+            "image": _image_info(image),
+            "inference_ms": _ms(start),
         }
