@@ -44,7 +44,7 @@ dependencies = [
 # ultralytics. All hosted models are Apache 2.0 or MIT licensed.
 gpu = [
     "rfdetr>=1.3",
-    "transformers>=4.45",
+    "transformers>=4.56",  # Sam2Model
     "rapidocr-onnxruntime>=1.3",
 ]
 

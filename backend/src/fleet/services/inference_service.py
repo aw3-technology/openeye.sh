@@ -8,8 +8,8 @@ Models load on first use and are cached per process. Tasks whose packages
 aren't installed raise ``ModelUnavailable`` (answered as 503, never charged);
 the heavy optional packages live in the ``gpu`` extra:
 ``uv sync --extra gpu`` (rfdetr for detection, transformers for OWLv2 /
-Depth Anything V2 / CLIP, rapidocr-onnxruntime for OCR). SAM 2 runs through
-ultralytics, a base dependency.
+Depth Anything V2 / CLIP / SAM 2, rapidocr-onnxruntime for OCR). SAM 2 runs
+through transformers' Sam2Model, not ultralytics (AGPL-3.0).
 
 Every model served here is under a permissive license, because the hosted API
 is paid: RF-DETR, OWLv2, Depth Anything V2 Small and SAM 2.1 are Apache 2.0,
@@ -39,7 +39,8 @@ OWLV2_WEIGHTS = "google/owlv2-base-patch16-ensemble"
 DEPTH_MODEL = "depth-anything-v2"
 DEPTH_WEIGHTS = "depth-anything/Depth-Anything-V2-Small-hf"
 SAM_MODEL = "sam2"
-SAM_WEIGHTS = "sam2.1_t.pt"
+SAM_WEIGHTS = "facebook/sam2.1-hiera-tiny"  # Apache 2.0, transformers format
+SAM_GRID = 8  # "segment everything": an 8x8 grid of point prompts
 OCR_MODEL = "rapidocr"
 EMBED_MODEL = "clip-vit-b-32"
 CLIP_WEIGHTS = "openai/clip-vit-base-patch32"
@@ -57,7 +58,7 @@ _REQUIREMENTS: dict[str, tuple[str, ...]] = {
     "detect": ("rfdetr",),
     "grounded_detect": ("transformers", "torch"),
     "depth": ("transformers", "torch"),
-    "segment": ("ultralytics",),
+    "segment": ("transformers", "torch"),
     "ocr": ("rapidocr_onnxruntime",),
     "embed": ("transformers", "torch"),
     "describe": ("openai",),
@@ -69,7 +70,9 @@ class ModelUnavailable(RuntimeError):
 
 
 def missing_packages(task: str) -> list[str]:
-    return [p for p in _REQUIREMENTS.get(task, ()) if importlib.util.find_spec(p) is None]
+    return [
+        p for p in _REQUIREMENTS.get(task, ()) if importlib.util.find_spec(p) is None
+    ]
 
 
 def ensure_available(task: str) -> None:
@@ -173,12 +176,50 @@ def _get_depth():
 
 
 def _get_sam():
-    def load():
-        from ultralytics import SAM
+    """A callable ``sam(image, boxes=None, points=None, labels=None)`` that
+    returns ``[(mask HxW bool array, score), ...]``, one per prompted object.
 
-        return SAM(SAM_WEIGHTS)
+    ``boxes`` are pixel xyxy (one object each); ``points`` is a list of
+    objects, each a list of pixel ``[x, y]`` with matching ``labels``.
+    """
+
+    def load():
+        import torch
+        from transformers import Sam2Model, Sam2Processor
+
+        processor = Sam2Processor.from_pretrained(SAM_WEIGHTS)
+        model = Sam2Model.from_pretrained(SAM_WEIGHTS).eval()
+
+        def sam(image, boxes=None, points=None, labels=None):
+            kwargs: dict[str, Any] = {
+                "images": image.convert("RGB"),
+                "return_tensors": "pt",
+            }
+            if boxes:
+                kwargs["input_boxes"] = [boxes]
+            if points:
+                kwargs["input_points"] = [points]
+                kwargs["input_labels"] = [labels]
+            inputs = processor(**kwargs)
+            with torch.no_grad():
+                out = model(**inputs, multimask_output=False)
+            masks = processor.post_process_masks(
+                out.pred_masks.cpu(), inputs["original_sizes"]
+            )[0]
+            n = masks.shape[0]
+            scores = out.iou_scores[0].reshape(n, -1)[:, 0].tolist()
+            arr = _to_numpy(masks).reshape(n, -1, image.height, image.width)[:, 0]
+            return [(arr[i] > 0, float(scores[i])) for i in range(n)]
+
+        return sam
 
     return _cached("sam2", load)
+
+
+def _mask_iou(a: np.ndarray, b: np.ndarray) -> float:
+    inter = np.logical_and(a, b).sum()
+    union = np.logical_or(a, b).sum()
+    return float(inter / union) if union else 0.0
 
 
 def _get_ocr():
@@ -252,9 +293,12 @@ def encode_mask(mask: np.ndarray, size: tuple[int, int]) -> Optional[dict]:
     """
     m = np.asarray(mask).astype(bool)
     if m.shape[::-1] != size:
-        m = np.asarray(
-            Image.fromarray(m.astype(np.uint8) * 255).resize(size, Image.NEAREST)
-        ) > 127
+        m = (
+            np.asarray(
+                Image.fromarray(m.astype(np.uint8) * 255).resize(size, Image.NEAREST)
+            )
+            > 127
+        )
     ys, xs = np.nonzero(m)
     if len(xs) == 0:
         return None
@@ -414,7 +458,11 @@ class InferenceService:
         pipe = _get_depth()
         start = time.perf_counter()
         out = pipe(image.convert("RGB"))
-        raw = out["predicted_depth"] if isinstance(out, dict) else out[0]["predicted_depth"]
+        raw = (
+            out["predicted_depth"]
+            if isinstance(out, dict)
+            else out[0]["predicted_depth"]
+        )
         return depth_result(_to_numpy(raw), image, start)
 
     async def segment(
@@ -436,10 +484,7 @@ class InferenceService:
         px_points = [[p["x"] * w, p["y"] * h] for p in points or []]
         px_labels = [p["label"] for p in points or []]
 
-        def run(**prompt) -> list:
-            return list(sam(image, verbose=False, **prompt))
-
-        results: list = []
+        found: list[tuple[np.ndarray, float]] = []
         if boxes:
             xyxy = [
                 [b["x"] * w, b["y"] * h, (b["x"] + b["w"]) * w, (b["y"] + b["h"]) * h]
@@ -447,28 +492,38 @@ class InferenceService:
             ]
             if px_points:
                 for box in xyxy:
-                    results += run(bboxes=[box], points=[px_points], labels=[px_labels])
+                    found += sam(
+                        image, boxes=[box], points=[px_points], labels=[px_labels]
+                    )
             else:
-                results += run(bboxes=xyxy)
+                found += sam(image, boxes=xyxy)
         elif px_points:
-            results += run(points=[px_points], labels=[px_labels])
+            found += sam(image, points=[px_points], labels=[px_labels])
         else:
-            results += run()
+            # Everything: one object per grid point; keep confident, distinct masks.
+            step_x, step_y = w / SAM_GRID, h / SAM_GRID
+            grid = [
+                [[(i + 0.5) * step_x, (j + 0.5) * step_y]]
+                for j in range(SAM_GRID)
+                for i in range(SAM_GRID)
+            ]
+            kept: list[tuple[np.ndarray, float]] = []
+            for m, score in sorted(
+                sam(image, points=grid, labels=[[1]] * len(grid)), key=lambda t: -t[1]
+            ):
+                if score < 0.7 or not m.any():
+                    continue
+                if all(_mask_iou(m, k) < 0.8 for k, _ in kept):
+                    kept.append((m, score))
+            found = kept
 
         masks = []
-        for result in results:
-            if result.masks is None:
+        for m, score in found:
+            entry = encode_mask(m, (w, h))
+            if entry is None:
                 continue
-            data = _to_numpy(result.masks.data)
-            conf = None
-            if getattr(result, "boxes", None) is not None and result.boxes.conf is not None:
-                conf = _to_numpy(result.boxes.conf).tolist()
-            for i, m in enumerate(data):
-                entry = encode_mask(m > 0.5, (w, h))
-                if entry is None:
-                    continue
-                entry["score"] = _r4(conf[i]) if conf and i < len(conf) else None
-                masks.append(entry)
+            entry["score"] = _r4(score) if score is not None else None
+            masks.append(entry)
         if not boxes and not px_points:
             masks.sort(key=lambda m: m["area"], reverse=True)
             masks = masks[:MAX_AUTO_MASKS]
@@ -540,7 +595,11 @@ class InferenceService:
             v = _to_numpy(vec).astype(np.float64)
             v = v / (np.linalg.norm(v) or 1.0)
             out.append(
-                {"type": kind, "index": index, "embedding": [round(x, 6) for x in v.tolist()]}
+                {
+                    "type": kind,
+                    "index": index,
+                    "embedding": [round(x, 6) for x in v.tolist()],
+                }
             )
         result: dict[str, Any] = {
             "model": EMBED_MODEL,

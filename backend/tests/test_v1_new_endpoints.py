@@ -70,7 +70,9 @@ class _Inference:
 
     async def detect(self, image, confidence=0.25, model="rfdetr-nano"):
         return await self._ret(
-            "detect", {"confidence": confidence, "model": model}, {"model": model, "objects": []}
+            "detect",
+            {"confidence": confidence, "model": model},
+            {"model": model, "objects": []},
         )
 
     async def detect_grounded(self, image, classes, confidence=0.1):
@@ -81,7 +83,9 @@ class _Inference:
         )
 
     async def depth(self, image):
-        return await self._ret("depth", {}, {"model": "depth-anything-v2", "depth_map": ""})
+        return await self._ret(
+            "depth", {}, {"model": "depth-anything-v2", "depth_map": ""}
+        )
 
     async def segment(self, image, boxes=None, points=None, model="sam2"):
         return await self._ret(
@@ -89,7 +93,9 @@ class _Inference:
         )
 
     async def ocr(self, image):
-        return await self._ret("ocr", {}, {"model": "rapidocr", "text": "hi", "lines": []})
+        return await self._ret(
+            "ocr", {}, {"model": "rapidocr", "text": "hi", "lines": []}
+        )
 
     async def embed(self, image=None, texts=None):
         return await self._ret(
@@ -135,7 +141,9 @@ def test_detect_model_choice(env):
     client, credits, inference = env
     r = client.post("/v1/detect", json={"image_base64": B64, "model": "rfdetr-small"})
     assert r.status_code == 200, r.text
-    assert inference.calls == [("detect", {"confidence": 0.25, "model": "rfdetr-small"})]
+    assert inference.calls == [
+        ("detect", {"confidence": 0.25, "model": "rfdetr-small"})
+    ]
     assert r.json()["credits_used"] == 1 and credits.charged == 1
     assert _RateLimit.logged[-1]["model"] == "rfdetr-small"
 
@@ -156,16 +164,21 @@ def test_detect_unknown_model_is_400_and_uncharged(env):
 
 def test_grounded_detect_cost_and_classes(env):
     client, credits, inference = env
-    r = client.post("/v1/detect", json={"image_base64": B64, "prompt": "red car. dog, dog"})
+    r = client.post(
+        "/v1/detect", json={"image_base64": B64, "prompt": "red car. dog, dog"}
+    )
     assert r.status_code == 200, r.text
-    assert inference.calls == [("grounded", {"classes": ["red car", "dog"], "confidence": 0.1})]
+    assert inference.calls == [
+        ("grounded", {"classes": ["red car", "dog"], "confidence": 0.1})
+    ]
     assert r.json()["credits_used"] == 3 and credits.charged == 3
 
 
 def test_grounded_detect_rejects_detector_model(env):
     client, credits, _ = env
     r = client.post(
-        "/v1/detect", json={"image_base64": B64, "prompt": "cat", "model": "rfdetr-small"}
+        "/v1/detect",
+        json={"image_base64": B64, "prompt": "cat", "model": "rfdetr-small"},
     )
     assert r.status_code == 400 and credits.charged == 0
 
@@ -256,7 +269,9 @@ def test_embed_text_only(env):
     client, credits, inference = env
     r = client.post("/v1/embed", json={"texts": ["a cat", "a dog"], "text": "a car"})
     assert r.status_code == 200, r.text
-    assert inference.calls == [("embed", {"image": False, "texts": ["a cat", "a dog", "a car"]})]
+    assert inference.calls == [
+        ("embed", {"image": False, "texts": ["a cat", "a dog", "a car"]})
+    ]
     assert r.json()["credits_used"] == 3 and credits.charged == 3
 
 
@@ -285,13 +300,27 @@ def test_embed_needs_an_input(env):
 
 def test_models_catalog(env, monkeypatch):
     client, _, _ = env
-    monkeypatch.setattr(v1_api, "missing_packages", lambda task: ["x"] if task == "ocr" else [])
+    monkeypatch.setattr(
+        v1_api, "missing_packages", lambda task: ["x"] if task == "ocr" else []
+    )
     models = {m["id"]: m for m in client.get("/v1/models").json()}
-    for mid in ("rfdetr-nano", "rfdetr-small", "rfdetr-medium", "rfdetr-base", "owlv2",
-                "depth-anything-v2", "sam2", "rapidocr", "clip-vit-b-32"):
+    for mid in (
+        "rfdetr-nano",
+        "rfdetr-small",
+        "rfdetr-medium",
+        "rfdetr-base",
+        "owlv2",
+        "depth-anything-v2",
+        "sam2",
+        "rapidocr",
+        "clip-vit-b-32",
+    ):
         assert mid in models
     assert not any("yolo" in mid for mid in models)
-    assert models["rfdetr-nano"]["default"] is True and models["rfdetr-small"]["default"] is False
+    assert (
+        models["rfdetr-nano"]["default"] is True
+        and models["rfdetr-small"]["default"] is False
+    )
     assert models["owlv2"]["credits_per_call"] == 3
     assert models["owlv2"]["endpoint"] == "/v1/detect"
     assert models["sam2"]["task"] == "segmentation"
@@ -322,10 +351,30 @@ def test_usage_breakdown_per_key_and_endpoint():
     db = _FakeDb(
         {
             "api_usage_log": [
-                {"api_key_id": "k1", "endpoint": "/v1/detect", "credits_used": 1, "status_code": 200},
-                {"api_key_id": "k1", "endpoint": "/v1/detect", "credits_used": 0, "status_code": 400},
-                {"api_key_id": "k2", "endpoint": "/v1/ocr", "credits_used": 2, "status_code": 200},
-                {"api_key_id": None, "endpoint": "/mcp/detect", "credits_used": 1, "status_code": 200},
+                {
+                    "api_key_id": "k1",
+                    "endpoint": "/v1/detect",
+                    "credits_used": 1,
+                    "status_code": 200,
+                },
+                {
+                    "api_key_id": "k1",
+                    "endpoint": "/v1/detect",
+                    "credits_used": 0,
+                    "status_code": 400,
+                },
+                {
+                    "api_key_id": "k2",
+                    "endpoint": "/v1/ocr",
+                    "credits_used": 2,
+                    "status_code": 200,
+                },
+                {
+                    "api_key_id": None,
+                    "endpoint": "/mcp/detect",
+                    "credits_used": 1,
+                    "status_code": 200,
+                },
             ],
             "api_keys": [{"id": "k1", "name": "CI", "key_prefix": "oe_ab"}],
         }
@@ -365,7 +414,9 @@ def test_internal_rejects_bad_token(internal):
     client, inference, monkeypatch = internal
     monkeypatch.setenv("OPENEYE_INTERNAL_TOKEN", "s3cret")
     r = client.post(
-        "/internal/infer/detect", json={"image_base64": B64}, headers={"Authorization": "Bearer no"}
+        "/internal/infer/detect",
+        json={"image_base64": B64},
+        headers={"Authorization": "Bearer no"},
     )
     assert r.status_code == 401 and not inference.calls
 
@@ -375,12 +426,17 @@ def test_internal_dispatch(internal):
     monkeypatch.setenv("OPENEYE_INTERNAL_TOKEN", "s3cret")
     r = client.post(
         "/internal/infer/grounded_detect",
-        json={"image_base64": B64, "options": {"classes": ["cat", "dog"], "confidence": 0.2}},
+        json={
+            "image_base64": B64,
+            "options": {"classes": ["cat", "dog"], "confidence": 0.2},
+        },
         headers=AUTH,
     )
     assert r.status_code == 200, r.text
     assert "credits_used" not in r.json()
-    assert inference.calls == [("grounded", {"classes": ["cat", "dog"], "confidence": 0.2})]
+    assert inference.calls == [
+        ("grounded", {"classes": ["cat", "dog"], "confidence": 0.2})
+    ]
 
     r = client.post(
         "/internal/infer/detect",
@@ -389,7 +445,9 @@ def test_internal_dispatch(internal):
     )
     assert r.json()["model"] == "rfdetr-medium"
 
-    r = client.post("/internal/infer/embed", json={"options": {"texts": ["hi"]}}, headers=AUTH)
+    r = client.post(
+        "/internal/infer/embed", json={"options": {"texts": ["hi"]}}, headers=AUTH
+    )
     assert r.status_code == 200
     assert inference.calls[-1] == ("embed", {"image": False, "texts": ["hi"]})
 
@@ -465,12 +523,12 @@ def test_service_ocr(monkeypatch):
 
 def test_service_segment_box_prompt(monkeypatch):
     seen = {}
-    mask = np.zeros((1, 6, 8), np.float32)
-    mask[0, :3, :4] = 1
+    mask = np.zeros((6, 8), bool)
+    mask[:3, :4] = True
 
-    def sam(image, verbose=False, **prompt):
-        seen.update(prompt)
-        return [SimpleNamespace(masks=SimpleNamespace(data=mask), boxes=SimpleNamespace(conf=[0.9]))]
+    def sam(image, boxes=None, points=None, labels=None):
+        seen.update(boxes=boxes, points=points)
+        return [(mask, 0.9)]
 
     _with_fake(monkeypatch, "_get_sam", sam)
     out = asyncio.run(
@@ -478,8 +536,37 @@ def test_service_segment_box_prompt(monkeypatch):
             Image.new("RGB", (8, 6)), boxes=[{"x": 0, "y": 0, "w": 0.5, "h": 0.5}]
         )
     )
-    assert seen["bboxes"] == [[0, 0, 4.0, 3.0]]
+    assert seen["boxes"] == [[0, 0, 4.0, 3.0]] and seen["points"] is None
     assert out["masks"][0]["score"] == 0.9 and out["masks"][0]["area"] == 0.25
+
+
+def test_service_segment_everything_dedupes_grid(monkeypatch):
+    a = np.zeros((6, 8), bool)
+    a[:3, :4] = True
+    b = np.zeros((6, 8), bool)
+    b[3:, 4:] = True
+
+    def sam(image, boxes=None, points=None, labels=None):
+        assert boxes is None and len(points) == inf.SAM_GRID**2
+        # duplicates of a, one b, one low-confidence and one empty mask
+        return [
+            (a, 0.95),
+            (a.copy(), 0.9),
+            (b, 0.8),
+            (b, 0.5),
+            (np.zeros_like(a), 0.99),
+        ]
+
+    _with_fake(monkeypatch, "_get_sam", sam)
+    out = asyncio.run(InferenceService().segment(Image.new("RGB", (8, 6))))
+    assert [m["score"] for m in out["masks"]] == [0.95, 0.8]
+
+
+def test_segment_does_not_use_ultralytics():
+    assert inf._REQUIREMENTS["segment"] == ("transformers", "torch")
+    import inspect
+
+    assert "ultralytics" not in inspect.getsource(inf._get_sam)
 
 
 def test_service_detect_maps_rfdetr_output(monkeypatch):
@@ -497,7 +584,9 @@ def test_service_detect_maps_rfdetr_output(monkeypatch):
 
     monkeypatch.setattr(inf, "_get_detector", lambda model: FakeDetector())
     out = asyncio.run(
-        InferenceService().detect(Image.new("RGB", (4, 4)), confidence=0.4, model="rfdetr-small")
+        InferenceService().detect(
+            Image.new("RGB", (4, 4)), confidence=0.4, model="rfdetr-small"
+        )
     )
     assert seen["threshold"] == 0.4
     assert out["model"] == "rfdetr-small"
@@ -509,7 +598,9 @@ def test_service_detect_maps_rfdetr_output(monkeypatch):
 def test_service_detect_unknown_model_never_loads(monkeypatch):
     monkeypatch.setattr(inf, "ensure_available", lambda task: None)
     with pytest.raises(ValueError):
-        asyncio.run(InferenceService().detect(Image.new("RGB", (4, 4)), model="yolov99"))
+        asyncio.run(
+            InferenceService().detect(Image.new("RGB", (4, 4)), model="yolov99")
+        )
 
 
 def test_model_load_failure_is_unavailable():
