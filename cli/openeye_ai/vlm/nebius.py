@@ -1,31 +1,27 @@
-"""Nebius / OpenRouter VLM caller for the agentic loop."""
+"""VLM caller for the agentic loop (hosted Nebius/OpenRouter or local
+Ollama / llama.cpp / MLX — see :mod:`openeye_ai.vlm.providers`)."""
 
 from __future__ import annotations
 
-import asyncio
-import os
 from typing import Callable
 
+from openeye_ai.vlm.providers import (
+    LOCAL_PROVIDERS,
+    MLX_SCHEME,
+    create_async_chat_client,
+    resolve_vlm_provider,
+)
 
-def _resolve_provider() -> tuple[str, str, str]:
+
+def _resolve_provider(
+    provider: str | None = None, model: str | None = None
+) -> tuple[str, str, str]:
     """Resolve VLM provider config: (api_key, base_url, model).
 
-    Mirrors ServerState.resolve_vlm_model() logic.
-    Auto-detects OpenRouter vs Nebius from the model ID format.
+    Honours ``OPENEYE_VLM_PROVIDER``; otherwise auto-detects OpenRouter vs
+    Nebius from the model ID format (mirrors ServerState.resolve_vlm_model()).
     """
-    model = os.environ.get("NEBIUS_MODEL", "Qwen/Qwen2.5-VL-72B-Instruct")
-
-    # OpenRouter model IDs use lowercase org/model or contain ":free"
-    is_openrouter = "/" in model and (model.split("/")[0].islower() or ":free" in model)
-
-    if is_openrouter:
-        api_key = os.environ.get("OPENROUTER_API_KEY", "")
-        base_url = "https://openrouter.ai/api/v1"
-    else:
-        api_key = os.environ.get("NEBIUS_API_KEY", "")
-        base_url = os.environ.get("NEBIUS_BASE_URL", "https://api.studio.nebius.com/v1")
-
-    return api_key, base_url, model
+    return resolve_vlm_provider(provider, model).as_tuple()
 
 
 def create_async_vlm_client(
@@ -35,80 +31,69 @@ def create_async_vlm_client(
 ) -> tuple[object | None, str]:
     """Create an async OpenAI-compatible VLM client.
 
-    Returns ``(client, model)`` on success or ``(None, model)`` if the
-    ``openai`` package is not installed.  This consolidates the duplicated
-    client-init blocks from ``/ws/vlm`` and ``/ws/agentic``.
+    Returns ``(client, model)``, or ``(None, model)`` when no API key is
+    configured. Uses the ``openai`` package when installed and a small httpx
+    client otherwise; ``mlx://<model>`` base URLs run mlx-vlm in-process.
     """
     if not api_key:
         return None, model
     try:
-        from openai import AsyncOpenAI
-
-        return AsyncOpenAI(base_url=base_url, api_key=api_key), model
-    except ImportError:
+        return create_async_chat_client(api_key, base_url), model
+    except Exception:
         import logging
 
-        logging.getLogger(__name__).warning(
-            "openai package not installed — VLM client unavailable"
-        )
+        logging.getLogger(__name__).warning("VLM client unavailable", exc_info=True)
         return None, model
 
 
-def create_vlm_caller(max_tokens: int = 400) -> Callable[[str], str]:
+def create_vlm_caller(
+    max_tokens: int = 400,
+    provider: str | None = None,
+    model: str | None = None,
+) -> Callable[[str], str]:
     """Create a sync callable that sends a prompt to a VLM and returns the response.
 
     Returns a ``Callable[[str], str]`` compatible with ``AgentLoop(llm_call=...)``.
+    Local providers (``ollama``, ``llamacpp``, ``mlx``) need no API key and no
+    internet connection.
 
     Raises
     ------
-    ImportError
-        If the ``openai`` package is not installed.
     RuntimeError
-        If no API key is configured.
+        If a hosted provider is selected and no API key is configured.
+    ImportError
+        If the ``mlx`` provider is selected and mlx-vlm is not installed.
     """
-    try:
-        from openai import AsyncOpenAI
-    except ImportError:
-        raise ImportError(
-            "VLM support requires the 'openai' package. "
-            "Install it with: pip install 'openeye-sh[vlm]'  or  pip install openai"
-        )
+    from openeye_ai.vlm.providers import HttpxChatClient, MLXChatClient, chat_sync
 
-    api_key, base_url, model = _resolve_provider()
+    cfg = resolve_vlm_provider(provider, model)
 
-    if not api_key:
-        provider = (
-            "OPENROUTER_API_KEY" if "openrouter" in base_url else "NEBIUS_API_KEY"
-        )
+    if cfg.provider not in LOCAL_PROVIDERS and not cfg.api_key:
+        env = "OPENROUTER_API_KEY" if cfg.provider == "openrouter" else "NEBIUS_API_KEY"
         raise RuntimeError(
-            f"No API key found. Set the {provider} environment variable."
+            f"No API key found. Set the {env} environment variable, or use a "
+            "local provider (--vlm-provider ollama|llamacpp|mlx)."
         )
 
-    client = AsyncOpenAI(api_key=api_key, base_url=base_url)
+    if cfg.provider == "mlx":
+        import importlib.util
 
-    async def _call_async(prompt: str) -> str:
-        response = await client.chat.completions.create(
-            model=model,
-            messages=[{"role": "user", "content": prompt}],
-            max_tokens=max_tokens,
-        )
-        return response.choices[0].message.content or ""
+        if importlib.util.find_spec("mlx_vlm") is None:
+            raise ImportError(
+                "The mlx provider needs mlx-vlm (Apple silicon): pip install mlx-vlm"
+            )
+        client = MLXChatClient(cfg.base_url[len(MLX_SCHEME) :])
+    else:
+        client = HttpxChatClient(cfg.base_url, cfg.api_key)
 
     def vlm_call(prompt: str) -> str:
-        """Synchronous wrapper around the async OpenAI call."""
-        try:
-            loop = asyncio.get_running_loop()
-        except RuntimeError:
-            loop = None
+        return chat_sync(
+            cfg,
+            [{"role": "user", "content": prompt}],
+            max_tokens=max_tokens,
+            client=client,
+        )
 
-        if loop and loop.is_running():
-            # Already inside an event loop — run in a new thread
-            import concurrent.futures
-
-            with concurrent.futures.ThreadPoolExecutor(max_workers=1) as pool:
-                future = pool.submit(asyncio.run, _call_async(prompt))
-                return future.result()
-        else:
-            return asyncio.run(_call_async(prompt))
-
+    vlm_call.provider = cfg.provider  # type: ignore[attr-defined]
+    vlm_call.model = cfg.model  # type: ignore[attr-defined]
     return vlm_call

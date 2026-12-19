@@ -33,7 +33,16 @@ def agent_run(
     max_ticks: int | None = typer.Option(
         None, "--max-ticks", help="Stop after N ticks"
     ),
-    vlm: bool = typer.Option(False, "--vlm", help="Enable VLM reasoning via Nebius"),
+    vlm: bool = typer.Option(False, "--vlm", help="Enable VLM reasoning"),
+    vlm_provider: str | None = typer.Option(
+        None,
+        "--vlm-provider",
+        help="VLM provider: nebius, openrouter, or local ollama / llamacpp / mlx "
+        "(implies --vlm)",
+    ),
+    vlm_model: str | None = typer.Option(
+        None, "--vlm-model", help="VLM model ID (e.g. qwen2.5vl for Ollama)"
+    ),
 ) -> None:
     """Run the agentic perception loop locally on camera or video."""
     from openeye_ai.config import MODELS_DIR
@@ -76,12 +85,16 @@ def agent_run(
 
     # Optional VLM
     llm_call = None
-    if vlm:
+    if vlm or vlm_provider or vlm_model:
         try:
             from openeye_ai.vlm.nebius import create_vlm_caller
 
-            llm_call = create_vlm_caller()
-            rprint("[green]VLM reasoning enabled[/green]")
+            if vlm_provider or vlm_model:
+                llm_call = create_vlm_caller(provider=vlm_provider, model=vlm_model)
+            else:
+                llm_call = create_vlm_caller()
+            where = getattr(llm_call, "provider", "")
+            rprint(f"[green]VLM reasoning enabled[/green] [dim]{where}[/dim]")
         except Exception as e:
             rprint(f"[yellow]VLM unavailable: {e}. Using fallback reasoning.[/yellow]")
 

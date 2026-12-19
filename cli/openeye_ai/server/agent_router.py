@@ -137,12 +137,27 @@ async def start_agent(request: Request) -> JSONResponse:
             status_code=503,
         )
 
+    # Optional VLM reasoning: {"vlm": true} uses the server's provider
+    # (`openeye serve --vlm-provider ollama --vlm-model qwen2.5vl`).
+    llm_call = None
+    if body.get("vlm"):
+        try:
+            from openeye_ai.vlm.nebius import create_vlm_caller
+
+            llm_call = create_vlm_caller(
+                provider=state.runtime_config.get("vlm_provider") or None,
+                model=state.runtime_config.get("vlm_model") or None,
+            )
+        except Exception as exc:
+            logger.warning("VLM unavailable for agent loop: %s", exc)
+
     agent = AgentLoop(
         adapters={state.model_name: _QueuedAdapter(state, asyncio.get_running_loop())},
         camera=camera,
         hz=hz,
         goal=goal,
         memory_store=_memory_store,
+        llm_call=llm_call,
     )
     agent.on_tick(lambda event: _record(agent, event))
     _agent_state.update(

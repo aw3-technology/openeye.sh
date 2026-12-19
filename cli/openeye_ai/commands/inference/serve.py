@@ -24,6 +24,11 @@ def serve(
         "--vlm-model",
         help="VLM model ID for perception (e.g. qwen/qwen3.5-9b, nvidia/nemotron-3.5-super-vl:free)",
     ),
+    vlm_provider: str | None = typer.Option(
+        None,
+        "--vlm-provider",
+        help="VLM provider: nebius, openrouter, or local ollama / llamacpp / mlx",
+    ),
     cortex_llm: str | None = typer.Option(
         None,
         "--cortex-llm",
@@ -74,6 +79,17 @@ def serve(
                 warmup_adapter(adapter, model)
         except Exception as e:
             rprint(f"[yellow]Warm-up failed ({e}), continuing anyway...[/yellow]")
+
+    if vlm_provider:
+        import os
+
+        from openeye_ai.vlm.providers import normalize_provider
+
+        try:
+            os.environ["OPENEYE_VLM_PROVIDER"] = normalize_provider(vlm_provider)
+        except ValueError as e:
+            rprint(f"[red]{e}[/red]")
+            raise typer.Exit(code=1)
 
     fastapi_app = create_app(
         adapter=adapter,
