@@ -17,7 +17,7 @@ const SCRIPT_ID = "angelsend-chat-widget";
 const READY_TIMEOUT_MS = 10_000;
 
 // Pages with a password form, the app itself, and full-screen slide decks.
-const EXCLUDED = ["/dashboard", "/login", "/reset-password", "/presentation", "/hackathon"];
+const EXCLUDED = ["/dashboard", "/login", "/reset-password", "/presentation", "/pitch-deck", "/hackathon"];
 
 type AngelSendWindow = Window & {
   __ANGELSEND_CHAT_LOADED__?: boolean;
@@ -89,7 +89,7 @@ function ChatLauncher({ configId }: { configId: string }) {
   };
 
   const className =
-    "fixed bottom-5 right-5 z-40 inline-flex items-center gap-2 rounded-full bg-primary px-4 py-3 text-sm font-medium text-primary-foreground shadow-lg transition-opacity hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background";
+    "print:hidden fixed bottom-5 right-5 z-40 inline-flex items-center gap-2 rounded-full bg-primary px-4 py-3 text-sm font-medium text-primary-foreground shadow-lg transition-opacity hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background";
 
   if (state === "open") return null;
   if (state === "failed") {
