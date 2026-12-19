@@ -14,7 +14,7 @@ export default function PrivacyPolicy() {
       <Navbar />
       <main>
         <PageHero size="sm" eyebrow="Legal" title="Privacy Policy">
-          <span className="text-sm">Last updated: November 22, 2026</span>
+          <span className="text-sm">Last updated: December 19, 2026</span>
         </PageHero>
         <div className="container max-w-3xl mx-auto px-4 pt-12 pb-20">
 
@@ -33,6 +33,7 @@ export default function PrivacyPolicy() {
               <ul className="list-disc pl-6 space-y-1">
                 <li>Account registration information (email address, display name)</li>
                 <li>Communications you send to us (support requests, feedback)</li>
+                <li>Messages you send in the website chat. The chat is provided by AngelSend and answered by an AI assistant; it loads only when you open it, and then stores a visitor ID in your browser so your conversation can continue</li>
                 <li>Any content you submit through the Service</li>
               </ul>
 

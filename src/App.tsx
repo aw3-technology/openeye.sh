@@ -8,6 +8,7 @@ import { AuthProvider } from "@/hooks/useAuth";
 import { ThemeProvider } from "@/hooks/useTheme";
 import { OpenEyeConnectionProvider } from "@/hooks/useOpenEyeConnection";
 import { ScrollToTop } from "@/components/ScrollToTop";
+import { ChatWidget } from "@/components/ChatWidget";
 import { ProtectedRoute } from "@/components/ProtectedRoute";
 import { DashboardErrorBoundary } from "@/components/DashboardErrorBoundary";
 const DashboardLayout = lazy(() =>
@@ -162,6 +163,7 @@ export const AppRoutes = () => (
         {/* ADD ALL CUSTOM ROUTES ABOVE THE CATCH-ALL "*" ROUTE */}
         <Route path="*" element={<NotFound />} />
       </Routes>
+      <ChatWidget />
     </AuthProvider>
   </>
 );
