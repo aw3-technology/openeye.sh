@@ -58,7 +58,9 @@ _MAX_BODY_BYTES = MAX_IMAGE_BYTES * 4 // 3 + 256 * 1024
 
 
 def _error(status: int, message: str) -> JSONResponse:
-    return JSONResponse(status_code=status, content={"error": message, "detail": message})
+    return JSONResponse(
+        status_code=status, content={"error": message, "detail": message}
+    )
 
 
 def _token() -> str:
@@ -124,7 +126,9 @@ async def _run(task: str, svc: InferenceService, body: dict) -> dict:
         kwargs = {
             "boxes": parse_boxes(options.get("boxes")),
             "points": parse_points(options.get("points")),
-            "model": parse_choice(options.get("model"), SEGMENTATION_MODELS, "segmentation"),
+            "model": parse_choice(
+                options.get("model"), SEGMENTATION_MODELS, "segmentation"
+            ),
         }
         svc.ensure_available(task)
         return await svc.segment(image, **kwargs)

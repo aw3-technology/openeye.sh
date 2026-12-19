@@ -165,7 +165,7 @@ def test_loop_registry_promotion(tmp_path):
     )
     from openeye_ai.config import MODELS_DIR
 
-    (MODELS_DIR / "mydet" / "yolov8n.pt").write_bytes(b"baseline")
+    (MODELS_DIR / "mydet" / "yolov8n.pt").write_bytes(b"baseline weights")
     cfg = LoopConfig(
         model="mydet",
         work_dir=tmp_path / "w",
@@ -327,3 +327,13 @@ def test_balanced_splits_never_empty():
             assert "train" in splits and "val" in splits, (n, frac, splits)
             assert splits == _balanced_splits(keys, frac)  # stable
     assert _balanced_splits(["only.jpg"], 0.2) in (["train"], ["val"])
+
+
+def test_find_weights_tie_is_deterministic(tmp_path):
+    from openeye_ai.mlops.feedback_loop import find_weights
+
+    for name in ("b.pt", "a.pt", "c.onnx"):
+        (tmp_path / name).write_bytes(b"same")
+    assert find_weights(tmp_path).name == "c.onnx"
+    (tmp_path / "a.pt").write_bytes(b"bigger file")
+    assert find_weights(tmp_path).name == "a.pt"

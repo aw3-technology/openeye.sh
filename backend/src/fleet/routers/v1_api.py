@@ -58,6 +58,7 @@ logger = logging.getLogger(__name__)
 router = APIRouter(tags=["Hosted API"])
 router.include_router(stream_router)
 
+
 def _catalog_entry(id, name, task, endpoint, cost_key, description, avail_task, **kw):
     return {
         "id": id,
@@ -561,7 +562,9 @@ async def segment(
     "/ocr",
     response_model=OcrResponse,
     responses=_ERRORS,
-    openapi_extra=request_body_schema({"model": {"type": "string", "enum": list(OCR_MODELS)}}),
+    openapi_extra=request_body_schema(
+        {"model": {"type": "string", "enum": list(OCR_MODELS)}}
+    ),
 )
 async def ocr(
     request: Request,

@@ -229,11 +229,12 @@ def build_yolo_dataset(
 
 
 def find_weights(model_dir: Path) -> Optional[Path]:
-    """Largest weights file in a model directory."""
+    """Largest weights file in a model directory (ties: last by name, so the
+    answer doesn't depend on the filesystem's listing order)."""
     if not model_dir.is_dir():
         return None
     files = [p for p in model_dir.iterdir() if p.suffix in _WEIGHT_SUFFIXES]
-    return max(files, key=lambda p: p.stat().st_size) if files else None
+    return max(files, key=lambda p: (p.stat().st_size, p.name)) if files else None
 
 
 def stage_candidate_dir(model_dir: Path, candidate: Path, dest: Path) -> Path:

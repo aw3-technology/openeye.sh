@@ -27,6 +27,14 @@ def openeye_binary() -> str:
     )
 
 
+def _child_env() -> dict[str, str]:
+    """The CLI's environment, forced to UTF-8 so Windows consoles' code pages
+    can't make it fail on output such as \u2713 (we decode as UTF-8)."""
+    import os
+
+    return {**os.environ, "PYTHONIOENCODING": "utf-8", "PYTHONUTF8": "1"}
+
+
 async def run_cli(
     *args: str,
     timeout: float = 60,
@@ -46,6 +54,7 @@ async def run_cli(
         stdin=asyncio.subprocess.PIPE if stdin_data else asyncio.subprocess.DEVNULL,
         stdout=asyncio.subprocess.PIPE,
         stderr=asyncio.subprocess.PIPE,
+        env=_child_env(),
     )
 
     try:
@@ -95,6 +104,7 @@ async def run_cli_streaming(
         stdin=asyncio.subprocess.DEVNULL,
         stdout=asyncio.subprocess.PIPE,
         stderr=asyncio.subprocess.PIPE,
+        env=_child_env(),
     )
     buffers: dict[str, list[str]] = {"stdout": [], "stderr": []}
     splitter = re.compile(r"[\r\n]+")

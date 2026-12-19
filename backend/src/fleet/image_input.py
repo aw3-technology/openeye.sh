@@ -263,7 +263,9 @@ async def read_image_request(
             raise HTTPException(400, "Invalid JSON body")
         if not isinstance(body, dict):
             raise HTTPException(400, "JSON body must be an object")
-        if not require_image and not (body.get("image_base64") or body.get("image_url")):
+        if not require_image and not (
+            body.get("image_base64") or body.get("image_url")
+        ):
             return None, body, ""
         source = (
             "base64" if body.get("image_base64") else str(body.get("image_url") or "")

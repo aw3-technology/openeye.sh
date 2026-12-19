@@ -259,7 +259,7 @@ def test_repull_imported_model_from_source(oe_home, tmp_path, monkeypatch):
     src.unlink()
     r = runner.invoke(app, ["pull", "x", "--force"])
     assert r.exit_code == 1
-    assert "no longer exists" in r.output
+    assert "no longer exists" in " ".join(r.output.split())
 
 
 @pytest.mark.slow
