@@ -80,7 +80,7 @@ export default function Credits() {
   const currentBalance = getTotalBalance(balance.data);
 
   const creditCosts = [
-    { endpoint: "POST /v1/detect", model: "YOLOv8", credits: 1, icon: Eye, status: "Live" },
+    { endpoint: "POST /v1/detect", model: "RF-DETR Nano", credits: 1, icon: Eye, status: "Live" },
     { endpoint: "POST /v1/depth", model: "Depth Anything V2", credits: 2, icon: Box, status: "Self-hosted only (501 on openeye.sh)" },
     { endpoint: "POST /v1/describe", model: "VLM (Qwen2.5-VL)", credits: 3, icon: ScanSearch, status: "Live" },
   ];

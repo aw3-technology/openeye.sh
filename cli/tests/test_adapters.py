@@ -437,7 +437,7 @@ class TestRFDETRAdapter:
             fake_dets = MagicMock()
             fake_dets.xyxy = np.array([[10, 20, 50, 80], [30, 10, 70, 60]])
             fake_dets.confidence = np.array([0.92, 0.75])
-            fake_dets.class_id = np.array([0, 1])
+            fake_dets.class_id = np.array([1, 90])
         else:
             fake_dets = detections
         mock_model = MagicMock()
@@ -456,6 +456,7 @@ class TestRFDETRAdapter:
         result = adapter._do_predict(_rgb_image())
         _assert_detection_result(result)
         assert len(result["objects"]) == 2
+        assert [o["label"] for o in result["objects"]] == ["person", "toothbrush"]
         assert result["depth_map"] is None
         for obj in result["objects"]:
             _assert_bbox_normalized(obj["bbox"])

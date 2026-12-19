@@ -55,7 +55,7 @@ export const plan: PlanSection[] = [
         "**Stage:** pre-revenue, with one founder and very early adoption: 247 package downloads in the last month [[oe-pypi]].",
         "**Business model:** free local software, pay-per-call hosted API, a proposed Team plan, and annual contracts for sites that run cameras and robots.",
         `**Plan:** a ${raise} round funds about two and a half years in the base case and takes OpenEye to ${usd(base29.arr)} of annual recurring revenue (ARR) by the end of 2029. The upside case reaches ${usd(up29.arr)}.`,
-        "**Biggest risks:** adoption is unproven, well-funded rivals already ship vision MCP servers, and the hosted detector must move off an AGPL-licensed model before paid growth.",
+        "**Biggest risks:** adoption is unproven, well-funded rivals already ship vision MCP servers, and two of the local models carry an AGPL license that customers may need to buy out of.",
       ] },
     ],
   },
@@ -178,7 +178,7 @@ export const plan: PlanSection[] = [
       { type: "p", text: "These list prices cap what OpenEye can charge for plain detection [[rf-pricing]] [[aws-price]] [[azure-price]] [[google-price]]. The hosted API's role is convenience and a path to the paid plans. It shouldn't be the main profit source." },
       { type: "h3", text: "Cost to serve" },
       { type: "list", items: [
-        "**Detection:** about $0.05 per 1,000 calls, assuming one second of CPU and 2 GB of memory for 1.5 seconds at Vercel's list prices [[vercel-price]]. This is an estimate, not a measurement.",
+        "**Detection:** about $0.09 per 1,000 calls, assuming two seconds of CPU and 2 GB of memory for 2.5 seconds at Vercel's list prices [[vercel-price]]. This is an estimate, not a measurement.",
         "**Description:** about $2 per 1,000 calls, assuming 2,000 input and 400 output tokens at OpenRouter's price for Qwen2.5-VL 72B [[openrouter]].",
         "**Payments:** Stripe takes 2.9% plus $0.30 [[stripe]]. That is 8.9% of a $5 purchase and 4.4% of a $20 one, so credit packs should start at $20.",
       ] },
@@ -214,7 +214,7 @@ export const plan: PlanSection[] = [
     title: "Roadmap and milestones",
     blocks: [
       { type: "table", caption: "Milestones and the decision each one informs", columns: ["When", "Deliver", "Measure", "If it misses"], rows: [
-        ["Q1 2027", "Move hosted detection to a permissively licensed model; publish the agent benchmark", `${int(scenarios.base.firstQuarterSignups)} sign-ups in the quarter`, "Interview users before building more"],
+        ["Q1 2027", "Publish the agent benchmark; show license notices at install", `${int(scenarios.base.firstQuarterSignups)} sign-ups in the quarter`, "Interview users before building more"],
         ["Q2 2027", "One-minute setup in four major clients; close the round", "Weekly active MCP users, tracked with consent", "Cut spend to the founder only"],
         ["Q3 2027", "First engineer; ROS 2 adapter; Team plan", "Five design partners", "Drop the Team plan and focus on the API"],
         ["Q4 2027", "First paid deployment; Cyber Resilience Act readiness", `${usd(years.base[0].arr)} ARR`, "Delay the solutions hire"],
@@ -241,9 +241,9 @@ export const plan: PlanSection[] = [
     blocks: [
       { type: "p", text: "Two areas could stop the business if handled badly: model licenses, and how the safety features are described. This section is our reading and needs a lawyer's review." },
       { type: "h3", text: "Model licenses" },
-      { type: "p", text: "OpenEye's MIT license covers its own code, not the models it runs. Ultralytics states that its YOLO models are AGPL-3.0 by default and that commercial use behind an API needs either open-sourcing the whole project or an Enterprise License [[ul-license]]. The hosted detection endpoint currently runs YOLOv8n. **Moving it to RF-DETR Nano, which is Apache 2.0 [[rfdetr]], is the first milestone in this plan.** YOLO stays available for local use with its license shown." },
+      { type: "p", text: "OpenEye's MIT license covers its own code, not the models it runs. Ultralytics states that its YOLO models are AGPL-3.0 by default and that commercial use behind an API needs either open-sourcing the whole project or an Enterprise License [[ul-license]]. The hosted detection endpoint therefore runs RF-DETR Nano, which is Apache 2.0 [[rfdetr]]. YOLO stays available for local use with its license shown." },
       { type: "table", caption: "Licenses of the models OpenEye uses", columns: ["Model", "License", "Action"], rows: [
-        ["YOLOv8, YOLO11", "AGPL-3.0 or paid [[ul-license]]", "Remove from the paid API; show a notice at install"],
+        ["YOLOv8, YOLO11", "AGPL-3.0 or paid [[ul-license]]", "Not used in the hosted API; show a notice at install"],
         ["RF-DETR Nano to Large", "Apache 2.0; some other sizes need a paid plan [[rfdetr]]", "Use Nano to Large only"],
         ["SAM 2", "Apache 2.0 [[sam2-license]]", "None"],
         ["Depth Anything V2 Small", "Apache 2.0; larger sizes are non-commercial [[depth-license]]", "Keep to Small"],
@@ -324,7 +324,7 @@ export const plan: PlanSection[] = [
         ["Nobody needs it", "Adoption is tiny, and few vision servers exist in the registry", "Benchmark and user interviews before hiring", "Sign-ups below half of plan for two quarters"],
         ["General models get cheap and fast", "They already count and detect well", "Focus on local, real-time and checkable uses", "A general model under one second at a tenth of a cent"],
         ["Larger rivals add local, account-free agents", "Roboflow and Ultralytics have the models, users and money", "Stay neutral, support their models, win on setup time", "A local MCP release from either"],
-        ["License dispute", "Paid detection currently uses an AGPL model", "Switch to RF-DETR Nano first; legal review", "Any notice from a rights holder"],
+        ["License dispute", "The local YOLO models are AGPL, and the hosted API used one until December 2026", "Hosted detection now runs RF-DETR Nano; legal review", "Any notice from a rights holder"],
         ["A person is hurt near a deployment", "Harm, liability and loss of trust", "Never the only safeguard; contract terms; insurance before the first site", "A customer removing certified protection"],
         ["One founder", "Work stops if the founder does", "Engineer as first hire; public code and docs", "Releases slipping"],
         ["Supplier change", "Description runs on one model through one gateway", "Test a second model and provider each quarter", "Price or availability notices"],

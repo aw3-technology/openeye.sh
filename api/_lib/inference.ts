@@ -7,11 +7,12 @@ import type { ServerResponse } from "node:http";
 import { pool } from "./db.js";
 import type { ApiKeyContext } from "./api-key-auth.js";
 import { CREDIT_COSTS, deduct, getBalances, refund } from "./credits.js";
-import { decodeImage, detect } from "./yolo.js";
+import { decodeImage, detect } from "./detector.js";
 import { HttpError } from "./http.js";
 
 const RATE_WINDOW_SECONDS = 60;
 const MAX_PROMPT_LENGTH = 2000;
+export const DETECT_MODEL = "rfdetr-nano";
 export const VLM_MODEL = process.env.OPENROUTER_VLM_MODEL || "qwen/qwen2.5-vl-72b-instruct";
 
 export const vlmConfigured = () => Boolean(process.env.OPENROUTER_API_KEY);
@@ -19,8 +20,8 @@ export const vlmConfigured = () => Boolean(process.env.OPENROUTER_API_KEY);
 export function models() {
   return [
     {
-      id: "yolov8",
-      name: "YOLOv8 Nano",
+      id: DETECT_MODEL,
+      name: "RF-DETR Nano",
       task: "detection",
       credits_per_call: CREDIT_COSTS.detect,
       description: "Real-time object detection with 80 COCO classes.",
@@ -124,10 +125,10 @@ export async function runDetect(ctx: ApiKeyContext, bytes: Buffer, confidence: n
     throw new HttpError(400, "confidence must be between 0 and 1");
   }
   const image = decodeImage(bytes);
-  return metered(ctx, endpoint, "yolov8", CREDIT_COSTS.detect, async () => {
+  return metered(ctx, endpoint, DETECT_MODEL, CREDIT_COSTS.detect, async () => {
     const { objects, inferenceMs } = await detect(image, confidence);
     return {
-      model: "yolov8",
+      model: DETECT_MODEL,
       objects,
       image: { width: image.width, height: image.height },
       inference_ms: Math.round(inferenceMs * 100) / 100,

@@ -14,7 +14,7 @@ vi.mock("../../../api/_lib/db.js", () => ({ pool: { query } }));
 vi.mock("../../../api/_lib/auth.js", () => {
   throw new Error("api/v1.ts must not import Better Auth");
 });
-vi.mock("../../../api/_lib/yolo.js", () => ({
+vi.mock("../../../api/_lib/detector.js", () => ({
   decodeImage: vi.fn(() => ({ width: 2, height: 2 })),
   detect: vi.fn(async () => ({ objects: [{ label: "cat", confidence: 0.9 }], inferenceMs: 5 })),
 }));
@@ -59,7 +59,7 @@ describe("hosted /v1 routing", () => {
   it("serves the model catalog without a key", async () => {
     const res = await call("GET", "/api/v1?__path=models");
     expect(res.statusCode).toBe(200);
-    expect(JSON.parse(res.body).map((m: { id: string }) => m.id)).toContain("yolov8");
+    expect(JSON.parse(res.body).map((m: { id: string }) => m.id)).toContain("rfdetr-nano");
   });
 
   it("serves an OpenAPI document covering every route, without a key", async () => {
@@ -105,7 +105,7 @@ describe("hosted /v1 routing", () => {
     });
     expect(res.statusCode).toBe(400);
     const insert = query.mock.calls.find(([sql]) => String(sql).includes("insert into api_usage_log"));
-    expect(insert?.[1]).toEqual(["key-1", "user-1", "/v1/detect", "yolov8", 0, null, 400, "openeye-mcp/0.3.0"]);
+    expect(insert?.[1]).toEqual(["key-1", "user-1", "/v1/detect", "rfdetr-nano", 0, null, 400, "openeye-mcp/0.3.0"]);
   });
 
   describe("image input formats", () => {
