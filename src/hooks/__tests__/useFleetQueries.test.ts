@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach } from "vitest";
+import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { renderHook, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { createElement, type ReactNode } from "react";
@@ -79,6 +79,7 @@ import {
   usePushOTAUpdate,
   useFleetSummary,
 } from "@/hooks/useFleetQueries";
+import { useAuth } from "@/hooks/useAuth";
 
 // ── Test wrapper ────────────────────────────────────────────────
 
@@ -101,6 +102,22 @@ const fakeAlert = { id: "alert-1", severity: "warning", resolved: false };
 describe("useFleetQueries", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+  });
+
+  describe("demo user", () => {
+    afterEach(() => {
+      vi.unstubAllEnvs();
+      vi.mocked(useAuth).mockReturnValue({ user: { id: "test-user" } } as ReturnType<typeof useAuth>);
+    });
+
+    it.each([["cloud", "idle", 0], ["local", "fetching", 1]])("on %s: %s", (env, status, calls) => {
+      vi.stubEnv("VITE_DEPLOY_ENV", env);
+      vi.mocked(useAuth).mockReturnValue({ user: { id: "demo-user-000" }, isDemo: true } as ReturnType<typeof useAuth>);
+      mockFleet.listDevices.mockResolvedValue([]);
+      const { result } = renderHook(() => useFleetDevices(), { wrapper: createWrapper() });
+      expect(result.current.fetchStatus).toBe(status);
+      expect(mockFleet.listDevices).toHaveBeenCalledTimes(calls);
+    });
   });
 
   // ── Device queries ─────────────────────────────────────────────

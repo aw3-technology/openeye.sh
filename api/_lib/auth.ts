@@ -1,6 +1,7 @@
 import { betterAuth } from "better-auth";
 import { genericOAuth } from "better-auth/plugins";
 import type { SocialProviders } from "better-auth/social-providers";
+import { claimUnverifiedAccount } from "./claim-account.js";
 import { pool } from "./db.js";
 import { actionEmail, emailConfigured, sendEmail } from "./email.js";
 
@@ -141,6 +142,14 @@ function createAuth() {
             tokenEndpointAuth: { method: "none" },
             pkce: true,
             scopes: ["openid", "email", "profile"],
+            // Runs once the ID token is verified and before Better Auth looks up
+            // the local account to link, which must have a confirmed email.
+            mapProfileToUser: async (profile) => {
+              if (profile.emailVerified === true && typeof profile.email === "string") {
+                await claimUnverifiedAccount(profile.email);
+              }
+              return {};
+            },
           },
         ],
       }),

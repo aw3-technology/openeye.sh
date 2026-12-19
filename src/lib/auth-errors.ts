@@ -5,6 +5,10 @@ export function oauthErrorMessage(code: string | null): string | null {
     return "Single sign-on is briefly unavailable. Try again in a moment, or use email and password.";
   }
   if (code === "access_denied") return "Sign-in was cancelled.";
+  // The provider didn't report the email as verified, so it can't open the existing account.
+  if (code === "account_not_linked") {
+    return "An OpenEye account with this email already exists, but that sign-in couldn't confirm the address. Use \"Forgot password?\" to get in.";
+  }
   // Email confirmation links (Better Auth /verify-email) come back with these.
   if (code === "TOKEN_EXPIRED" || code === "INVALID_TOKEN") {
     return "That confirmation link has expired or was already used. Sign in to get a new one.";

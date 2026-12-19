@@ -1,5 +1,5 @@
 import { useState, useEffect, useMemo } from "react";
-import { useSearchParams } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 import { useQueryClient } from "@tanstack/react-query";
 import {
   Eye,
@@ -8,6 +8,7 @@ import {
   Info,
 } from "lucide-react";
 import { toast } from "sonner";
+import { useAuth } from "@/hooks/useAuth";
 import {
   useCreditBalance,
   usePricingTiers,
@@ -34,6 +35,7 @@ import { ReferralCard } from "@/components/dashboard/ReferralCard";
 export default function Credits() {
   const [searchParams, setSearchParams] = useSearchParams();
   const qc = useQueryClient();
+  const { isDemo } = useAuth();
   const balance = useCreditBalance();
   const tiers = usePricingTiers();
   const checkout = useCreateCheckout();
@@ -87,6 +89,25 @@ export default function Credits() {
     <div className="space-y-6">
       <h1 className="font-display text-3xl font-light">Credits & Billing</h1>
 
+      {isDemo && (
+        <div className="flex items-start gap-3 rounded-lg border border-foreground/10 bg-card p-4">
+          <Info className="mt-0.5 h-4 w-4 shrink-0 text-primary" />
+          <div className="text-sm">
+            <p className="font-medium">The demo has no credit account</p>
+            <p className="mt-1 text-muted-foreground">
+              <Link
+                to="/login"
+                state={{ from: "/dashboard/credits" }}
+                className="text-primary underline-offset-2 hover:underline"
+              >
+                Sign in
+              </Link>{" "}
+              to see your balance, buy credits and get your referral link.
+            </p>
+          </div>
+        </div>
+      )}
+
       {balance.isError && (
         <div role="alert" className="flex items-start gap-3 rounded-lg border border-foreground/10 bg-card p-4">
           <Info className="mt-0.5 h-4 w-4 shrink-0 text-primary" />
@@ -101,7 +122,7 @@ export default function Credits() {
       )}
 
       {/* Balance + stats row */}
-      {!balance.isError && <CreditStats
+      {!isDemo && !balance.isError && <CreditStats
         balance={balance}
         currentBalance={currentBalance}
         txStats={txStats}
@@ -109,10 +130,10 @@ export default function Credits() {
       />}
 
       {/* Referral link (hidden when the program is off or unreachable) */}
-      {!balance.isError && <ReferralCard />}
+      {!isDemo && !balance.isError && <ReferralCard />}
 
       {/* Pricing tiers */}
-      <div>
+      {!isDemo && <div>
         <h2 className="mb-3 text-lg font-medium">Buy Credits</h2>
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {tiers.data?.pricing_tiers?.map((tier) => (
@@ -135,7 +156,7 @@ export default function Credits() {
             <p className="col-span-full text-sm text-muted-foreground">Credit packs couldn't be loaded. Refresh to try again.</p>
           )}
         </div>
-      </div>
+      </div>}
 
       {/* Credit costs reference */}
       <div>
@@ -178,11 +199,11 @@ export default function Credits() {
       </div>
 
       {/* Transaction history */}
-      <TransactionHistory
+      {!isDemo && <TransactionHistory
         transactions={transactions}
         txPage={txPage}
         setTxPage={setTxPage}
-      />
+      />}
     </div>
   );
 }
