@@ -111,12 +111,10 @@ def _catalog_info(name: str) -> dict:
         return {}
 
 
-async def models(
-    request: Request,
-    api_key: str = Depends(_valid_api_key),
-):
+async def models(request: Request):
     """List the models this server serves (all of them with `serve a,b,c`)
-    with credit costs; `loaded` says which are in memory now."""
+    with credit costs; `loaded` says which are in memory now. Public, like the
+    hosted GET /v1/models; a server started with --api-key still guards it."""
     state = get_state(request)
     mgr = getattr(state, "models", None)
     if mgr is not None and getattr(mgr, "names", None):

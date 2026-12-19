@@ -402,3 +402,9 @@ def test_v1_describe_json_prompt(v1_client, jpeg_bytes):
     )
     assert resp.status_code == 200, resp.text
     assert seen == ["count cats"]
+
+
+def test_v1_models_is_public_like_hosted(v1_client):
+    resp = v1_client.get("/v1/models")
+    assert resp.status_code == 200
+    assert resp.json()["models"][0]["name"] == "test-model"

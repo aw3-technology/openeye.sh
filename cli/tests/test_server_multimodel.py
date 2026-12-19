@@ -607,3 +607,8 @@ def test_v1_models_lists_every_served_model():
     assert models["yolov8"]["default"] and models["yolov8"]["loaded"]
     assert not models["sam2"]["loaded"]
     assert all("task" in m and "credits_per_call" in m for m in models.values())
+
+
+def test_v1_models_still_needs_server_key_when_set():
+    app, _, _ = make_app(api_key="s3cret")
+    assert TestClient(app).get("/v1/models").status_code == 401

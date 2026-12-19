@@ -21,7 +21,7 @@ import { loadImage } from "./_lib/image-input.js";
 import { applyCors, HttpError, readRawBody, sendJson } from "./_lib/http.js";
 import { isOneProfileToken, oneProfileContext } from "./_lib/oneprofile.js";
 
-const SERVER_INFO = { name: "openeye", title: "OpenEye", version: "0.3.2", websiteUrl: "https://openeye.sh" };
+const SERVER_INFO = { name: "openeye", title: "OpenEye", version: "0.4.0", websiteUrl: "https://openeye.sh" };
 // Newest first; we answer with the client's version when we support it.
 const PROTOCOL_VERSIONS = ["2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05"];
 const INSTRUCTIONS =
