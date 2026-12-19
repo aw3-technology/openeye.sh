@@ -164,7 +164,11 @@ class RolloutService:
         if status == CommandStatus.FAILED.value:
             return "failed"
         if status == CommandStatus.COMPLETED.value:
-            if result.get("error") or result.get("success") is False:
+            if (
+                result.get("error")
+                or result.get("success") is False
+                or result.get("status") == "failed"
+            ):
                 return "failed"
             return "completed"
         return "pending"
