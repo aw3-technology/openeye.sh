@@ -84,4 +84,4 @@ openeye serve yolov8 --host 0.0.0.0 --api-key my-secret
 # or: OPENEYE_SERVER_API_KEY=my-secret openeye serve yolov8 --host 0.0.0.0
 ```
 
-Every route except /health then needs Authorization: Bearer my-secret or X-API-Key: my-secret. WebSockets also accept ?token=my-secret. The static pages /, /docs and /openapi.json stay open. The /v1 routes accept that key; without a server key they accept any key starting with oe_. The openeye.sh dashboard doesn't send a key yet, so run without one when you use the dashboard.
+Every route except /health then needs Authorization: Bearer my-secret or X-API-Key: my-secret. WebSockets and event streams (GET .../stream) also accept ?token=my-secret. The static pages /, /docs and /openapi.json stay open. The /v1 routes accept that key; without a server key they accept any key starting with oe_. To use a keyed server from the openeye.sh dashboard, enter the key in the Server dialog next to the URL; it is stored only in that browser.
