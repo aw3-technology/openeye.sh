@@ -350,7 +350,9 @@
 }
 
 .oe-agent-gradient {
-  background: linear-gradient(100deg, hsl(202 80% 30%), hsl(262 38% 33%) 52%, hsl(356 66% 42%));
+  /* border-box: sized to the padding box, the gradient repeated under the translucent
+     border and showed a red sliver on the left rim and a blue one on the right. */
+  background: linear-gradient(100deg, hsl(202 80% 30%), hsl(262 38% 33%) 52%, hsl(356 66% 42%)) border-box;
 }
 
 .oe-orb {
