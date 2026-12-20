@@ -31,9 +31,21 @@ Not inspected / gaps
 - Local DashboardSidebar tests took 2–4 s each and timed out at load average ~300 (other sessions). They pass
   in CI and when the machine is idle.
 
+Follow-up the same day (128db45 → 4b4a5c4, all deployed, smoke 9/9)
+- The rail's "Agent" section is now "Autonomy". The Settings pages also lost their tabs that repeated the sidebar.
+- Signed-in requests no longer wait for 1Profile discovery. getSessionAuth() is Better Auth without the 1Profile
+  provider, used by requireUser and by get-session with a cookie. Cold signed-in get-session: ~2 s → 0.4 s.
+- Agent tested on a real account (Claude in Chrome). get_credits crashed because Cred /transactions answers
+  `{ transactions, limit, offset }`, not `{ data, count }`. The proxy also passed every AW3 app's rows (Scrappy,
+  QuickTube, Kavanah, Electrum). It now filters to OpenEye's credit type and answers `{ data, has_more }`. The prompt
+  now explains Electrum.
+- The agent-button pill showed colored slivers at both ends. Its gradient is now sized to the border box.
+- MCP registry: 0.4.0 is already the latest there. Glama: the server listing is already verified for aw3-technology;
+  there is no openeye.sh connector listing to claim. Both closed.
+
 Carried forward
-- MCP registry publish of 0.4.0 needs the user's `mcp-publisher login github`. The Glama claim token is still needed.
-- The rail's "Agent" section (perception agent loop) shares its name with the Agent chat. Renaming it is the user's call.
+- Cred has NO OpenEye credit packs, so nobody can buy credits. The page now says so. Creating packs (prices) is the
+  user's call.
 - Re-check homepage LCP in Viziera.
 
 ## 2026-12-19
