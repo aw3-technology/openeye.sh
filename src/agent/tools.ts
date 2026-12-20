@@ -100,7 +100,7 @@ const reads: Record<string, ReadTool> = {
       return {
         openeye_credits: getTotalBalance(balance),
         electrum: getElectrumBalance(balance),
-        recent_transactions: recent?.data.map((t) => ({ type: t.type, amount: t.amount, reason: t.reason ?? t.description, at: t.created_at })) ?? "unavailable",
+        recent_transactions: recent?.data?.map((t) => ({ type: t.type, amount: t.amount, reason: t.reason ?? t.description, at: t.created_at })) ?? "unavailable",
       };
     },
   },

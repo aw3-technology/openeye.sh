@@ -16,6 +16,7 @@ interface TransactionHistoryProps {
   transactions: ReturnType<typeof useCreditTransactions>;
   txPage: number;
   setTxPage: React.Dispatch<React.SetStateAction<number>>;
+  /** Unused: Cred reports only whether another page follows. */
   pageSize?: number;
 }
 
@@ -23,21 +24,16 @@ export function TransactionHistory({
   transactions,
   txPage,
   setTxPage,
-  pageSize = 20,
 }: TransactionHistoryProps) {
-  const totalTx = transactions.data?.count ?? 0;
-  const totalPages = Math.max(1, Math.ceil(totalTx / pageSize));
+  // Cred gives no total, only whether another page follows.
+  const rows = transactions.data?.data ?? [];
+  const hasMore = transactions.data?.has_more === true;
 
   return (
     <div>
       <div className="mb-3 flex items-center justify-between">
         <h2 className="text-lg font-medium">Transaction History</h2>
-        {totalTx > 0 && (
-          <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
-            <Receipt className="h-3.5 w-3.5" />
-            {totalTx.toLocaleString()} total
-          </div>
-        )}
+        <Receipt className="h-4 w-4 text-muted-foreground" aria-hidden />
       </div>
       <Card>
         <Table>
@@ -50,7 +46,7 @@ export function TransactionHistory({
             </TableRow>
           </TableHeader>
           <TableBody>
-            {transactions.data?.data?.map((tx) => (
+            {rows.map((tx) => (
               <TableRow key={tx.id}>
                 <TableCell className="text-xs tabular-nums">
                   {new Date(tx.created_at).toLocaleDateString()}
@@ -71,7 +67,7 @@ export function TransactionHistory({
                     {tx.type}
                   </Badge>
                 </TableCell>
-                <TableCell className="text-xs">{tx.description}</TableCell>
+                <TableCell className="text-xs">{tx.reason ?? tx.description}</TableCell>
                 <TableCell
                   className={`text-right text-xs tabular-nums font-medium ${
                     tx.amount > 0 ? "text-green-600" : "text-red-500"
@@ -98,7 +94,7 @@ export function TransactionHistory({
             )}
             {!transactions.isLoading &&
               !transactions.isError &&
-              (transactions.data?.data.length ?? 0) === 0 && (
+              rows.length === 0 && (
                 <TableRow>
                   <TableCell colSpan={4} className="text-center text-sm text-muted-foreground">
                     No transactions yet.
@@ -107,7 +103,7 @@ export function TransactionHistory({
               )}
           </TableBody>
         </Table>
-        {totalPages > 1 && (
+        {(txPage > 0 || hasMore) && (
           <div className="flex items-center justify-end gap-2 border-t px-4 py-2">
             <Button
               variant="ghost"
@@ -121,15 +117,15 @@ export function TransactionHistory({
             </Button>
             <span
               className="text-xs text-muted-foreground"
-              aria-label={`Page ${txPage + 1} of ${totalPages}`}
+              aria-label={`Page ${txPage + 1}`}
             >
-              {txPage + 1} / {totalPages}
+              Page {txPage + 1}
             </span>
             <Button
               variant="ghost"
               size="icon"
               className="h-8 w-8"
-              disabled={txPage >= totalPages - 1}
+              disabled={!hasMore}
               onClick={() => setTxPage((p) => p + 1)}
               aria-label="Next page"
             >

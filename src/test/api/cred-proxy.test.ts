@@ -73,6 +73,19 @@ describe("cred proxy", () => {
     expect(url.searchParams.get("limit")).toBe("20");
   });
 
+  it("lists only OpenEye's transactions, as { data, has_more }", async () => {
+    vi.stubEnv("CRED_CREDIT_TYPE_ID", "oe-type");
+    const rows = [
+      { id: "1", credit_type_id: "oe-type", amount: -1, reason: "OpenEye API /v1/detect" },
+      { id: "2", credit_type_id: "scrappy-type", amount: -5, reason: "Cloud browser session" },
+    ];
+    fetchMock.mockResolvedValueOnce(new Response(JSON.stringify({ transactions: rows, limit: 2, offset: 0 }), { status: 200 }));
+    const res = await call("GET", "/api/cred/transactions?offset=0&limit=2&credit_type_id=other");
+    vi.unstubAllEnvs();
+    expect(new URL(String(fetchMock.mock.calls[0][0])).searchParams.get("credit_type_id")).toBe("oe-type");
+    expect(JSON.parse(res.body)).toEqual({ data: [rows[0]], has_more: true });
+  });
+
   it("forces identity into user sync", async () => {
     await call("POST", "/api/cred/users", { external_id: "someone-else", user_id: "someone-else" });
     const body = JSON.parse(String((fetchMock.mock.calls[0][1] as RequestInit).body));

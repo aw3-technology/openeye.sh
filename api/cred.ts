@@ -133,7 +133,8 @@ export default async function handler(req: IncomingMessage, res: ServerResponse)
       else search.set("user_id", user.id);
     }
 
-    if (path === "pricing-tiers" && creditTypeId) search.set("credit_type_id", creditTypeId);
+    // Cred's account is shared by several apps: list only OpenEye's credits.
+    if ((path === "pricing-tiers" || path === "transactions") && creditTypeId) search.set("credit_type_id", creditTypeId);
 
     // Electrum balance (read-only), for a verified email only.
     const sharedEmail = electrumEmail(user.email, user.emailVerified);
@@ -203,6 +204,19 @@ export default async function handler(req: IncomingMessage, res: ServerResponse)
         );
         responseData = JSON.stringify(parsed);
       }
+    }
+
+    // Cred answers { transactions, limit, offset } with no total. The dashboard reads
+    // { data, has_more }; rows of another app's credits are dropped even if Cred ignored
+    // the filter (it listed Scrappy, QuickTube, Kavanah and Electrum rows on 2026-12-20).
+    if (path === "transactions" && upstream.status === 200) {
+      const parsed = JSON.parse(responseData);
+      const rows: { credit_type_id?: string }[] = Array.isArray(parsed.transactions) ? parsed.transactions : [];
+      const limit = Number(search.get("limit")) || rows.length;
+      responseData = JSON.stringify({
+        data: creditTypeId ? rows.filter((t) => t.credit_type_id === creditTypeId) : rows,
+        has_more: rows.length >= limit && limit > 0,
+      });
     }
 
     if (path === "pricing-tiers" && upstream.status === 200 && creditTypeId) {

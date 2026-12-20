@@ -106,7 +106,7 @@ export const credApi = {
 
   /** GET /transactions */
   getTransactions(page = 0, pageSize = 20) {
-    return request<{ data: CreditTransaction[]; count: number }>(
+    return request<{ data: CreditTransaction[]; has_more: boolean }>(
       `transactions?offset=${page * pageSize}&limit=${pageSize}`,
     );
   },

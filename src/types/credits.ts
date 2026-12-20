@@ -18,7 +18,7 @@ export interface CreditTransaction {
   user_id: string;
   amount: number;
   type: "purchase" | "deduction" | "refund" | "bonus" | "issued" | "deducted";
-  description: string;
+  description?: string;
   reason?: string;
   created_at: string;
   credit_type_id?: string;
