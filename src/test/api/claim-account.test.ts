@@ -42,3 +42,31 @@ describe("1Profile sign-in on an unconfirmed account", () => {
     expect(query).not.toHaveBeenCalled();
   });
 });
+
+describe.each([
+  ["google", "GOOGLE", [true], [false, undefined, "true"]],
+  ["apple", "APPLE", [true, "true"], [false, undefined, "false"]],
+] as const)("%s sign-in on an unconfirmed account", (provider, envPrefix, verified, unverified) => {
+  let mapProfileToUser: MapProfile;
+  beforeEach(async () => {
+    vi.resetModules();
+    vi.stubEnv(`${envPrefix}_CLIENT_ID`, "id");
+    vi.stubEnv(`${envPrefix}_CLIENT_SECRET`, "secret");
+    const auth = (await (await import("../../../api/_lib/auth")).getAuth()) as unknown as {
+      options: { socialProviders: Record<string, { mapProfileToUser: MapProfile }> };
+    };
+    vi.unstubAllEnvs();
+    mapProfileToUser = auth.options.socialProviders[provider].mapProfileToUser;
+    query.mockClear();
+  });
+
+  it.each(verified)("claims the account when email_verified is %s", async (email_verified) => {
+    await mapProfileToUser({ email: "A@Example.com", email_verified });
+    expect((query.mock.calls[0] as unknown as [string, string[]])[1]).toEqual(["a@example.com"]);
+  });
+
+  it.each(unverified)("does nothing when email_verified is %s", async (email_verified) => {
+    await mapProfileToUser({ email: "a@example.com", email_verified });
+    expect(query).not.toHaveBeenCalled();
+  });
+});

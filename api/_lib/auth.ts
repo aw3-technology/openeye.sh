@@ -37,17 +37,32 @@ const vercelHost =
 const baseURL = process.env.BETTER_AUTH_URL || (vercelHost ? `https://${vercelHost}` : "http://localhost:8080");
 
 // Social providers are only enabled when their credentials are configured.
+// Each one, like 1Profile below, claims an unconfirmed local account for an
+// email the provider reports as verified (claim-account.ts). Better Auth runs
+// mapProfileToUser before it looks up the account to link, and refuses to link
+// to an unconfirmed one (requireLocalEmailVerified), answering account_not_linked.
 const socialProviders: SocialProviders = {};
 if (process.env.GOOGLE_CLIENT_ID && process.env.GOOGLE_CLIENT_SECRET) {
   socialProviders.google = {
     clientId: process.env.GOOGLE_CLIENT_ID,
     clientSecret: process.env.GOOGLE_CLIENT_SECRET,
+    mapProfileToUser: async (profile) => {
+      if (profile.email_verified === true) await claimUnverifiedAccount(profile.email);
+      return {};
+    },
   };
 }
 if (process.env.APPLE_CLIENT_ID && process.env.APPLE_CLIENT_SECRET) {
   socialProviders.apple = {
     clientId: process.env.APPLE_CLIENT_ID,
     clientSecret: process.env.APPLE_CLIENT_SECRET,
+    mapProfileToUser: async (profile) => {
+      // Apple sends email_verified as true or "true".
+      if (String(profile.email_verified) === "true" && typeof profile.email === "string") {
+        await claimUnverifiedAccount(profile.email);
+      }
+      return {};
+    },
   };
 }
 
