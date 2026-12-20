@@ -66,7 +66,38 @@ if (process.env.APPLE_CLIENT_ID && process.env.APPLE_CLIENT_SECRET) {
   };
 }
 
-function createAuth() {
+/**
+ * Sign in with 1Profile (OIDC). OpenEye is a public client (PKCE, no secret), registered
+ * with redirect URIs <origin>/api/auth/callback/1profile for openeye.sh and localhost:8080.
+ * Better Auth fetches the discovery document when an instance with it initializes.
+ */
+const oneProfilePlugin = () =>
+  genericOAuth({
+    config: [
+      {
+        providerId: "1profile",
+        discoveryUrl: ONEPROFILE_DISCOVERY_URL,
+        clientId: process.env.ONEPROFILE_CLIENT_ID ?? "client_5239446173344611bdddf84a23d4cf2b",
+        tokenEndpointAuth: { method: "none" },
+        pkce: true,
+        scopes: ["openid", "email", "profile"],
+        // Runs once the ID token is verified and before Better Auth looks up
+        // the local account to link, which must have a confirmed email.
+        mapProfileToUser: async (profile) => {
+          if (profile.emailVerified === true && typeof profile.email === "string") {
+            await claimUnverifiedAccount(profile.email);
+          }
+          return {};
+        },
+      },
+    ],
+  });
+
+/**
+ * `oneProfile: false` builds an instance without the 1Profile provider, for reading
+ * sessions only (see getSessionAuth).
+ */
+function createAuth({ oneProfile = true }: { oneProfile?: boolean } = {}) {
   return betterAuth({
     database: pool,
     baseURL,
@@ -145,30 +176,7 @@ function createAuth() {
         "/send-verification-email": { window: 3600, max: 5 },
       },
     },
-    plugins: [
-      // Sign in with 1Profile (OIDC). OpenEye is a public client (PKCE, no secret), registered
-      // with redirect URIs <origin>/api/auth/callback/1profile for openeye.sh and localhost:8080.
-      genericOAuth({
-        config: [
-          {
-            providerId: "1profile",
-            discoveryUrl: ONEPROFILE_DISCOVERY_URL,
-            clientId: process.env.ONEPROFILE_CLIENT_ID ?? "client_5239446173344611bdddf84a23d4cf2b",
-            tokenEndpointAuth: { method: "none" },
-            pkce: true,
-            scopes: ["openid", "email", "profile"],
-            // Runs once the ID token is verified and before Better Auth looks up
-            // the local account to link, which must have a confirmed email.
-            mapProfileToUser: async (profile) => {
-              if (profile.emailVerified === true && typeof profile.email === "string") {
-                await claimUnverifiedAccount(profile.email);
-              }
-              return {};
-            },
-          },
-        ],
-      }),
-    ],
+    plugins: oneProfile ? [oneProfilePlugin()] : [],
     account: {
       // Users imported from Lovable Cloud have no password; let them sign in
       // with 1Profile/Google/Apple on the same email and get linked to their account.
@@ -204,6 +212,27 @@ let ready: Promise<Auth> | undefined;
  * left 1Profile sign-in disabled until a retry. Awaiting $context here (which
  * includes discovery) keeps that work within a live request.
  */
+let sessionReady: Promise<Auth> | undefined;
+
+/**
+ * Better Auth for reading sessions (requireUser, GET /api/auth/get-session with a
+ * cookie). Same secret, database and cookies as getAuth(), without the 1Profile
+ * provider, whose discovery fetch made the first signed-in request on a fresh
+ * instance wait ~1.8 s ("[auth] slow init: 1Profile warm-up 1743 ms", 2026-12-19)
+ * for something only sign-in and its callback use.
+ */
+export function getSessionAuth(): Promise<Auth> {
+  sessionReady ??= (async () => {
+    const auth = createAuth({ oneProfile: false });
+    await auth.$context;
+    return auth;
+  })().catch((err) => {
+    sessionReady = undefined;
+    throw err;
+  });
+  return sessionReady;
+}
+
 export function getAuth(): Promise<Auth> {
   ready ??= (async () => {
     const start = Date.now();

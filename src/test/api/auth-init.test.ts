@@ -55,4 +55,16 @@ describe("getAuth", () => {
     // Called on every page load; limiting it costs anonymous visitors a database query.
     expect(options.rateLimit.customRules["/get-session"]).toBe(false);
   });
+
+  it("getSessionAuth skips the 1Profile provider and its discovery fetch", async () => {
+    const mod = await import("../../../api/_lib/auth.ts");
+    const [a, b] = await Promise.all([mod.getSessionAuth(), mod.getSessionAuth()]);
+    expect(a).toBe(b);
+    expect(fetchMock).not.toHaveBeenCalled();
+    const [options] = betterAuth.mock.calls[0] as [{ plugins: unknown[]; secret?: string }];
+    expect(options.plugins).toEqual([]);
+    await mod.getAuth();
+    const [full] = betterAuth.mock.calls[1] as [{ plugins: { id: string }[] }];
+    expect(full.plugins.map((p) => p.id)).toEqual(["generic-oauth"]);
+  });
 });

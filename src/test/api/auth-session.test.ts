@@ -7,12 +7,13 @@ import { createServer, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
-const { getAuth, waitUntil, betterAuthHandler } = vi.hoisted(() => ({
+const { getAuth, getSessionAuth, waitUntil, betterAuthHandler } = vi.hoisted(() => ({
   getAuth: vi.fn(),
+  getSessionAuth: vi.fn(),
   waitUntil: vi.fn(),
   betterAuthHandler: vi.fn(),
 }));
-vi.mock("../../../api/_lib/auth.js", () => ({ getAuth }));
+vi.mock("../../../api/_lib/auth.js", () => ({ getAuth, getSessionAuth }));
 vi.mock("@vercel/functions", () => ({ waitUntil }));
 vi.mock("better-auth/node", async (original) => ({
   ...(await original<typeof import("better-auth/node")>()),
@@ -37,6 +38,7 @@ beforeEach(async () => {
   vi.resetModules();
   handler = (await import("../../../api/auth")).default;
   getAuth.mockResolvedValue({});
+  getSessionAuth.mockResolvedValue({});
   betterAuthHandler.mockImplementation((_req, res) => res.end('"better-auth"'));
 });
 
@@ -97,6 +99,14 @@ describe("GET /api/auth/get-session", () => {
     expect(await res.json()).toBe("better-auth");
     expect(getAuth).toHaveBeenCalledTimes(2);
     log.mockRestore();
+  });
+
+  it("reads a signed-in session without waiting for the 1Profile instance", async () => {
+    getAuth.mockReturnValue(new Promise(() => {})); // discovery still pending
+    const res = await fetch(base + SESSION, { headers: { cookie: "better-auth.session_token=abc.def" } });
+    expect(await res.json()).toBe("better-auth");
+    expect(getSessionAuth).toHaveBeenCalledTimes(1);
+    expect(getAuth).not.toHaveBeenCalled();
   });
 
   it("leaves other auth routes to Better Auth", async () => {

@@ -8,15 +8,26 @@ import { restoreRewrittenUrl, sendJson } from "./_lib/http.js";
 // never need it.
 type NodeHandler = (req: IncomingMessage, res: ServerResponse) => Promise<void>;
 let authHandler: Promise<NodeHandler> | undefined;
-const loadAuth = () => import("./_lib/auth.js").then((m) => m.getAuth());
+let sessionHandler: Promise<NodeHandler> | undefined;
+type AuthModule = typeof import("./_lib/auth.js");
+const nodeHandler = (load: (m: AuthModule) => ReturnType<AuthModule["getAuth"]>) =>
+  Promise.all([import("better-auth/node"), import("./_lib/auth.js").then(load)]).then(([{ toNodeHandler }, auth]) =>
+    toNodeHandler(auth),
+  );
 function getAuthHandler() {
-  authHandler ??= Promise.all([import("better-auth/node"), loadAuth()])
-    .then(([{ toNodeHandler }, auth]) => toNodeHandler(auth))
-    .catch((err) => {
-      authHandler = undefined; // retry on the next request
-      throw err;
-    });
+  authHandler ??= nodeHandler((m) => m.getAuth()).catch((err) => {
+    authHandler = undefined; // retry on the next request
+    throw err;
+  });
   return authHandler;
+}
+/** Answers session checks without waiting for 1Profile discovery (getSessionAuth). */
+function getSessionHandler() {
+  sessionHandler ??= nodeHandler((m) => m.getSessionAuth()).catch((err) => {
+    sessionHandler = undefined;
+    throw err;
+  });
+  return sessionHandler;
 }
 
 // The session cookie names getSessionCookie() from better-auth/cookies accepts
@@ -24,10 +35,12 @@ function getAuthHandler() {
 // here so the check doesn't load Better Auth.
 const SESSION_COOKIE = /(?:^|;\s*)(?:__Secure-)?better-auth[.-]session_token=[^;\s]/;
 
+const isSessionCheck = (req: IncomingMessage) =>
+  req.method === "GET" && new URL(req.url || "/", "http://localhost").pathname === "/api/auth/get-session";
+
 /** GET /api/auth/get-session from a visitor who has no session cookie. */
 function isAnonymousSessionCheck(req: IncomingMessage) {
-  const { pathname } = new URL(req.url || "/", "http://localhost");
-  return req.method === "GET" && pathname === "/api/auth/get-session" && !SESSION_COOKIE.test(req.headers.cookie ?? "");
+  return isSessionCheck(req) && !SESSION_COOKIE.test(req.headers.cookie ?? "");
 }
 
 export default async function handler(req: IncomingMessage, res: ServerResponse) {
@@ -51,5 +64,7 @@ export default async function handler(req: IncomingMessage, res: ServerResponse)
     ));
     return;
   }
+  // A signed-in page load: read the session without the 1Profile provider.
+  if (isSessionCheck(req)) return (await getSessionHandler())(req, res);
   return (await getAuthHandler())(req, res);
 }
