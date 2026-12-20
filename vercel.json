@@ -17,6 +17,11 @@
       "permanent": true
     },
     {
+      "source": "/assets/docs/:slug.md",
+      "destination": "/docs/:slug.md",
+      "permanent": true
+    },
+    {
       "source": "/plans",
       "destination": "/pricing",
       "permanent": true

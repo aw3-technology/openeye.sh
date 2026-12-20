@@ -47,6 +47,8 @@ function ChatLoader({ configId }: { configId: string }) {
       // The widget builds itself asynchronously, so it may appear after this.
       const started = Date.now();
       const teardown = () => {
+        // The polling can outlive the page (and a test's DOM); stop once it is gone.
+        if (typeof document === "undefined") return;
         if (document.getElementById(SCRIPT_ID)) return; // loaded again since
         if (w.__angelSendChatInstance) w.__angelSendChatInstance.destroy();
         else if (Date.now() - started < READY_TIMEOUT_MS) setTimeout(teardown, 250);
