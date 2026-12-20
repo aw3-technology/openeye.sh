@@ -156,6 +156,12 @@ export default function Credits() {
               Failed to load pricing tiers. Please refresh the page.
             </p>
           )}
+          {tiers.isSuccess && (tiers.data?.pricing_tiers?.length ?? 0) === 0 && (
+            <p className="col-span-full text-sm text-muted-foreground">
+              No credit packs are on sale right now. Self-hosted inference is free; for hosted calls,{" "}
+              <Link to="/contact" className="text-primary hover:underline">contact us</Link>.
+            </p>
+          )}
           {tiers.isError && balance.isError && (
             <p className="col-span-full text-sm text-muted-foreground">Credit packs couldn't be loaded. Refresh to try again.</p>
           )}
