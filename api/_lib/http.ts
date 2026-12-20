@@ -47,8 +47,8 @@ export async function readRawBody(req: IncomingMessage, maxBytes: number): Promi
   return Buffer.concat(chunks);
 }
 
-export async function readJson<T = Record<string, unknown>>(req: IncomingMessage): Promise<T> {
-  const raw = await readRawBody(req, 1_000_000);
+export async function readJson<T = Record<string, unknown>>(req: IncomingMessage, maxBytes = 1_000_000): Promise<T> {
+  const raw = await readRawBody(req, maxBytes);
   if (raw.length === 0) return {} as T;
   try {
     return JSON.parse(raw.toString("utf8")) as T;

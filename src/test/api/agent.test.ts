@@ -126,6 +126,34 @@ describe("toModelMessages", () => {
     expect(out[1]).toMatchObject({ role: "assistant", content: null, tool_calls: [{ id: "a", function: { name: "get_credits" } }] });
     expect(out[2]).toEqual({ role: "tool", tool_call_id: "a", content: "5" });
   });
+
+  it("turns attachments into image, PDF and text parts", () => {
+    const [out] = toModelMessages([
+      {
+        role: "user",
+        content: "",
+        attachments: [
+          { kind: "image", name: "shot.png", mediaType: "image/png", data: "iVBORw0KGgo=" },
+          { kind: "pdf", name: "spec.pdf", mediaType: "application/pdf", data: "JVBERi0=" },
+          { kind: "text", name: "notes.csv", mediaType: "text/csv", data: "a,b\n1,2" },
+          { kind: "image", name: "old.jpg", mediaType: "image/jpeg", data: "" },
+        ],
+      },
+    ]);
+    const content = out.content as Record<string, unknown>[];
+    expect(content[0].text).toContain('<attached_file name="notes.csv">\na,b\n1,2\n</attached_file>');
+    expect(content[0].text).toContain("old.jpg was attached earlier");
+    expect(content[1]).toEqual({ type: "image_url", image_url: { url: "data:image/png;base64,iVBORw0KGgo=" } });
+    expect(content[2]).toEqual({ type: "file", file: { filename: "spec.pdf", file_data: "data:application/pdf;base64,JVBERi0=" } });
+    expect(content).toHaveLength(3);
+  });
+
+  it.each([
+    ["an unknown kind", { kind: "zip", name: "a.zip", mediaType: "application/zip", data: "AA==" }],
+    ["a fake image type", { kind: "image", name: "a.svg", mediaType: "image/svg+xml", data: "AA==" }],
+    ["non-base64 data", { kind: "pdf", name: "a.pdf", mediaType: "application/pdf", data: "<script>" }],
+    ["too much data", { kind: "pdf", name: "a.pdf", mediaType: "application/pdf", data: "A".repeat(3_400_004) }],
+  ])("refuses %s", (_name, attachment) => expect(() => toModelMessages([{ role: "user", content: "x", attachments: [attachment] }])).toThrow(HttpError));
 });
 
 it("contextPrompt takes only a plain dashboard path and a real time zone", () => {

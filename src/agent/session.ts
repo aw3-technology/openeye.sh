@@ -15,6 +15,7 @@ import {
   type ToolCall,
 } from "./protocol";
 import { previewTool, runTool, type Preview, type ToolHost } from "./tools";
+import { addAttachments, budgetAttachments, type PendingAttachment } from "./attachments";
 
 export type ToolStatus = "running" | "awaiting" | "done" | "error" | "rejected" | "cancelled";
 
@@ -28,7 +29,19 @@ export interface ToolPart {
   error?: string;
 }
 
-export type Part = { kind: "text"; text: string } | ToolPart | { kind: "error"; message: string; code?: AgentErrorCode };
+/** A file shown on the user's message (its data stays in the history, not here). */
+export interface FileChip {
+  name: string;
+  kind: PendingAttachment["kind"];
+  size: number;
+  preview?: string;
+}
+
+export type Part =
+  | { kind: "text"; text: string }
+  | { kind: "files"; files: FileChip[] }
+  | ToolPart
+  | { kind: "error"; message: string; code?: AgentErrorCode };
 
 export interface ChatMessage {
   id: number;
@@ -41,9 +54,13 @@ interface State {
   running: boolean;
   /** Unsent text, kept while the panel is closed. */
   draft: string;
+  /** Files waiting to go with the next message. */
+  attachments: PendingAttachment[];
+  attaching: boolean;
+  attachError: string | null;
 }
 
-const EMPTY: State = { messages: [], running: false, draft: "" };
+const EMPTY: State = { messages: [], running: false, draft: "", attachments: [], attaching: false, attachError: null };
 let state = EMPTY;
 let owner: string | null = null;
 let host: ToolHost = { navigate() {}, refreshFleet() {} };
@@ -59,14 +76,17 @@ function set(patch: Partial<State>) {
   listeners.forEach((l) => l());
 }
 
+/** Size against MAX_HISTORY_CHARS. Attachment data has its own budget (budgetAttachments). */
+const chars = (messages: AgentMessage[]) => JSON.stringify(messages, (key, value) => (key === "attachments" ? undefined : value)).length;
+
 /** Oldest turns go first, always cutting at a user message so no tool result loses its call. */
 export function trimHistory(messages: AgentMessage[], max = MAX_HISTORY_CHARS): AgentMessage[] {
   let start = 0;
-  let size = JSON.stringify(messages).length;
+  let size = chars(messages);
   while (size > max) {
     const next = messages.findIndex((m, i) => i > start && m.role === "user");
     if (next < 0) break;
-    size -= JSON.stringify(messages.slice(start, next)).length;
+    size -= chars(messages.slice(start, next));
     start = next;
   }
   return messages.slice(start);
@@ -87,7 +107,7 @@ async function step(messages: AgentMessage[], signal: AbortSignal, onText: (delt
       credentials: "same-origin",
       headers: { "Content-Type": "application/json" },
       signal,
-      body: JSON.stringify({ messages: trimHistory(messages), path: window.location.pathname, timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone }),
+      body: JSON.stringify({ messages: budgetAttachments(trimHistory(messages)), path: window.location.pathname, timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone }),
     });
   } catch (err) {
     if (signal.aborted) throw err;
@@ -174,14 +194,15 @@ async function callTool(call: ToolCall, replyId: number, signal: AbortSignal): P
   }
 }
 
-async function runTurn(text: string) {
+async function runTurn(text: string, attachments: PendingAttachment[]) {
   const ctl = new AbortController();
   controller = ctl;
   const reply: ChatMessage = { id: nextId++, role: "assistant", parts: [] };
   set({ running: true, messages: [...state.messages, reply] });
 
   // Only complete exchanges are kept, so a failed step never leaves the history in a state the server refuses.
-  const turn: AgentMessage[] = [{ role: "user", content: text }];
+  const files = attachments.map(({ kind, name, mediaType, data }) => ({ kind, name, mediaType, data }));
+  const turn: AgentMessage[] = [{ role: "user", content: text, ...(files.length ? { attachments: files } : {}) }];
   const onText = (delta: string) => {
     if (ctl.signal.aborted) return;
     patchReply(reply.id, (parts) => {
@@ -244,10 +265,24 @@ export const agent = {
   setDraft: (draft: string) => set({ draft: draft.slice(0, MAX_MESSAGE_CHARS) }),
   send(raw: string) {
     const text = raw.trim().slice(0, MAX_MESSAGE_CHARS);
-    if (!text || state.running) return;
-    set({ draft: "", messages: [...state.messages, { id: nextId++, role: "user", parts: [{ kind: "text", text }] }] });
-    void runTurn(text);
+    const attachments = state.attachments;
+    if ((!text && !attachments.length) || state.running || state.attaching) return;
+    const parts: Part[] = [];
+    if (text) parts.push({ kind: "text", text });
+    if (attachments.length) parts.push({ kind: "files", files: attachments.map(({ name, kind, size, preview }) => ({ name, kind, size, preview })) });
+    set({ draft: "", attachments: [], attachError: null, messages: [...state.messages, { id: nextId++, role: "user", parts }] });
+    void runTurn(text, attachments);
   },
+  /** Reads files for the next message; problems show under the composer. */
+  async attach(files: File[]) {
+    if (!files.length || state.attaching) return;
+    const who = owner;
+    set({ attaching: true, attachError: null });
+    const out = await addAttachments(state.attachments, files);
+    if (owner !== who) return; // signed out or switched user meanwhile
+    set({ attaching: false, attachments: out.attachments, attachError: out.error });
+  },
+  detach: (id: string) => set({ attachments: state.attachments.filter((a) => a.id !== id), attachError: null }),
   answer: (callId: string, approved: boolean) => approvals.get(callId)?.(approved),
   stop: abort,
   reset() {

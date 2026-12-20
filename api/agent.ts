@@ -14,9 +14,16 @@ import { AGENT_PROMPT, contextPrompt } from "./_lib/agent-prompt.js";
 import { HttpError, handleError, readJson, sendJson } from "./_lib/http.js";
 import { requireUser } from "./_lib/session.js";
 import {
+  ATTACHMENT_NAME_CHARS,
+  IMAGE_MEDIA_TYPES,
+  MAX_AGENT_BODY_BYTES,
+  MAX_ATTACHMENTS,
+  MAX_ATTACHMENT_TOTAL_CHARS,
   MAX_HISTORY_CHARS,
+  MAX_TEXT_ATTACHMENT_CHARS,
   MAX_MESSAGE_CHARS,
   MAX_TOOL_RESULT_CHARS,
+  type AgentAttachment,
   type AgentErrorCode,
   type AgentLine,
   type AgentMessage,
@@ -34,6 +41,49 @@ const refuse = (res: ServerResponse, status: number, code: AgentErrorCode, error
 
 const isText = (v: unknown, max: number): v is string => typeof v === "string" && v.length <= max;
 
+const BASE64 = /^[A-Za-z0-9+/]*={0,2}$/;
+
+/**
+ * A user turn's files as model content parts (OpenRouter's OpenAI format):
+ * images as `image_url`, PDFs as `file`, text files inlined with their name.
+ * A file the browser no longer resends (empty data) becomes a short note.
+ */
+export function attachmentParts(raw: unknown, budget: { chars: number }): { text: string; parts: Record<string, unknown>[] } {
+  const bad = (why: string) => new HttpError(400, `Invalid attachment: ${why}`);
+  if (raw === undefined) return { text: "", parts: [] };
+  if (!Array.isArray(raw) || raw.length > MAX_ATTACHMENTS) throw bad(`at most ${MAX_ATTACHMENTS} files per message`);
+  let text = "";
+  const parts: Record<string, unknown>[] = [];
+  for (const a of raw as AgentAttachment[]) {
+    if (!isText(a?.name, ATTACHMENT_NAME_CHARS) || !isText(a.mediaType, 100) || typeof a.data !== "string") throw bad("malformed file");
+    const name = a.name.replace(/[\r\n"<>]/g, " ").trim() || "file";
+    budget.chars -= a.data.length;
+    if (budget.chars < 0) throw new HttpError(413, "The attached files are too large. Attach fewer or smaller files.");
+    if (!a.data) {
+      text += `\n\n[${name} was attached earlier in this chat; it is no longer shown to you.]`;
+      continue;
+    }
+    if (a.kind === "text") {
+      if (a.data.length > MAX_TEXT_ATTACHMENT_CHARS) throw bad(`${name} is too long`);
+      text += `\n\n<attached_file name="${name}">\n${a.data}\n</attached_file>`;
+    } else if (a.kind === "image") {
+      if (!(IMAGE_MEDIA_TYPES as readonly string[]).includes(a.mediaType) || !BASE64.test(a.data)) throw bad(`${name} is not a PNG, JPEG, WebP or GIF image`);
+      parts.push({ type: "image_url", image_url: { url: `data:${a.mediaType};base64,${a.data}` } });
+      text += `\n\n[Attached image: ${name}]`;
+    } else if (a.kind === "pdf") {
+      if (a.mediaType !== "application/pdf" || !BASE64.test(a.data)) throw bad(`${name} is not a PDF`);
+      parts.push({ type: "file", file: { filename: name, file_data: `data:application/pdf;base64,${a.data}` } });
+      text += `\n\n[Attached PDF: ${name}]`;
+    } else throw bad(`${name}: only images, PDFs and text files are supported`);
+  }
+  return { text, parts };
+}
+
+/** History size for MAX_HISTORY_CHARS: attachment data has its own budget. */
+export function historyChars(messages: unknown): number {
+  return JSON.stringify(messages, (key, value) => (key === "attachments" ? undefined : value)).length;
+}
+
 /**
  * Rebuilds the conversation in the model's format from known fields only. A
  * "system" turn, or a tool result nothing asked for, is refused.
@@ -43,6 +93,7 @@ export function toModelMessages(messages: unknown): Record<string, unknown>[] {
   if (!Array.isArray(messages) || messages.length === 0) throw bad("expected a non-empty list");
   if ((messages[0] as AgentMessage)?.role !== "user") throw bad("must start with a user turn");
   const open = new Set<string>();
+  const budget = { chars: MAX_ATTACHMENT_TOTAL_CHARS };
   const out = messages.map((raw) => {
     const m = raw as AgentMessage;
     if (m?.role === "tool") {
@@ -52,8 +103,12 @@ export function toModelMessages(messages: unknown): Record<string, unknown>[] {
     }
     if (open.size) throw bad("tool call without a result");
     if (m?.role === "user") {
-      if (!isText(m.content, MAX_MESSAGE_CHARS) || !m.content.trim()) throw bad("user message empty or too long");
-      return { role: "user", content: m.content };
+      const files = attachmentParts(m.attachments, budget);
+      const hasFiles = Array.isArray(m.attachments) && m.attachments.length > 0;
+      if (!isText(m.content, MAX_MESSAGE_CHARS) || (!m.content.trim() && !hasFiles)) throw bad("user message empty or too long");
+      if (!hasFiles) return { role: "user", content: m.content };
+      const text = `${m.content.trim() || "(See the attached files.)"}${files.text}`;
+      return { role: "user", content: [{ type: "text", text }, ...files.parts] };
     }
     if (m?.role !== "assistant" || typeof m.content !== "string") throw bad("unknown turn");
     const calls = (Array.isArray(m.toolCalls) ? m.toolCalls : []).map((c: ToolCall) => {
@@ -128,9 +183,9 @@ export default async function handler(req: IncomingMessage, res: ServerResponse)
     }
     if (!process.env.OPENROUTER_API_KEY) return refuse(res, 503, "unavailable", "The agent isn't set up on this server.");
 
-    const body = await readJson<Partial<AgentRequest>>(req);
+    const body = await readJson<Partial<AgentRequest>>(req, MAX_AGENT_BODY_BYTES);
     const messages = toModelMessages(body.messages);
-    if (JSON.stringify(messages).length > MAX_HISTORY_CHARS * 2) return refuse(res, 413, "too_long", "This chat is too long. Start a new one.");
+    if (historyChars(body.messages) > MAX_HISTORY_CHARS * 2) return refuse(res, 413, "too_long", "This chat is too long. Start a new one.");
 
     const limited = await admitAgentStep(user.id, MODEL);
     if (limited) return refuse(res, 429, "limit", limited);
