@@ -61,7 +61,7 @@ export default function FleetDashboard() {
 
       {/* Summary Metrics */}
       {summary && (
-        <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-4">
+        <div className="grid grid-cols-[repeat(auto-fill,minmax(9rem,1fr))] gap-4">
           <MetricCard icon={Monitor} label="Total Devices" value={summary.total_devices} color="bg-muted" />
           <MetricCard icon={Wifi} label="Online" value={summary.online_devices} color="bg-green-500/15 text-green-500" />
           <MetricCard icon={WifiOff} label="Offline" value={summary.offline_devices} color="bg-gray-500/15 text-gray-400" />
@@ -72,7 +72,7 @@ export default function FleetDashboard() {
       )}
 
       {/* Device Type Distribution + Quick Nav */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+      <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,22rem),1fr))] gap-4">
         {/* Device Type Breakdown */}
         <Card>
           <CardHeader className="pb-3">
@@ -119,12 +119,12 @@ export default function FleetDashboard() {
             <CardTitle className="text-sm font-medium">Fleet Management</CardTitle>
           </CardHeader>
           <CardContent>
-            <div className="grid grid-cols-2 gap-3">
+            <div className="grid grid-cols-[repeat(auto-fit,minmax(9rem,1fr))] gap-3">
               <Link to="/dashboard/fleet/deployments">
                 <div className="rounded-lg border p-3 hover:bg-muted/50 transition-colors group cursor-pointer">
                   <div className="flex items-center gap-2 mb-1">
-                    <Rocket className="h-4 w-4 text-teal-500" />
-                    <span className="text-sm font-medium">Deployments</span>
+                    <Rocket className="h-4 w-4 shrink-0 text-teal-500" />
+                    <span className="min-w-0 truncate text-sm font-medium">Deployments</span>
                   </div>
                   <p className="text-xs text-muted-foreground">
                     {deployments?.length ?? 0} total &middot; {activeDeployments.length} active
@@ -134,8 +134,8 @@ export default function FleetDashboard() {
               <Link to="/dashboard/fleet/groups">
                 <div className="rounded-lg border p-3 hover:bg-muted/50 transition-colors group cursor-pointer">
                   <div className="flex items-center gap-2 mb-1">
-                    <Layers className="h-4 w-4 text-blue-500" />
-                    <span className="text-sm font-medium">Device Groups</span>
+                    <Layers className="h-4 w-4 shrink-0 text-blue-500" />
+                    <span className="min-w-0 truncate text-sm font-medium">Device Groups</span>
                   </div>
                   <p className="text-xs text-muted-foreground">
                     {groups?.length ?? 0} groups configured
@@ -145,8 +145,8 @@ export default function FleetDashboard() {
               <Link to="/dashboard/fleet/maintenance">
                 <div className="rounded-lg border p-3 hover:bg-muted/50 transition-colors group cursor-pointer">
                   <div className="flex items-center gap-2 mb-1">
-                    <Wrench className="h-4 w-4 text-amber-500" />
-                    <span className="text-sm font-medium">Maintenance</span>
+                    <Wrench className="h-4 w-4 shrink-0 text-amber-500" />
+                    <span className="min-w-0 truncate text-sm font-medium">Maintenance</span>
                   </div>
                   <p className="text-xs text-muted-foreground">Schedule windows</p>
                 </div>
@@ -154,8 +154,8 @@ export default function FleetDashboard() {
               <Link to="/dashboard/fleet/alerts">
                 <div className="rounded-lg border p-3 hover:bg-muted/50 transition-colors group cursor-pointer">
                   <div className="flex items-center gap-2 mb-1">
-                    <Bell className="h-4 w-4 text-red-500" />
-                    <span className="text-sm font-medium">Alerts</span>
+                    <Bell className="h-4 w-4 shrink-0 text-red-500" />
+                    <span className="min-w-0 truncate text-sm font-medium">Alerts</span>
                   </div>
                   <p className="text-xs text-muted-foreground">
                     {alerts?.length ?? 0} unresolved

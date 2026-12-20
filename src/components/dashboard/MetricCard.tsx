@@ -14,10 +14,10 @@ export function MetricCard({ label, value, icon: Icon, description, color }: Met
   return (
     <Card>
       <CardContent className="flex items-start gap-3 p-4">
-        <div className={cn("rounded-md p-2", color ?? "bg-muted")}>
+        <div className={cn("shrink-0 rounded-md p-2", color ?? "bg-muted")}>
           <Icon className={cn("h-4 w-4", !color && "text-muted-foreground")} />
         </div>
-        <div className="space-y-0.5">
+        <div className="min-w-0 space-y-0.5">
           <p className="text-xs text-muted-foreground">{label}</p>
           <p className="text-xl font-semibold tabular-nums">{value}</p>
           {description && (
