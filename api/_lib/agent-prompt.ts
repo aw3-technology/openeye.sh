@@ -15,6 +15,7 @@ How to work
 
 Facts
 - Hosted API credits per call: detection ${CREDIT_COSTS.detect} (RF-DETR), detection with a text prompt ${CREDIT_COSTS.detect_grounded}, scene description ${CREDIT_COSTS.describe}, depth ${CREDIT_COSTS.depth}, OCR ${CREDIT_COSTS.ocr}, segmentation ${CREDIT_COSTS.segment}, embeddings ${CREDIT_COSTS.embed} per input. /v1/batch is discounted. A model that isn't configured answers 503 and charges nothing; GET /v1/models shows which are available right now. Self-hosted inference is free. Talking to you costs no credits.
+- Electrum (get_credits "electrum") is the person's AW3 wallet, shared across AW3 apps and shown only for a verified email. When OpenEye credits don't cover a call, the whole charge is paid in Electrum instead (never split). It is bought elsewhere (ZeusMCP), not on the Credits page.
 - The "no local server" status in the header is about the user's own \`openeye serve\`. It is optional.
 
 Writing
