@@ -3,6 +3,39 @@
 Daily maintenance log for openeye.sh. Each entry records what was audited, so the next run
 starts from "Audited through".
 
+## 2026-12-20
+
+**Audited through: 2026-12-20T21:42Z** (window 2026-12-19T20:40Z → 2026-12-20T21:42Z)
+
+Inspected
+- Vercel production (all pages, nothing left out): runtime logs 5, requests ≥400 641, function invocations 1,736.
+  0 5xx. 0 runtime errors after 22:22Z on 12-19.
+- Neon (read-only): 0 new users, 2 sessions, 0 new keys. api_usage_log had 0 rows in the window, even though a paid call was made (see below).
+- Viziera: one new group (#5910, 1Profile `account_not_linked` ×3, 12-19 22:09–22:10Z). It happened before
+  546883e deployed and has not recurred, so it is now marked resolved. Google and Apple got the same fix in cb12fd8.
+- Dashboard agent: no real conversations yet. The only /api/agent calls were our own curl checks during deploys
+  (404 before the route existed, 401 without a session). Nothing to evaluate.
+
+Findings and fixes (a665a41, deployed dpl_9BcLgsRczeBbJSvahDRQrXAQnGyY, smoke 9/9, CI green)
+- Data integrity: `api_usage_log.api_key_id` was ON DELETE CASCADE, so deleting a key erased its usage.
+  A paid /v1/detect at 12-19 23:40:30Z used a key that was deleted at 23:40:39Z, and its row disappeared.
+  The column is now ON DELETE SET NULL: migrated in prod and in db/schema.sql, with a regression test.
+- Fleet Overview cards overflowed when the agent panel was open. They now use auto-fit grids, and MetricCard
+  keeps its icon. The Models pages no longer repeat the sidebar's links as tabs.
+- ChatWidget's teardown poll threw "document is not defined" after a test's DOM was torn down. ESLint now
+  skips `.worktrees/`, `dist-ssr/`.
+- `/assets/docs/:slug.md` (224 crawler 404s) now 308s to `/docs/:slug.md`.
+
+Not inspected / gaps
+- The cold-start "[auth] slow init" (1Profile warm-up 1.7–1.9 s) is still there for signed-in requests on a fresh instance.
+- Local DashboardSidebar tests took 2–4 s each and timed out at load average ~300 (other sessions). They pass
+  in CI and when the machine is idle.
+
+Carried forward
+- MCP registry publish of 0.4.0 needs the user's `mcp-publisher login github`. The Glama claim token is still needed.
+- The rail's "Agent" section (perception agent loop) shares its name with the Agent chat. Renaming it is the user's call.
+- Re-check homepage LCP in Viziera.
+
 ## 2026-12-19
 
 **Audited through: 2026-12-19T20:40Z** (window 2026-12-12T20:40Z → 2026-12-19T20:40Z, first checkpoint)
