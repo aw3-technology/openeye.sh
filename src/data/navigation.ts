@@ -1,6 +1,7 @@
 import type { LucideIcon } from "lucide-react";
 import {
   LayoutDashboard,
+  Repeat,
   ImagePlus,
   Video,
   History,
@@ -17,7 +18,6 @@ import {
   Users,
   Wrench,
   Bell,
-  Bot,
   Brain,
   Tv2,
   Crosshair,
@@ -237,10 +237,11 @@ export const dashboardSections: DashboardSection[] = [
     ],
   },
   {
-    label: "Agent",
-    icon: Bot,
+    // The perception agent loop. Not "Agent": that is the chat panel (AgentButton).
+    label: "Autonomy",
+    icon: Repeat,
     items: [
-      { label: "Agent Loop", icon: Bot, path: "/dashboard/agent" },
+      { label: "Agent Loop", icon: Repeat, path: "/dashboard/agent" },
       { label: "Memory", icon: Brain, path: "/dashboard/memory" },
     ],
   },

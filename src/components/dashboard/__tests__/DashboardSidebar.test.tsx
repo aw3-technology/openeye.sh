@@ -65,7 +65,7 @@ describe("DashboardSidebar", () => {
     show("/dashboard");
     fireEvent.click(screen.getByRole("button", { name: "Collapse sidebar" }));
     expect(screen.getByRole("button", { name: "Expand sidebar" })).toBeInTheDocument();
-    fireEvent.click(rail().getByRole("link", { name: "Agent" }));
+    fireEvent.click(rail().getByRole("link", { name: "Autonomy" }));
     expect(screen.getByRole("button", { name: "Collapse sidebar" })).toBeInTheDocument();
   });
 
