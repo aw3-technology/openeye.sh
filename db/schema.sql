@@ -124,6 +124,12 @@ create table if not exists api_usage_log (
 alter table api_usage_log add column if not exists user_agent text;
 -- Calls made with a 1Profile AW3 access token on /mcp (api/_lib/oneprofile.ts) have no key.
 alter table api_usage_log alter column api_key_id drop not null;
+-- Deleting a key keeps its usage: the rows are the record of what was charged, and /v1/usage
+-- reports them under a null key. With on delete cascade, a call made with a key deleted a few
+-- seconds later vanished from the log (2026-12-19).
+alter table api_usage_log drop constraint if exists api_usage_log_api_key_id_fkey;
+alter table api_usage_log add constraint api_usage_log_api_key_id_fkey
+  foreign key (api_key_id) references api_keys (id) on delete set null;
 create index if not exists idx_api_usage_log_key_created on api_usage_log (api_key_id, created_at desc);
 create index if not exists idx_api_usage_log_user_created on api_usage_log (user_id, created_at desc);
 

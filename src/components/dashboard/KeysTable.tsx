@@ -95,7 +95,8 @@ export function KeysTable({ keys, isLoading, onDelete }: KeysTableProps) {
                           <AlertDialogTitle>Delete API Key</AlertDialogTitle>
                           <AlertDialogDescription>
                             This will permanently revoke the key "{key.name}". Any
-                            applications using this key will lose access immediately.
+                            applications using this key will lose access immediately. Its usage
+                            history is kept.
                           </AlertDialogDescription>
                         </AlertDialogHeader>
                         <AlertDialogFooter>
