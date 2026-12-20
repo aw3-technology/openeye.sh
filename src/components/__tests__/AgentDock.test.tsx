@@ -7,14 +7,14 @@ const auth = vi.hoisted(() => ({ value: { user: { id: "u1" }, isDemo: false } })
 vi.mock("@/hooks/useAuth", () => ({ useAuth: () => auth.value }));
 
 const { AgentDock } = await import("@/components/agent-dock/AgentDock");
-const { AskAgentButton } = await import("@/components/agent-dock/AskAgentButton");
+const { AgentButton } = await import("@/components/agent-dock/AgentButton");
 const { dock } = await import("@/components/agent-dock/dock-state");
 
 const show = () =>
   render(
     <QueryClientProvider client={new QueryClient()}>
       <MemoryRouter>
-        <AskAgentButton />
+        <AgentButton />
         <AgentDock />
       </MemoryRouter>
     </QueryClientProvider>,
@@ -27,13 +27,14 @@ beforeEach(() => {
 
 it("opens from a labelled button and closes again", () => {
   show();
-  const button = screen.getByRole("button", { name: /Ask OpenEye/ });
+  const name = /^Agent/;
   expect(screen.queryByLabelText("Message the OpenEye agent")).toBeNull();
-  fireEvent.click(button);
-  expect(button).toHaveAttribute("aria-expanded", "true");
+  fireEvent.click(screen.getByRole("button", { name }));
+  expect(screen.queryByRole("button", { name })).toBeNull(); // out of the panel's way
   expect(screen.getByLabelText("Message the OpenEye agent")).toHaveFocus();
   fireEvent.click(screen.getByRole("button", { name: "Close agent" }));
   expect(screen.queryByLabelText("Message the OpenEye agent")).toBeNull();
+  expect(screen.getByRole("button", { name })).toHaveFocus();
 });
 
 it("toggles with the keyboard shortcut", () => {

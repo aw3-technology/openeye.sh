@@ -1,8 +1,8 @@
 /**
  * The signed-in agent's right sidebar, modelled on Audya's AgentDock. It is the
  * last child of the dashboard's row: on wide screens it pushes the page, on
- * narrow ones and in full screen it covers it. Opened from the header's
- * "Ask OpenEye" button or ⌘J / Ctrl+J.
+ * narrow ones and in full screen it covers it. Opened from the
+ * floating button or ⌘J / Ctrl+J.
  */
 import { useEffect, useRef, useState, type PointerEvent } from "react";
 import { useNavigate } from "react-router-dom";
@@ -61,7 +61,7 @@ export function AgentDock() {
 
   if (!open) return null;
   return (
-    <aside aria-label="OpenEye agent" className="sticky top-0 h-svh shrink-0 border-l border-foreground/[0.07]" style={{ width: dragWidth ?? width }}>
+    <aside aria-label="OpenEye agent" className="sticky top-0 h-svh shrink-0 border-l border-foreground/[0.07] duration-200 animate-in fade-in slide-in-from-right-6 motion-reduce:animate-none" style={{ width: dragWidth ?? width }}>
       <ResizeHandle width={width} onDrag={setDragWidth} />
       {panel}
     </aside>

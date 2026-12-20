@@ -21,7 +21,7 @@ export function ToolCard({ part }: { part: ToolPart }) {
 
   if (!part.preview) {
     return (
-      <div className="flex items-start gap-2 py-0.5 text-xs text-muted-foreground">
+      <div className="flex w-fit max-w-full items-start gap-2 rounded-lg border bg-card/60 px-2.5 py-1.5 text-xs text-muted-foreground">
         <span className="mt-px shrink-0">{ICON[part.status]}</span>
         <span className="min-w-0 break-words">
           {title}
@@ -35,7 +35,7 @@ export function ToolCard({ part }: { part: ToolPart }) {
 
   const awaiting = part.status === "awaiting";
   return (
-    <div className={`rounded-lg border bg-card p-3 text-sm ${awaiting ? "border-primary/60" : ""}`} role={awaiting ? "group" : undefined} aria-label={awaiting ? "Approval needed" : undefined}>
+    <div className={`rounded-xl border bg-card p-3 text-sm transition-[border-color,box-shadow] duration-300 ${awaiting ? "border-primary/60 shadow-[0_0_0_3px_hsl(var(--primary)/0.1),0_8px_30px_-12px_hsl(var(--oe-red)/0.5)]" : ""}`} role={awaiting ? "group" : undefined} aria-label={awaiting ? "Approval needed" : undefined}>
       <div className="flex items-start gap-2">
         <span className="mt-0.5 shrink-0">{ICON[part.status]}</span>
         <div className="min-w-0 flex-1 break-words">

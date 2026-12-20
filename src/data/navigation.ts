@@ -42,6 +42,8 @@ import {
   Plug,
   Cloud,
   Scale,
+  ScanEye,
+  UserRound,
 } from "lucide-react";
 
 export interface NavLink {
@@ -60,16 +62,11 @@ export interface DashboardNavItem {
   path: string;
 }
 
-export interface DashboardNavGroup {
+/** One icon on the dashboard's rail, and the pages its panel lists. */
+export interface DashboardSection {
   label: string;
   icon: LucideIcon;
   items: DashboardNavItem[];
-}
-
-export type DashboardSidebarItem = DashboardNavItem | DashboardNavGroup;
-
-export function isNavGroup(item: DashboardSidebarItem): item is DashboardNavGroup {
-  return "items" in item;
 }
 
 export type NavItem = NavLink | NavDropdown;
@@ -201,12 +198,20 @@ export const publicNavItems: NavItem[] = [
   },
 ];
 
-/** Dashboard sidebar — grouped with collapsible dropdowns */
-export const dashboardSidebarItems: DashboardSidebarItem[] = [
-  { label: "Overview", icon: LayoutDashboard, path: "/dashboard" },
+/** Dashboard sidebar: sections on the rail, pages in the panel. A section opens its first page. */
+export const dashboardSections: DashboardSection[] = [
+  {
+    label: "Home",
+    icon: LayoutDashboard,
+    items: [
+      { label: "Overview", icon: LayoutDashboard, path: "/dashboard" },
+      { label: "Metrics", icon: BarChart3, path: "/dashboard/metrics" },
+      { label: "Export", icon: Download, path: "/dashboard/export" },
+    ],
+  },
   {
     label: "Live",
-    icon: Tv2,
+    icon: Video,
     items: [
       { label: "Live Demo", icon: Tv2, path: "/dashboard/demo" },
       { label: "Live Stream", icon: Video, path: "/dashboard/live" },
@@ -215,7 +220,7 @@ export const dashboardSidebarItems: DashboardSidebarItem[] = [
   },
   {
     label: "Perception",
-    icon: ImagePlus,
+    icon: ScanEye,
     items: [
       { label: "Inference", icon: ImagePlus, path: "/dashboard/inference" },
       { label: "History", icon: History, path: "/dashboard/history" },
@@ -232,19 +237,22 @@ export const dashboardSidebarItems: DashboardSidebarItem[] = [
     ],
   },
   {
-    label: "Analytics",
-    icon: BarChart3,
-    items: [
-      { label: "Metrics", icon: BarChart3, path: "/dashboard/metrics" },
-      { label: "Export", icon: Download, path: "/dashboard/export" },
-    ],
-  },
-  {
     label: "Agent",
     icon: Bot,
     items: [
       { label: "Agent Loop", icon: Bot, path: "/dashboard/agent" },
       { label: "Memory", icon: Brain, path: "/dashboard/memory" },
+    ],
+  },
+  {
+    label: "Fleet",
+    icon: Radio,
+    items: [
+      { label: "Fleet Overview", icon: Radio, path: "/dashboard/fleet" },
+      { label: "Deployments", icon: Rocket, path: "/dashboard/fleet/deployments" },
+      { label: "Device Groups", icon: Users, path: "/dashboard/fleet/groups" },
+      { label: "Maintenance", icon: Wrench, path: "/dashboard/fleet/maintenance" },
+      { label: "Alerts", icon: Bell, path: "/dashboard/fleet/alerts" },
     ],
   },
   {
@@ -262,22 +270,25 @@ export const dashboardSidebarItems: DashboardSidebarItem[] = [
       { label: "Config", icon: FileCode, path: "/dashboard/settings" },
       { label: "API Keys", icon: Key, path: "/dashboard/settings/api-keys" },
       { label: "Credits", icon: Coins, path: "/dashboard/settings/credits" },
+      { label: "Profile", icon: UserRound, path: "/dashboard/profile" },
     ],
   },
 ];
 
-/** Flat list for backward compat — re-derived from grouped items */
-export const dashboardNavItems: DashboardNavItem[] = dashboardSidebarItems.flatMap(
-  (item) => (isNavGroup(item) ? item.items : [item]),
-);
-
-/** Dashboard sidebar — fleet management section */
-export const fleetNavItems: DashboardNavItem[] = [
-  { label: "Fleet Overview", icon: Radio, path: "/dashboard/fleet" },
-  { label: "Deployments", icon: Rocket, path: "/dashboard/fleet/deployments" },
-  { label: "Device Groups", icon: Users, path: "/dashboard/fleet/groups" },
-  { label: "Maintenance", icon: Wrench, path: "/dashboard/fleet/maintenance" },
-  { label: "Alerts", icon: Bell, path: "/dashboard/fleet/alerts" },
-];
-
-
+/**
+ * The section and page for a dashboard URL. The longest matching path wins, so
+ * /models/settings is "Settings", not also "Registry", and a detail page such
+ * as /fleet/devices/1 belongs to its parent. Unknown URLs get Home, no page.
+ */
+export function findDashboardPage(pathname: string): { section: DashboardSection; item?: DashboardNavItem } {
+  let best: { section: DashboardSection; item?: DashboardNavItem } = { section: dashboardSections[0] };
+  for (const section of dashboardSections) {
+    for (const item of section.items) {
+      const matches =
+        pathname.replace(/\/+$/, "") === item.path ||
+        (item.path !== "/dashboard" && pathname.startsWith(`${item.path}/`));
+      if (matches && item.path.length > (best.item?.path.length ?? 0)) best = { section, item };
+    }
+  }
+  return best;
+}

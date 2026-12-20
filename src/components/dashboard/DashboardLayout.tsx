@@ -1,4 +1,4 @@
-import { Suspense, useEffect, useRef } from "react";
+import { Suspense, useEffect, useRef, type CSSProperties } from "react";
 import { Outlet } from "react-router-dom";
 import { SidebarProvider, SidebarInset, SidebarTrigger } from "@/components/ui/sidebar";
 import { DashboardSidebar } from "./DashboardSidebar";
@@ -6,7 +6,7 @@ import { ConnectionStatus } from "./ConnectionStatus";
 import { CreditBalanceBadge } from "./CreditBalanceBadge";
 import { ThemeToggle } from "./ThemeToggle";
 import { AgentDock } from "@/components/agent-dock/AgentDock";
-import { AskAgentButton } from "@/components/agent-dock/AskAgentButton";
+import { AgentButton } from "@/components/agent-dock/AgentButton";
 import { useSyncCredUser } from "@/hooks/useCredits";
 import { useAuth } from "@/hooks/useAuth";
 import { useQueryClient } from "@tanstack/react-query";
@@ -14,6 +14,9 @@ import { toast } from "sonner";
 import { credApi } from "@/lib/cred-api";
 import { isCloudDeployment } from "@/lib/deployment-env";
 import { clearStoredReferral, getStoredReferral } from "@/lib/referral";
+
+/** DashboardSidebar's 5rem rail plus its 13rem panel; collapsed, just the rail. */
+const SIDEBAR_WIDTHS = { "--sidebar-width": "18rem", "--sidebar-width-icon": "5rem" } as CSSProperties;
 
 export function DashboardLayout() {
   const { user, isDemo } = useAuth();
@@ -52,7 +55,7 @@ export function DashboardLayout() {
   }, [user?.id, isDemo]);
 
   return (
-    <SidebarProvider>
+    <SidebarProvider style={SIDEBAR_WIDTHS}>
       <DashboardSidebar />
       {/* min-w-0: the page gives up width to the agent panel instead of overflowing. */}
       <SidebarInset className="min-w-0">
@@ -62,9 +65,9 @@ export function DashboardLayout() {
           <ThemeToggle />
           <CreditBalanceBadge />
           <ConnectionStatus />
-          {hasAgent && <AskAgentButton />}
         </header>
-        <div className="flex-1 overflow-auto px-4 py-6 md:px-8 md:py-8">
+        {/* Room at the end, so the floating agent button never covers the last row. */}
+        <div className={`flex-1 overflow-auto px-4 pt-6 md:px-8 md:pt-8 ${hasAgent ? "pb-24" : "pb-6 md:pb-8"}`}>
           <div className="mx-auto w-full max-w-7xl">
             {/* Dashboard pages load lazily (App.tsx); keep the shell while one loads. */}
             <Suspense fallback={<div className="py-12 text-center text-sm text-muted-foreground" role="status">Loading…</div>}>
@@ -73,6 +76,7 @@ export function DashboardLayout() {
           </div>
         </div>
       </SidebarInset>
+      {hasAgent && <AgentButton />}
       {hasAgent && <AgentDock />}
     </SidebarProvider>
   );
