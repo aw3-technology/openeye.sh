@@ -1,9 +1,8 @@
 import { useEffect } from "react";
 import { useLocation } from "react-router-dom";
-import { useAuth } from "@/hooks/useAuth";
 
 /**
- * AngelSend support chat for signed-out visitors on the public pages.
+ * AngelSend support chat on the public pages, signed in or not.
  *
  * AngelSend's script draws its own launcher, so we only load it: a launcher of
  * ours on top would sit over theirs and take two clicks to start a chat.
@@ -26,9 +25,8 @@ function isChatPath(pathname: string) {
 }
 
 export function ChatWidget() {
-  const { user, loading } = useAuth();
   const { pathname } = useLocation();
-  if (!CONFIG_ID || loading || user || !isChatPath(pathname)) return null;
+  if (!CONFIG_ID || !isChatPath(pathname)) return null;
   return <ChatLoader configId={CONFIG_ID} />;
 }
 
@@ -42,7 +40,7 @@ function ChatLoader({ configId }: { configId: string }) {
       document.body.appendChild(script);
     }
 
-    // Unmounting means the visitor signed in or left the public pages.
+    // Unmounting means the visitor left the public pages.
     return () => {
       const w = window as AngelSendWindow;
       document.getElementById(SCRIPT_ID)?.remove();
