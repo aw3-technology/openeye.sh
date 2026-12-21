@@ -205,13 +205,6 @@ const SLOW_INIT_MS = 2_000;
 
 let ready: Promise<Auth> | undefined;
 
-/**
- * Better Auth, initialized inside the calling request. Building it at module
- * load let Vercel suspend a pre-warmed instance mid-init: on 2026-11-25 one
- * 1Profile discovery fetch started 13:39, failed after the instance thawed and
- * left 1Profile sign-in disabled until a retry. Awaiting $context here (which
- * includes discovery) keeps that work within a live request.
- */
 let sessionReady: Promise<Auth> | undefined;
 
 /**
@@ -233,6 +226,13 @@ export function getSessionAuth(): Promise<Auth> {
   return sessionReady;
 }
 
+/**
+ * Better Auth, initialized inside the calling request. Building it at module
+ * load let Vercel suspend a pre-warmed instance mid-init: on 2026-11-25 one
+ * 1Profile discovery fetch started 13:39, failed after the instance thawed and
+ * left 1Profile sign-in disabled until a retry. Awaiting $context here (which
+ * includes discovery) keeps that work within a live request.
+ */
 export function getAuth(): Promise<Auth> {
   ready ??= (async () => {
     const start = Date.now();

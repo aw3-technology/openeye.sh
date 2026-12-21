@@ -3,6 +3,37 @@
 Daily maintenance log for openeye.sh. Each entry records what was audited, so the next run
 starts from "Audited through".
 
+## 2026-12-21
+
+**Audited through: 2026-12-21T17:15Z** (window 2026-12-20T21:00Z → 2026-12-21T17:15Z, overlapping the last entry)
+
+Inspected
+- Vercel production, complete (no more pages): runtime logs 10, requests ≥400 256, function invocations 1,409. One 5xx (below).
+- Neon (read-only): 24 users, 0 new users, sessions or keys; 6 api_usage_log rows, all /agent at 23:28–23:31Z on 12-20
+  (the previous run's own agent test).
+- Viziera: no new error groups. Homepage LCP since the 12-19 fix: 1.7–3.5 s, plus one 14.4 s outlier (was 6.8 s average).
+- The 12-20 commits, all live on 0efce70. CI green, including the nightly run at 09:26Z. npm audit: 0.
+- Agent attachments, tested in production on a real account: PNG, PDF and text files were each read correctly.
+
+Findings and fixes
+- An empty file could be attached. Empty data is how the browser marks a file it no longer resends, so the agent answered
+  that its contents "are no longer shown in this chat". The panel now refuses it with "<name> is empty.".
+- GET /api/cred/transactions answered 500 once (2026-12-20T23:29:03Z, during the previous run's testing; the calls
+  around it were 200). It was Cred's status passed through, and nothing was logged, so the cause is unknown. The proxy
+  now logs Cred 5xx answers.
+
+Not inspected / gaps
+- Cred's own logs. MCP tool-call outcomes (not logged per call). backend/ (not deployed).
+
+Seen, no action
+- One Windows visitor failed email sign-in 7 times ("User not found", 13:16–13:20Z on 12-21), then started 1Profile and
+  did not come back: the known openeye.net camera-customer mix-up, already explained on /login.
+- Cold signed-in requests take 1.1–1.9 s (function start plus loading Better Auth); Cred's balance adds about 1 s.
+- 404/405/401s are crawlers and directory probes.
+
+Carried forward
+- Cred still has no OpenEye credit packs (prices are the owner's call).
+
 ## 2026-12-20
 
 **Audited through: 2026-12-20T21:42Z** (window 2026-12-19T20:40Z → 2026-12-20T21:42Z)

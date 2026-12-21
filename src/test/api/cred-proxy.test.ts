@@ -86,6 +86,15 @@ describe("cred proxy", () => {
     expect(JSON.parse(res.body)).toEqual({ data: [rows[0]], has_more: true });
   });
 
+  it("logs a failed Cred call, since the browser only sees the status", async () => {
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
+    fetchMock.mockResolvedValueOnce(new Response(JSON.stringify({ error: "db timeout" }), { status: 500 }));
+    const res = await call("GET", "/api/cred/transactions");
+    expect(res.statusCode).toBe(500);
+    expect(log).toHaveBeenCalledWith("[api/cred] upstream 500: GET transactions", expect.stringContaining("db timeout"));
+    log.mockRestore();
+  });
+
   it("forces identity into user sync", async () => {
     await call("POST", "/api/cred/users", { external_id: "someone-else", user_id: "someone-else" });
     const body = JSON.parse(String((fetchMock.mock.calls[0][1] as RequestInit).body));

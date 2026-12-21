@@ -185,6 +185,8 @@ export default async function handler(req: IncomingMessage, res: ServerResponse)
     const upstreamMs = Date.now() - upstreamStart;
     // The dashboard gives up after 15 s (src/lib/cred-api.ts).
     if (upstreamMs > SLOW_UPSTREAM_MS) console.warn(`[api/cred] slow upstream: ${method} ${path} took ${upstreamMs} ms`);
+    // The caller only sees the status: a 500 on /transactions on 2026-12-20 left no trace of why.
+    if (upstream.status >= 500) console.error(`[api/cred] upstream ${upstream.status}: ${method} ${path}`, data.slice(0, 300));
     if (data) {
       try {
         JSON.parse(data);

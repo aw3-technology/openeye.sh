@@ -86,6 +86,8 @@ export async function readAttachment(file: File): Promise<PendingAttachment> {
   const name = file.name.slice(0, ATTACHMENT_NAME_CHARS) || "file";
   const id = `att-${++seq}`;
   if (!kind) throw new Error(`${name}: only images, PDFs and text files can be attached.`);
+  // Empty data means "no longer resent" to /api/agent, which would tell the model it was shown before.
+  if (file.size === 0) throw new Error(`${name} is empty.`);
   if (kind === "image") {
     if (file.size > 25_000_000) throw new Error(`${name} is larger than 25 MB.`);
     const { mediaType, data } = await readImage(file);
