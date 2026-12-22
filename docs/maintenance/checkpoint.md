@@ -22,7 +22,7 @@ Findings and fixes
   came back as …716 ns). `process_detections()` now also takes `(sec, nanosec)`, a dict or a
   `builtin_interfaces/Time` and keeps them exact. PR #91, merged as 75d0e66.
 - Dependabot alert #55 (high): transformers < 5.25.0 `serve` model-pin bypass. The CLI lock now pins 5.27.1
-  (9db7253), locked with the repo's uv. Dependabot's #92 was closed: its newer lock format rewrote platform markers
+  (9db7253), locked with the repo's uv; the alert closed on rescan. Dependabot's #92 was closed: its newer lock format rewrote platform markers
   across unrelated packages. CLI tests: 1313 passed with the depth and embedding extras.
 - Deployed: dpl_Bo6XaPuTGn4kp5XLwADSCFAeDhVJ (9db7253). smoke-hosted 9/9, no runtime errors or 5xx after.
 
@@ -37,7 +37,6 @@ Not inspected / gaps
 
 Carried forward
 - Issue #71: assigning jonathan0626 failed ("not found"); the reply on the issue says it's theirs.
-- Confirm alert #55 closes after GitHub rescans the lock.
 
 ## 2026-12-21
 

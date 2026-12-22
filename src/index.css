@@ -339,48 +339,11 @@
 
 /* ── Dashboard agent: the logo's blue and red, deep enough for white text ── */
 
-@property --oe-angle {
-  syntax: "<angle>";
-  inherits: false;
-  initial-value: 0deg;
-}
-
-@keyframes oe-turn {
-  to { --oe-angle: 360deg; }
-}
-
 .oe-agent-gradient {
   /* border-box: sized to the padding box, the gradient repeated under the translucent
      border and showed a red sliver on the left rim and a blue one on the right. */
   background: linear-gradient(100deg, hsl(202 80% 30%), hsl(262 38% 33%) 52%, hsl(356 66% 42%)) border-box;
 }
-
-.oe-orb {
-  --oe-ring: conic-gradient(from var(--oe-angle), hsl(202 85% 45%), hsl(199 80% 70%), hsl(270 50% 50%), hsl(356 80% 56%), hsl(202 85% 45%));
-  position: relative;
-  display: inline-block;
-  flex: none;
-  width: var(--oe-orb);
-  height: var(--oe-orb);
-  border-radius: 9999px;
-  background: radial-gradient(circle at 36% 32%, rgb(255 255 255 / 0.9) 0 7%, transparent 13%), radial-gradient(circle, hsl(200 40% 5%) 0 42%, transparent 44%), var(--oe-ring);
-  animation: oe-turn 9s linear infinite;
-}
-
-.oe-orb::before {
-  content: "";
-  position: absolute;
-  inset: -12%;
-  z-index: -1;
-  border-radius: inherit;
-  background: var(--oe-ring);
-  filter: blur(calc(var(--oe-orb) / 4));
-  opacity: 0.35;
-  transition: opacity 0.4s;
-}
-
-.oe-orb[data-active="true"] { animation-duration: 2.4s; }
-.oe-orb[data-active="true"]::before { opacity: 0.85; }
 
 .oe-agent-aura {
   position: absolute;
@@ -397,10 +360,6 @@
 .oe-agent-field:focus-within {
   border-color: hsl(var(--primary));
   box-shadow: -6px 0 24px -8px hsl(var(--oe-blue) / 0.55), 6px 0 24px -8px hsl(var(--oe-red) / 0.5);
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .oe-orb { animation: none; }
 }
 
 /* AngelSend's support chat (ChatWidget) stays out of printed pages. */
