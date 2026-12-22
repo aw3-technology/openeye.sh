@@ -3,6 +3,42 @@
 Daily maintenance log for openeye.sh. Each entry records what was audited, so the next run
 starts from "Audited through".
 
+## 2026-12-22
+
+**Audited through: 2026-12-22T16:45Z** (window 2026-12-21T17:00Z → 2026-12-22T16:45Z, overlapping the last entry)
+
+Inspected
+- Vercel production, complete (no more pages): runtime logs 1, requests ≥400 176, function invocations 1,375. 0 5xx.
+  The one log line is "[api/cred] slow upstream: POST checkout took 3605 ms" (12-21 18:16Z, the packs check below).
+- Neon (read-only): 24 users, 0 new users, sessions or keys. One api_usage_log row: /agent at 12-21 17:15:49Z
+  (the previous run's own test).
+- Signed-in traffic: only the 12-21 follow-up that created the OpenEye credit packs and checked checkout up to Stripe
+  (17:15–18:16Z). No other dashboard or agent use.
+- Viziera: no error groups in the window. LCP 13 samples, avg 1.6 s (/login 1.1 s); one 6.2 s on a docs page.
+- CI: nightly 09:24Z green, every push green. Claude Code transcripts: no OpenEye MCP use outside this session.
+
+Findings and fixes
+- ROS 2 bridge (#71, reported by a contributor): float-second stamps lost nanoseconds (1700000000 s + 123456789 ns
+  came back as …716 ns). `process_detections()` now also takes `(sec, nanosec)`, a dict or a
+  `builtin_interfaces/Time` and keeps them exact. PR #91, merged as 75d0e66.
+- Dependabot alert #55 (high): transformers < 5.25.0 `serve` model-pin bypass. The CLI lock now pins 5.27.1
+  (9db7253), locked with the repo's uv. Dependabot's #92 was closed: its newer lock format rewrote platform markers
+  across unrelated packages. CLI tests: 1313 passed with the depth and embedding extras.
+- Deployed: dpl_Bo6XaPuTGn4kp5XLwADSCFAeDhVJ (9db7253). smoke-hosted 9/9, no runtime errors or 5xx after.
+
+Seen, no action
+- Dependabot alert #56 (medium): Pillow ImageMath division crash, no fixed version yet. OpenEye never imports ImageMath.
+- Probes: /.well-known/agent-card.json, agent.json, oauth-protected-resource (the MCP server has no auth, so 404 is
+  right), /api/pricing, /subprocessors. codex_cli tried POST /v1/chat/completions (not an OpenAI-compatible API).
+- GET /v1/describe from browsers answers 405 "Use POST", which is already clear.
+
+Not inspected / gaps
+- Cred's own logs. MCP tool-call outcomes (not logged per call). backend/ (not deployed).
+
+Carried forward
+- Issue #71: assigning jonathan0626 failed ("not found"); the reply on the issue says it's theirs.
+- Confirm alert #55 closes after GitHub rescans the lock.
+
 ## 2026-12-21
 
 **Audited through: 2026-12-21T17:15Z** (window 2026-12-20T21:00Z → 2026-12-21T17:15Z, overlapping the last entry)
