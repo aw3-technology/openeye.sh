@@ -16,7 +16,10 @@ Usage::
 
 Bounding boxes are converted from OpenEye's normalised ``x, y, w, h`` to
 pixel centre/size using the result's image size (or the ``image_width`` /
-``image_height`` constructor arguments). Works with vision_msgs 3.x (Foxy,
+``image_height`` constructor arguments). ``stamp`` may be float seconds or,
+to keep a camera timestamp exact, ``(sec, nanosec)``, a ``{"sec", "nanosec"}``
+dict or a ``builtin_interfaces/Time`` (e.g. the source ``Image.header.stamp``):
+float seconds cannot hold nanoseconds at epoch scale. Works with vision_msgs 3.x (Foxy,
 ``results[].id``) and 4.x (Humble+, ``results[].hypothesis.class_id``).
 """
 
@@ -25,11 +28,32 @@ from __future__ import annotations
 import logging
 import time
 from enum import Enum
-from typing import Any, Optional
+from typing import Any, Optional, Union
 
 from openeye_ai.connectors._common import bbox_pixels, extract_objects
 
 logger = logging.getLogger(__name__)
+
+
+Stamp = Union[float, int, tuple, dict, Any]
+"""Float seconds, ``(sec, nanosec)``, ``{"sec", "nanosec"}`` or a ROS ``Time``."""
+
+
+def split_stamp(stamp: Stamp) -> tuple[int, int]:
+    """Return ``(sec, nanosec)``. Integer forms pass through unchanged."""
+    if isinstance(stamp, (tuple, list)):
+        sec, nanosec = stamp
+    elif isinstance(stamp, dict):
+        sec, nanosec = stamp["sec"], stamp["nanosec"]
+    elif hasattr(stamp, "sec") and hasattr(stamp, "nanosec"):
+        sec, nanosec = stamp.sec, stamp.nanosec
+    else:
+        total_ns = round(float(stamp) * 1e9)
+        return total_ns // 1_000_000_000, total_ns % 1_000_000_000
+    sec, nanosec = int(sec), int(nanosec)
+    if not 0 <= nanosec < 1_000_000_000:
+        raise ValueError(f"nanosec out of range: {nanosec}")
+    return sec, nanosec
 
 
 class ROS2Mode(str, Enum):
@@ -125,10 +149,10 @@ class ROS2DetectionBridge:
     # ── conversion ─────────────────────────────────────────────────
 
     def to_dict(
-        self, objects: list[dict], width: int | None, height: int | None, stamp: float
+        self, objects: list[dict], width: int | None, height: int | None, stamp: Stamp
     ) -> dict:
         """Detection2DArray as a plain dict (dry-run / logging / tests)."""
-        sec = int(stamp)
+        sec, nanosec = split_stamp(stamp)
         dets = []
         for i, o in enumerate(objects):
             cx, cy, sx, sy = bbox_pixels(o, width, height)
@@ -151,7 +175,7 @@ class ROS2DetectionBridge:
         return {
             "header": {
                 "frame_id": self.frame_id,
-                "stamp": {"sec": sec, "nanosec": int((stamp - sec) * 1e9)},
+                "stamp": {"sec": sec, "nanosec": nanosec},
             },
             "detections": dets,
         }
@@ -193,12 +217,18 @@ class ROS2DetectionBridge:
 
     # ── publishing ─────────────────────────────────────────────────
 
-    def process_detections(self, result: Any, stamp: float | None = None) -> dict:
-        """Publish one frame of detections. Returns a status dict."""
+    def process_detections(self, result: Any, stamp: Stamp | None = None) -> dict:
+        """Publish one frame of detections. Returns a status dict.
+
+        ``stamp`` defaults to now. Pass the source image's header stamp (or
+        ``(sec, nanosec)``) to keep it exact for message synchronisation.
+        """
         objects, w, h, _model = extract_objects(result)
         w = w or self.image_width
         h = h or self.image_height
-        data = self.to_dict(objects, w, h, time.time() if stamp is None else stamp)
+        if stamp is None:
+            stamp = divmod(time.time_ns(), 1_000_000_000)
+        data = self.to_dict(objects, w, h, stamp)
         if self.mode == ROS2Mode.RCLPY and self._publisher is not None:
             msg = self._to_msg(data)
             self._publisher.publish(msg)

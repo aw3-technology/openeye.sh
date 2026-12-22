@@ -122,6 +122,46 @@ def test_ros2_dry_run_converts_to_pixels():
     )
 
 
+@pytest.mark.parametrize(
+    "stamp",
+    [
+        (1700000000, 123456789),
+        {"sec": 1700000000, "nanosec": 123456789},
+        types.SimpleNamespace(sec=1700000000, nanosec=123456789),  # ROS Time
+    ],
+)
+def test_ros2_keeps_exact_camera_stamp(stamp):
+    # Through float seconds this nanosec came back as 123456716.
+    b = ROS2DetectionBridge(mode=ROS2Mode.DRY_RUN)
+    b.process_detections(RESULT, stamp=stamp)
+    assert b.last_message["header"]["stamp"] == {
+        "sec": 1700000000,
+        "nanosec": 123456789,
+    }
+
+
+def test_ros2_float_stamp_and_empty_frame():
+    b = ROS2DetectionBridge(mode=ROS2Mode.DRY_RUN)
+    b.process_detections({"objects": []}, stamp=0.0)
+    assert b.last_message["header"]["stamp"] == {"sec": 0, "nanosec": 0}
+    assert b.last_message["detections"] == []
+    # Rounds rather than truncates, and never yields nanosec == 1e9.
+    b.process_detections(RESULT, stamp=1.9999999999)
+    assert b.last_message["header"]["stamp"] == {"sec": 2, "nanosec": 0}
+
+
+def test_ros2_rejects_bad_nanosec():
+    b = ROS2DetectionBridge(mode=ROS2Mode.DRY_RUN)
+    with pytest.raises(ValueError):
+        b.process_detections(RESULT, stamp=(1, 1_000_000_000))
+
+
+def test_ros2_default_stamp_is_now():
+    b = ROS2DetectionBridge(mode=ROS2Mode.DRY_RUN)
+    b.process_detections(RESULT)
+    assert b.last_message["header"]["stamp"]["sec"] > 1_600_000_000
+
+
 @pytest.mark.parametrize("humble", [True, False])
 def test_ros2_publishes_detection2darray(humble):
     mods, rclpy, node, publisher = _fake_ros(humble)
